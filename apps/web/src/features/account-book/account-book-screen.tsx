@@ -1,6 +1,7 @@
 import {
   type AccountBookEntry,
   type CategoryKind,
+  type FixedCost,
   type Group,
   type LocalDate,
   totalsOf,
@@ -25,13 +26,15 @@ import { categoryBreakdown } from "./breakdown";
 import { CategoryBreakdown } from "./category-breakdown";
 import { CategoryFilter } from "./category-filter";
 import { EntryList, entryDays } from "./entry-list";
+import { FixedCostList } from "./fixed-cost-list";
 
 /** 表示の種類。省略するとカテゴリ別。 */
-export type AccountBookTab = "entries";
+export type AccountBookTab = "entries" | "fixed-costs";
 
 const TABS = [
   { value: "categories", label: "カテゴリ別" },
   { value: "entries", label: "明細" },
+  { value: "fixed-costs", label: "固定費" },
 ] as const;
 
 type Props = {
@@ -47,6 +50,8 @@ type Props = {
   findingCategory: boolean;
   /** その月の日付の明細だけ。読み終わるまで省略する。 */
   entries?: AccountBookEntry[];
+  /** すべての固定費。読み終わるまで省略する。 */
+  fixedCosts?: FixedCost[];
   /** 記録がないときの追加で、最初に入れておく日。省略すると今日。 */
   addDay?: LocalDate;
   /** 読み込めなかったときに渡す。 */
@@ -69,6 +74,7 @@ export function AccountBookScreen({
   category,
   findingCategory,
   entries,
+  fixedCosts,
   addDay,
   failure,
   onMonthChange,
@@ -93,8 +99,9 @@ export function AccountBookScreen({
 
   return (
     <main className="flex min-h-[calc(100dvh-var(--bottom-menu,0px))] flex-col pt-[env(safe-area-inset-top)]">
-      {/* カレンダーと同じ位置に、見出し、切り替え、集計欄を置く。 */}
-      <header className="shrink-0 lg:grid lg:grid-cols-[1fr_290px_214px] lg:items-center lg:gap-x-4">
+      {/* カレンダーと同じ位置に、見出し、切り替え、集計欄を置く。広い画面では、右の切り替えの
+          3つの名前が収まるように、同じ幅の中で分け直す。 */}
+      <header className="shrink-0 lg:grid lg:grid-cols-[1fr_228px_276px] lg:items-center lg:gap-x-4">
         <div className="flex h-12 items-center pr-4 pl-1 md:h-16 md:pr-6 md:pl-3 lg:pr-0">
           <MonthHeading
             month={month}
@@ -124,7 +131,7 @@ export function AccountBookScreen({
             options={TABS}
             value={tab ?? "categories"}
             onChange={(value) =>
-              onTabChange(value === "entries" ? value : undefined)
+              onTabChange(value === "categories" ? undefined : value)
             }
           />
         </div>
@@ -135,38 +142,50 @@ export function AccountBookScreen({
           tab ? "px-4 md:px-6" : "px-[18px] md:px-6",
         )}
       >
-        {category && (
-          <CategoryFilter
-            category={category}
-            total={shown && totalsOf(shown, member)}
-            onClear={onCategoryClear}
+        {tab === "fixed-costs" ? (
+          <FixedCostList
+            costs={fixedCosts}
+            month={month}
+            members={members}
+            member={member}
+            failed={failure !== undefined}
           />
-        )}
-        {isReady &&
-          (tab === "entries" ? (
-            <EntryList days={entryDays(shown ?? [], { members, member })} />
-          ) : (
-            <CategoryBreakdown items={breakdown} />
-          ))}
-        {/* 変わったことを読み上げるために、文がないときも置いておく。 */}
-        <p
-          role="status"
-          className="pt-10 text-center text-sm text-sub empty:hidden"
-        >
-          {isReady ? isEmpty && emptyMessage : !failure && "読み込み中…"}
-        </p>
-        {isEmpty && !category && (
-          <Link
-            to="/transactions/new"
-            search={{ kind: "expense" }}
-            state={{ addDraft: { transactionDate: addDay } }}
-            className={cn(
-              buttonVariants(),
-              "mt-5 w-auto self-center px-6 text-[15px]",
+        ) : (
+          <>
+            {category && (
+              <CategoryFilter
+                category={category}
+                total={shown && totalsOf(shown, member)}
+                onClear={onCategoryClear}
+              />
             )}
-          >
-            ＋ 支出を追加
-          </Link>
+            {isReady &&
+              (tab === "entries" ? (
+                <EntryList days={entryDays(shown ?? [], { members, member })} />
+              ) : (
+                <CategoryBreakdown items={breakdown} />
+              ))}
+            {/* 変わったことを読み上げるために、文がないときも置いておく。 */}
+            <p
+              role="status"
+              className="pt-10 text-center text-sm text-sub empty:hidden"
+            >
+              {isReady ? isEmpty && emptyMessage : !failure && "読み込み中…"}
+            </p>
+            {isEmpty && !category && (
+              <Link
+                to="/transactions/new"
+                search={{ kind: "expense" }}
+                state={{ addDraft: { transactionDate: addDay } }}
+                className={cn(
+                  buttonVariants(),
+                  "mt-5 w-auto self-center px-6 text-[15px]",
+                )}
+              >
+                ＋ 支出を追加
+              </Link>
+            )}
+          </>
         )}
       </div>
       {/* 高さを持たせずに、下のメニューのすぐ上に重ねる。 */}

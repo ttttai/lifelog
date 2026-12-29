@@ -2,6 +2,7 @@ import type {
   AccountBookEntry,
   Category,
   Event,
+  FixedCost,
   Group,
   Todo,
   Transaction,
@@ -168,4 +169,27 @@ export const sampleEntry = (
   shares: [{ memberId: "m1", amount: entry.amount ?? 1000 }],
   note: null,
   ...entry,
+});
+
+type Revision = FixedCost["revisions"][number];
+
+/** 自分が払い、自分だけが負担する固定費の、ある月からの内容。 */
+export const sampleRevision = (revision: Partial<Revision> = {}): Revision => ({
+  effectiveMonth: "2026-10",
+  amount: 1000,
+  category: { id: "c1", name: "カテゴリ", color: "green" },
+  memberId: "m1",
+  split: { method: "single", memberId: "m1" },
+  shares: [{ memberId: "m1", amount: revision.amount ?? 1000 }],
+  dayOfMonth: 27,
+  ...revision,
+});
+
+export const sampleFixedCost = (cost: Partial<FixedCost> = {}): FixedCost => ({
+  id: cost.name ?? "f1",
+  name: "固定費",
+  endMonth: null,
+  version: 1,
+  revisions: [sampleRevision()],
+  ...cost,
 });
