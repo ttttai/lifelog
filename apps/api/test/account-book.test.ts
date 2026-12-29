@@ -201,15 +201,15 @@ const repository = () =>
   createD1TransactionRepository(env.DB, {
     clock: systemClock,
   });
-const accessOfMe = async () => {
+const accessOf = async ({ id, myMemberId }: Group) => {
   const user = await env.DB.prepare(
     "SELECT user_id FROM memberships WHERE id = ?",
   )
-    .bind(me)
+    .bind(myMemberId)
     .first<{ user_id: string }>();
   return verifyGroupAccess(
     { memberships: createD1MembershipLookup(env.DB) },
-    { userId: user?.user_id ?? "", groupId: group.id },
+    { userId: user?.user_id ?? "", groupId: id },
   );
 };
 
@@ -527,7 +527,7 @@ test("保存の関数は、メンバーでない人が払う更新を断り、�
   const created = await create(expenseDraft());
 
   const updated = await repository().update(
-    await accessOfMe(),
+    await accessOf(group),
     created.id,
     created.version,
     {
@@ -558,7 +558,7 @@ test("メンバーと負担額は、番号や追加の順ではなく、参加�
     .bind(me)
     .run();
 
-  expect(await repository().listMemberIds(await accessOfMe())).toEqual([
+  expect(await repository().listMemberIds(await accessOf(group))).toEqual([
     partner,
     me,
   ]);
@@ -779,6 +779,36 @@ test("ほかのグループの記録は、読めず、変えられず、消せ�
     { cookie: USER2 },
   );
   expect(await listed.json()).toEqual({ entries: [] });
+  expect(await (await read(created.id)).json()).toEqual(created);
+});
+
+// 変える前にも読んで確かめるので、保存の条件は直接呼んで確かめる。
+test("保存の関数は、ほかのグループの記録を変えない", async () => {
+  const created = await create(expenseDraft());
+  const other = await createGroup(USER2);
+  const category = await createCategory(
+    {},
+    { cookie: USER2, groupId: other.id },
+  );
+  const memberId = other.myMemberId;
+
+  const updated = await repository().update(
+    await accessOf(other),
+    created.id,
+    created.version,
+    {
+      kind: "expense",
+      amount: 1,
+      date: created.date,
+      categoryId: category.id,
+      memberId,
+      split: { method: "single", memberId },
+      note: "侵入",
+    },
+    [{ memberId, amount: 1 }],
+  );
+
+  expect(updated).toBeUndefined();
   expect(await (await read(created.id)).json()).toEqual(created);
 });
 

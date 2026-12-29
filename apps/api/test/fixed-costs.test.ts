@@ -155,6 +155,18 @@ const rowCounts = async () => {
   return counts;
 };
 
+const accessOf = async ({ id, myMemberId }: Group) => {
+  const user = await env.DB.prepare(
+    "SELECT user_id FROM memberships WHERE id = ?",
+  )
+    .bind(myMemberId)
+    .first<{ user_id: string }>();
+  return verifyGroupAccess(
+    { memberships: createD1MembershipLookup(env.DB) },
+    { userId: user?.user_id ?? "", groupId: id },
+  );
+};
+
 const refusals = {
   categoryId: "このカテゴリは使えません。選び直してください",
   memberId: "グループのメンバーを選んでください",
@@ -708,15 +720,7 @@ test("相手がいなければ、一人だけを受け付ける", async () => {
 // 払う人は、負担額を計算するときにも確かめるので、保存の条件は直接呼んで確かめる。
 test("保存の関数は、メンバーでない人が払う内容を断り、何も変えない", async () => {
   const rent = await create();
-  const user = await env.DB.prepare(
-    "SELECT user_id FROM memberships WHERE id = ?",
-  )
-    .bind(me)
-    .first<{ user_id: string }>();
-  const access = await verifyGroupAccess(
-    { memberships: createD1MembershipLookup(env.DB) },
-    { userId: user?.user_id ?? "", groupId: group.id },
-  );
+  const access = await accessOf(group);
   const repository = createD1FixedCostRepository(env.DB, {
     ids: randomIdGenerator,
   });
@@ -835,6 +839,24 @@ test("ほかのグループの固定費は、読めず、変えられず、消�
     { cookie: USER2 },
   );
   expect(await book.json()).toEqual({ entries: [] });
+  expect(await list()).toEqual([rent]);
+});
+
+// 変える前にも読んで確かめるので、保存の条件は直接呼んで確かめる。
+test("保存の関数は、ほかのグループの固定費を変えず、終わらせない", async () => {
+  const rent = await create();
+  const access = await accessOf(await createGroup(USER2));
+  const repository = createD1FixedCostRepository(env.DB, {
+    ids: randomIdGenerator,
+  });
+
+  await repository.update(access, rent.id, rent.version, {
+    name: "侵入",
+    revision: null,
+    keepsCategory: true,
+  });
+  await repository.setEndMonth(access, rent.id, rent.version, "2027-02");
+
   expect(await list()).toEqual([rent]);
 });
 
