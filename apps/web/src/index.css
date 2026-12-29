@@ -11,6 +11,17 @@
   --color-member-blue: #1d4ed8;
   --color-member-rose: #be123c;
   /* 外部のフォントは読み込まない。 */
+  /* しばらく見せてから消す。 */
+  --animate-notice: notice 4s forwards;
+  @keyframes notice {
+    0%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
   --font-sans:
     "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
     "Yu Gothic UI", Meiryo, system-ui, sans-serif;
@@ -19,5 +30,7 @@
 @layer base {
   body {
     color: var(--color-ink);
+    /* viewport-fit=coverで横向きにすると、切り欠きの下に入るのを防ぐ。 */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
 }

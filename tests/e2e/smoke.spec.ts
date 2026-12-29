@@ -3,7 +3,8 @@ import { ensureGroup, logIn } from "./login";
 
 const screens = [
   // ログインした人にだけ出るもので確かめる。
-  { path: "/", role: "button", name: "ログアウト" },
+  { path: "/", role: "heading", name: "テストの家" },
+  { path: "/settings/members", role: "heading", name: "メンバーと招待" },
   { path: "/todos", role: "heading", name: "ページが見つかりません" },
 ] as const;
 

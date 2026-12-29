@@ -36,7 +36,6 @@ test("利用者を選ぶとログイン後の画面になる", async () => {
   expect(
     await screen.findByRole("heading", { name: "ふたりの家" }),
   ).toBeVisible();
-  expect(screen.getByRole("button", { name: "ログアウト" })).toBeVisible();
 });
 
 test("ログインしてもURLは変わらず、開いていた画面が出る", async () => {
@@ -68,15 +67,17 @@ test("ログアウトするとログイン画面に戻り、URLは変わらな�
   await user.click(
     await screen.findByRole("link", { name: "カレンダーへ戻る" }),
   );
+  await user.click(await screen.findByRole("link", { name: "設定" }));
   await user.click(await screen.findByRole("button", { name: "ログアウト" }));
 
   expect(await findLoginButton()).toBeVisible();
-  expect(window.location.pathname).toBe("/");
+  expect(window.location.pathname).toBe("/settings");
 });
 
 test("ログアウトできなければ、そのことを伝える", async () => {
   const { routes } = stubSession("user1@example.com", sampleGroup);
   routes["DELETE /api/local-login"] = offline;
+  window.history.replaceState(null, "", "/settings");
   const { user } = renderApp();
 
   await user.click(await screen.findByRole("button", { name: "ログアウト" }));

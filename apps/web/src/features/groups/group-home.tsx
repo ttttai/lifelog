@@ -1,5 +1,4 @@
 import type { Group } from "@lifelog/contract";
-import type { ReactNode } from "react";
 import { Screen } from "../../components/screen";
 
 const colorClasses: Record<Group["members"][number]["color"], string> = {
@@ -7,17 +6,11 @@ const colorClasses: Record<Group["members"][number]["color"], string> = {
   rose: "text-member-rose",
 };
 
-export function GroupHome({
-  group,
-  children,
-}: {
-  group: Group;
-  children: ReactNode;
-}) {
+export function GroupHome({ group }: { group: Group }) {
   return (
     <Screen>
       <h1 className="text-2xl font-bold wrap-anywhere">{group.name}</h1>
-      <ul className="mt-4 mb-8 flex flex-col gap-2 font-bold">
+      <ul className="mt-4 flex flex-col gap-2 font-bold">
         {group.members.map((member) => (
           <li key={member.id} className="flex items-center gap-2">
             <span
@@ -30,7 +23,6 @@ export function GroupHome({
           </li>
         ))}
       </ul>
-      {children}
     </Screen>
   );
 }

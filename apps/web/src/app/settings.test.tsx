@@ -1,0 +1,325 @@
+import type { Group } from "@lifelog/contract";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { json, offline, sampleGroup, stubSession } from "../test-api";
+import { App } from "./app";
+
+function renderAt(path: string, group: Group | null = sampleGroup) {
+  window.history.replaceState(null, "", path);
+  const api = stubSession("user1@example.com", group);
+  render(<App />);
+  return { ...api, user: userEvent.setup() };
+}
+
+const heading = (name: string) => screen.findByRole("heading", { name });
+const menu = () => screen.getByRole("navigation", { name: "メニュー" });
+const queryMenu = () => screen.queryByRole("navigation", { name: "メニュー" });
+const menuLink = (name: string) => within(menu()).getByRole("link", { name });
+const save = () => screen.getByRole("button", { name: "保存" });
+const patches = (fetch: ReturnType<typeof stubSession>["fetch"]) =>
+  fetch.mock.calls.filter(([, init]) => init.method === "PATCH");
+
+const renamed: Group = {
+  ...sampleGroup,
+  name: "新しい家",
+  members: [
+    { id: "m1", displayName: "たろすけ", color: "blue" },
+    { id: "m2", displayName: "はなこ", color: "rose" },
+  ],
+};
+
+test("メニューはカレンダーと設定で、今の画面に印が付く", async () => {
+  const { user } = renderAt("/");
+  await heading("ふたりの家");
+
+  expect(
+    within(menu())
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual(["カレンダー", "設定"]);
+  expect(menuLink("カレンダー")).toHaveAttribute("aria-current", "page");
+  expect(menuLink("設定")).not.toHaveAttribute("aria-current");
+  expect(
+    screen.queryByRole("button", { name: "ログアウト" }),
+  ).not.toBeInTheDocument();
+
+  await user.click(menuLink("設定"));
+
+  expect(await heading("設定")).toBeVisible();
+  expect(menuLink("設定")).toHaveAttribute("aria-current", "page");
+  expect(menuLink("カレンダー")).not.toHaveAttribute("aria-current");
+});
+
+test("設定に、表示名と、グループの名前と人数と、ログイン中のメールアドレスが出る", async () => {
+  renderAt("/settings");
+  await heading("設定");
+
+  expect(screen.getByRole("link", { name: /表示名/ })).toHaveTextContent(
+    "たろう",
+  );
+  expect(
+    screen.getByRole("link", { name: /メンバーと招待/ }),
+  ).toHaveTextContent("ふたりの家・2人");
+  expect(screen.getByRole("button", { name: "ログアウト" })).toBeVisible();
+  expect(screen.getByText("user1@example.com")).toBeVisible();
+  expect(screen.queryByText("家計簿")).not.toBeInTheDocument();
+});
+
+test("設定の下の画面は、設定が選ばれたままで、スマホでは下のメニューを出さない", async () => {
+  const { user } = renderAt("/settings");
+  await heading("設定");
+  expect(menu()).not.toHaveClass("max-md:hidden");
+
+  await user.click(screen.getByRole("link", { name: /表示名/ }));
+  await heading("表示名");
+
+  expect(menu()).toHaveClass("max-md:hidden");
+  expect(menuLink("設定")).toHaveAttribute("aria-current", "page");
+
+  const back = screen.getByRole("link", { name: "戻る" });
+  expect(back).not.toHaveAttribute("aria-current");
+  await user.click(back);
+
+  expect(await heading("設定")).toBeVisible();
+  expect(window.location.pathname).toBe("/settings");
+});
+
+test.each([
+  "/settings",
+  "/settings/display-name",
+  "/settings/members",
+  "/settings/group-name",
+])("所属がなければメニューはなく、%sは/に移る", async (path) => {
+  renderAt(path, null);
+
+  expect(await heading("はじめの設定")).toBeVisible();
+  expect(window.location.pathname).toBe("/");
+  expect(queryMenu()).not.toBeInTheDocument();
+});
+
+test.each([
+  ["所属がある", sampleGroup],
+  ["所属がない", null],
+])("知らないURLは、%s人にも見つからないと出る", async (_, group) => {
+  renderAt("/nowhere", group);
+
+  expect(await screen.findByText("ページが見つかりません")).toBeVisible();
+  expect(queryMenu() !== null).toBe(group !== null);
+});
+
+test("表示名を保存すると設定に戻って伝え、どの画面も新しい名前になる", async () => {
+  const { session, routes, fetch, user } = renderAt("/settings/display-name");
+  let sent: unknown;
+  routes["PATCH /api/groups/g1/members/me"] = (body) => {
+    sent = body;
+    session.group = renamed;
+    return json(renamed);
+  };
+  await heading("表示名");
+  const input = screen.getByLabelText("表示名");
+  expect(input).toHaveValue("たろう");
+  expect(input).toHaveAccessibleDescription(
+    "カレンダーなどの切り替えに出る名前です。相手の画面にも反映されます。",
+  );
+
+  await user.clear(input);
+  await user.type(input, "　たろすけ {Enter}");
+
+  expect(await heading("設定")).toBeVisible();
+  expect(sent).toEqual({ displayName: "たろすけ" });
+  expect(patches(fetch)).toHaveLength(1);
+  expect(screen.getByRole("status")).toHaveTextContent("保存しました");
+  expect(screen.getByRole("link", { name: /表示名/ })).toHaveTextContent(
+    "たろすけ",
+  );
+
+  // jsdomにはAnimationEventがないので、Reactは接頭辞の付いた名前で待つ。
+  fireEvent(
+    screen.getByText("保存しました"),
+    new Event("webkitAnimationEnd", { bubbles: true }),
+  );
+  expect(screen.queryByText("保存しました")).not.toBeInTheDocument();
+
+  await user.click(menuLink("カレンダー"));
+  expect(await screen.findByText("たろすけ")).toBeVisible();
+});
+
+test("保存した後にほかの画面へ移ると、「保存しました」は残らない", async () => {
+  const { routes, user } = renderAt("/settings/display-name");
+  routes["PATCH /api/groups/g1/members/me"] = () => json(renamed);
+  await heading("表示名");
+  await user.click(save());
+  await heading("設定");
+
+  await user.click(screen.getByRole("link", { name: /表示名/ }));
+  await user.click(await screen.findByRole("link", { name: "戻る" }));
+  await heading("設定");
+
+  expect(screen.queryByText("保存しました")).not.toBeInTheDocument();
+});
+
+test("メンバーと招待に、グループ名の行と、参加した順のメンバーが出る", async () => {
+  renderAt("/settings/members", { ...sampleGroup, myMemberId: "m2" });
+  await heading("メンバーと招待");
+
+  expect(screen.getByRole("link", { name: /グループ名/ })).toHaveTextContent(
+    "ふたりの家",
+  );
+  expect(
+    within(screen.getByRole("main"))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["たろう参加済み", "はなこ自分"]);
+  expect(screen.getByText("グループに入れるのは2人までです。")).toBeVisible();
+});
+
+test("グループ名を保存するとメンバーと招待に戻って伝える", async () => {
+  const { session, routes, user } = renderAt("/settings/members");
+  let sent: unknown;
+  routes["PATCH /api/groups/g1"] = (body) => {
+    sent = body;
+    session.group = renamed;
+    return json(renamed);
+  };
+  await heading("メンバーと招待");
+  await user.click(screen.getByRole("link", { name: /グループ名/ }));
+  await heading("グループ名");
+  const input = screen.getByLabelText("グループ名");
+  expect(input).toHaveValue("ふたりの家");
+  expect(input).not.toHaveAccessibleDescription();
+
+  await user.clear(input);
+  await user.type(input, "新しい家");
+  await user.click(save());
+
+  expect(await heading("メンバーと招待")).toBeVisible();
+  expect(sent).toEqual({ name: "新しい家" });
+  expect(screen.getByRole("status")).toHaveTextContent("保存しました");
+  expect(screen.getByRole("link", { name: /グループ名/ })).toHaveTextContent(
+    "新しい家",
+  );
+});
+
+test("入力が誤っていれば送らず、入力欄の近くに理由を出す", async () => {
+  const { fetch, user } = renderAt("/settings/display-name");
+  await heading("表示名");
+  const input = screen.getByLabelText("表示名");
+  await user.clear(input);
+  await user.type(input, "　");
+
+  await user.click(save());
+
+  expect(input).toHaveFocus();
+  expect(input).toHaveAttribute("aria-invalid", "true");
+  expect(input).toHaveAccessibleDescription(/表示名を入力してください/);
+  expect(patches(fetch)).toHaveLength(0);
+
+  await user.type(input, "た");
+  expect(input).not.toHaveAttribute("aria-invalid");
+});
+
+test("サーバーが返した項目の理由を出し、入力は残る", async () => {
+  const { routes, user } = renderAt("/settings/group-name");
+  routes["PATCH /api/groups/g1"] = () =>
+    json(
+      {
+        error: {
+          code: "validation_failed",
+          fields: [{ path: "name", message: "サーバーの理由" }],
+        },
+      },
+      400,
+    );
+  await heading("グループ名");
+
+  await user.click(save());
+
+  const input = screen.getByLabelText("グループ名");
+  expect(await screen.findByText("サーバーの理由")).toBeVisible();
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue("ふたりの家");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("指せる項目がない誤りが返っても、保存できないと伝える", async () => {
+  const { routes, user } = renderAt("/settings/display-name");
+  routes["PATCH /api/groups/g1/members/me"] = () =>
+    json(
+      {
+        error: {
+          code: "validation_failed",
+          fields: [{ path: "other", message: "別の項目" }],
+        },
+      },
+      400,
+    );
+  await heading("表示名");
+
+  await user.click(save());
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "保存できませんでした",
+  );
+});
+
+test("保存できなければ、この画面に残って理由を出し、もう一度送れる", async () => {
+  const { routes, user } = renderAt("/settings/display-name");
+  routes["PATCH /api/groups/g1/members/me"] = offline;
+  await heading("表示名");
+  const input = screen.getByLabelText("表示名");
+  await user.type(input, "丸");
+
+  await user.click(save());
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "保存できませんでした。もう一度お試しください",
+  );
+  expect(input).toHaveValue("たろう丸");
+  expect(save()).not.toHaveAttribute("aria-disabled");
+  expect(window.location.pathname).toBe("/settings/display-name");
+});
+
+test("送っている間は、2回押しても1回しか送らない", async () => {
+  const { routes, fetch, user } = renderAt("/settings/display-name");
+  routes["PATCH /api/groups/g1/members/me"] = () => new Promise(() => {});
+  await heading("表示名");
+
+  await user.dblClick(save());
+  await user.type(screen.getByLabelText("表示名"), "{Enter}");
+
+  expect(save()).toHaveAttribute("aria-disabled", "true");
+  expect(save()).toBeEnabled();
+  expect(patches(fetch)).toHaveLength(1);
+});
+
+test("送っている間に戻ったら、後で届いても画面を移さず、名前は反映する", async () => {
+  const { routes, user } = renderAt("/settings/display-name");
+  let respond: (response: Response) => void = () => {};
+  routes["PATCH /api/groups/g1/members/me"] = () =>
+    new Promise((resolve) => {
+      respond = resolve;
+    });
+  await heading("表示名");
+  await user.click(save());
+  await user.click(screen.getByRole("link", { name: "戻る" }));
+  await user.click(await screen.findByRole("link", { name: /メンバーと招待/ }));
+  await heading("メンバーと招待");
+
+  respond(json(renamed));
+
+  expect(await screen.findByText("たろすけ")).toBeVisible();
+  expect(window.location.pathname).toBe("/settings/members");
+  expect(screen.queryByText("保存しました")).not.toBeInTheDocument();
+});
+
+test("設定からログアウトできる", async () => {
+  const { user } = renderAt("/settings");
+  await heading("設定");
+
+  await user.click(screen.getByRole("button", { name: "ログアウト" }));
+
+  expect(
+    await screen.findByRole("button", { name: /user1@example\.com/ }),
+  ).toBeVisible();
+});

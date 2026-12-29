@@ -19,5 +19,7 @@ export {
   type Group,
   groupNameSchema,
   groupSchema,
+  renameGroupRequestSchema,
+  renameMemberRequestSchema,
 } from "./groups";
 export { type HealthResponse, healthResponseSchema } from "./health";
