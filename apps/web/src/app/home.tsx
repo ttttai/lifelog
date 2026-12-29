@@ -1,19 +1,16 @@
-import type { YearMonth } from "@lifelog/contract";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useMe } from "../features/auth/use-me";
 import { CalendarScreen } from "../features/calendar/calendar-screen";
-import type { CalendarView } from "../features/calendar/view-switch";
 import { OnboardingScreen } from "../features/groups/onboarding-screen";
+import type { CalendarSearch } from "./calendar-search";
 import { LogoutSection } from "./logout-section";
-
-type Search = { month?: YearMonth; member?: string; view?: CalendarView };
 
 export function Home() {
   const me = useMe();
   const { month, member, view } = useSearch({ from: "__root__" });
   const navigate = useNavigate();
   // 戻るボタンで切り替えをたどらないように、履歴は置き換える。
-  const change = (changed: (current: Search) => Search) =>
+  const change = (changed: (current: CalendarSearch) => CalendarSearch) =>
     navigate({
       to: "/",
       search: (current) => ({ ...current, ...changed(current) }),
