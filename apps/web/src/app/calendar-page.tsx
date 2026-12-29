@@ -21,8 +21,9 @@ export function CalendarPage({ group }: { group: Group }) {
     eventItems(events.data.events, { month, members: group.members, member });
   const showsEvents = search.view !== "account-book";
   // 試し直している間も、押したボタンが消えないように出したままにする。
+  // この月を開く前の、先読みの失敗は数えない。
   const failed =
-    events.isError || (events.isPending && events.errorUpdateCount > 0);
+    events.isError || (events.isPending && events.isFetchedAfterMount);
   // 戻るボタンで切り替えをたどらないように、履歴は置き換える。
   const change = (changed: (current: CalendarSearch) => CalendarSearch) =>
     navigate({

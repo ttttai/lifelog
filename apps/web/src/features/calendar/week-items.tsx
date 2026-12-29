@@ -28,9 +28,27 @@ export function WeekItems({ month, dates, items, lanes, ref }: Props) {
   const { bars, hidden } = layoutWeek(items, dates[0] as LocalDate, lanes);
   const outside = (days: LocalDate[]) =>
     days.every((date) => toYearMonth(date) !== month);
+  const counts = (className: string) =>
+    dates.map((date, column) =>
+      hidden[column] ? (
+        <div
+          key={date}
+          data-testid="calendar-more"
+          className={cn(
+            TEXT,
+            "text-sub",
+            className,
+            outside([date]) && "opacity-40",
+          )}
+          style={{ gridRow: Math.max(lanes, 1), gridColumn: column + 1 }}
+        >
+          +{hidden[column]}
+        </div>
+      ) : null,
+    );
 
   return (
-    <div className="relative">
+    <div className="relative overflow-hidden">
       {/* 日付の下から、マスの下の端まで。 */}
       <div
         ref={ref}
@@ -67,23 +85,14 @@ export function WeekItems({ month, dates, items, lanes, ref }: Props) {
             </div>
           ),
         )}
-        {lanes > 0 &&
-          dates.map((date, column) =>
-            hidden[column] ? (
-              <div
-                key={date}
-                className={cn(
-                  TEXT,
-                  "mx-[1.5px] text-sub md:mx-1",
-                  outside([date]) && "opacity-40",
-                )}
-                style={{ gridRow: lanes, gridColumn: column + 1 }}
-              >
-                +{hidden[column]}
-              </div>
-            ) : null,
-          )}
+        {lanes > 0 && counts("mx-[1.5px] md:mx-1")}
       </div>
+      {/* 横向きのスマホのように段が1つも入らない高さでは、日付の右に件数を出す。 */}
+      {lanes === 0 && (
+        <div className="absolute inset-x-0 top-[6px] grid grid-cols-7 md:top-2">
+          {counts("ml-[calc(50%+10px)] justify-self-start px-0.5 md:ml-8")}
+        </div>
+      )}
     </div>
   );
 }
