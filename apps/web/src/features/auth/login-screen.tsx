@@ -3,6 +3,7 @@ import {
   localLoginUsersResponseSchema,
 } from "@lifelog/contract";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
 import {
   CONNECTION_FAILED,
   LoadError,
@@ -14,6 +15,7 @@ import { Screen } from "../../components/screen";
 import { Button } from "../../components/ui/button";
 import { ApiError, requestJson } from "../../lib/api-client";
 import { hasFailed } from "../../lib/query-client";
+import { retryWithFocus } from "../../lib/retry-with-focus";
 import { useSession } from "../../lib/session";
 import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
 import { ExpiredLogin } from "./expired-login";
@@ -29,7 +31,8 @@ type Props = {
 };
 
 export function LoginScreen({ expired }: Props) {
-  const { renew } = useSession();
+  const { renew, acceptUser } = useSession();
+  const heading = useRef<HTMLHeadingElement>(null);
   const users = useQuery({
     queryKey: ["local-login-users"],
     queryFn: () =>
@@ -45,7 +48,11 @@ export function LoginScreen({ expired }: Props) {
         body: { email },
         schema: localLoginResponseSchema,
       }),
-    onSuccess: expired ? () => expired.onLogin() : renew,
+    onSuccess: ({ user }) => {
+      if (!expired) return renew();
+      // 別の人なら、読み直しを待たずに作り直す。待つ間に、前の人の続きを送らないようにする。
+      return acceptUser(user.id) ? expired.onLogin() : undefined;
+    },
   });
 
   // 仮ログインが使えない場所では、一覧のAPIがない。
@@ -96,6 +103,7 @@ export function LoginScreen({ expired }: Props) {
     return (
       <ExpiredLogin
         title={TITLE}
+        headingRef={heading}
         message={
           // 狭い画面では、文の切れ目で折り返す。
           <>
@@ -114,7 +122,9 @@ export function LoginScreen({ expired }: Props) {
             </p>
             <RetryButton
               retrying={users.isFetching}
-              onRetry={() => users.refetch()}
+              onRetry={() =>
+                retryWithFocus(users.refetch, () => heading.current?.focus())
+              }
             />
           </div>
         ) : (

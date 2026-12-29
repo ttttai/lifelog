@@ -2,7 +2,7 @@ import { Dialog } from "radix-ui";
 import { type ReactNode, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import { observeHeight } from "../../lib/observe-height";
-import { usePaused } from "../../lib/paused";
+import { usePausedDialog } from "../../lib/paused";
 import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
 import { useZoomed } from "../../lib/use-zoomed";
 import { observeOverflow } from "./observe-overflow";
@@ -39,7 +39,7 @@ export function Sheet({
   notice,
   footer,
 }: Props) {
-  const paused = usePaused();
+  const { paused, held } = usePausedDialog();
   const closed = useRef(false);
   const close = () => {
     if (closed.current) return;
@@ -65,14 +65,9 @@ export function Sheet({
   });
   const pullTouch = zoomed ? "touch-manipulation" : "max-md:touch-pinch-zoom";
 
+  if (held) return null;
   return (
-    <Dialog.Root
-      open
-      onOpenChange={() => {
-        // ログインの画面を押すことも、外側のタップとして伝わる。
-        if (!paused) close();
-      }}
-    >
+    <Dialog.Root open onOpenChange={close}>
       <Dialog.Portal>
         <Dialog.Overlay
           inert={paused}
