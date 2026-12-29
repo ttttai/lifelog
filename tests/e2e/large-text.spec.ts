@@ -95,3 +95,38 @@ for (const locale of ["ja-JP", "en-US"]) {
     }
   });
 }
+
+test("文字を200%にしても、切り替えのつまみが枠に収まる", async ({ page }) => {
+  await openCalendar(page, NOW);
+  await page.goto("/events/new?day=2027-12-28");
+  const allDay = page.getByRole("switch", { name: "終日" });
+  // 枠の内側に残る幅。上、右、下、左。
+  const gaps = () =>
+    allDay.evaluate(async (element) => {
+      const knob = element.firstElementChild;
+      if (!knob) throw new Error("つまみがありません");
+      await Promise.all(
+        knob.getAnimations().map((animation) => animation.finished),
+      );
+      const outer = element.getBoundingClientRect();
+      const inner = knob.getBoundingClientRect();
+      return [
+        inner.top - outer.top,
+        outer.right - inner.right,
+        outer.bottom - inner.bottom,
+        inner.left - outer.left,
+      ];
+    });
+  for (const [size, gap] of [
+    ["100%", 3],
+    ["200%", 6],
+  ] as const) {
+    await page.addStyleTag({ content: `html { font-size: ${size} }` });
+    await allDay.setChecked(false);
+    const [top, right, bottom, left] = await gaps();
+    expect([top, bottom, left]).toEqual([gap, gap, gap]);
+    expect(right).toBeGreaterThan(gap);
+    await allDay.setChecked(true);
+    expect((await gaps()).slice(0, 3)).toEqual([gap, gap, gap]);
+  }
+});
