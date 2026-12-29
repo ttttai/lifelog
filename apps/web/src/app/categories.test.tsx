@@ -283,6 +283,34 @@ test("保存を待たずにカレンダーへ移っても、済んだら予定�
   await waitFor(() => expect(eventReads()).toBeGreaterThan(before));
 });
 
+test.each(["food", "salary"])(
+  "支出や収入のカテゴリ（%s）を変えても、予定は読み直さない",
+  async (id) => {
+    const kind = id === "food" ? "expense" : "income";
+    const { user, routes, fetch, server } = renderAt(
+      `${LIST}/${id}?kind=${kind}`,
+      ALL,
+    );
+    const eventReads = () =>
+      fetch.mock.calls.filter(([url]) => url.includes("/events?")).length;
+    await user.type(await screen.findByLabelText("名前"), "2");
+    const finish = hold(routes, `PUT ${CATEGORIES}/${id}`);
+    await user.click(button("保存"));
+    await user.click(await link("カレンダー"));
+    await findHome();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    const before = eventReads();
+    expect(before).toBeGreaterThan(0);
+    await finish();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(server.categories.find((each) => each.id === id)?.name).toMatch(
+      /2$/,
+    );
+    expect(eventReads()).toBe(before);
+  },
+);
+
 test("保存を待たずに開いていた予定へ戻っても、済んだらその予定を読み直す", async () => {
   window.history.pushState(null, "", "/events/e1");
   const { user, routes, fetch } = renderAt(`${LIST}/trip`);
@@ -849,6 +877,69 @@ test("ほかの種類から探せなかったときは、ないとは言わず�
   routes[`GET ${CATEGORIES}`] = get;
   await user.click(button("もう一度試す"));
   expect(await screen.findByLabelText("名前")).toHaveValue("食費");
+});
+
+test.each([
+  [
+    "並び替え",
+    ORDER,
+    "並び替えを保存できませんでした。もう一度お試しください",
+    async (user: ReturnType<typeof userEvent.setup>) => {
+      act(() => handle("食費").focus());
+      await user.keyboard("{ArrowDown}");
+    },
+  ],
+  [
+    "非表示",
+    `PUT ${CATEGORIES}/food/visibility`,
+    "「食費」を非表示にできませんでした。もう一度お試しください",
+    (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(button("食費を非表示にする")),
+  ],
+])(
+  "%sの保存を待つ間に種類を切り替えても、失敗した理由を、その種類に戻ったときに出す",
+  async (_, key, reason, press) => {
+    const { user, routes } = renderAt(`${LIST}?kind=expense`, ALL);
+    await openList();
+    const saveChange = routes[key] ?? offline;
+    routes[key] = offline;
+    const finish = hold(routes, key);
+    await press(user);
+    await user.click(radio("収入"));
+    await waitFor(() => expect(names()).toEqual(["給与"]));
+    await finish();
+    // ほかの種類の一覧には出さない。
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await user.click(radio("支出"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(reason);
+    expect(names()).toEqual(["食費", "住居"]);
+
+    // 次に変えると消える。
+    routes[key] = saveChange;
+    await vi.advanceTimersByTimeAsync(1000);
+    await press(user);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  },
+);
+
+test("種類を切り替えた後に画面を離れたら、失敗した理由は残らない", async () => {
+  const { user, routes } = renderAt(`${LIST}?kind=expense`, ALL);
+  await openList();
+  routes[ORDER] = offline;
+  const finish = hold(routes, ORDER);
+  act(() => handle("食費").focus());
+  await user.keyboard("{ArrowDown}");
+  await user.click(radio("収入"));
+  await waitFor(() => expect(names()).toEqual(["給与"]));
+  await finish();
+  await user.click(await link("戻る"));
+  await heading("設定");
+  await user.click(await link(/^カテゴリ/));
+  await openList();
+  await user.click(radio("支出"));
+  await waitFor(() => expect(names()).toEqual(["食費", "住居"]));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 // jsdomは大きさを計算しないので、1行を50pxとして答える。

@@ -56,7 +56,10 @@ export const EditCategory = withGroup(function EditCategory({ group }) {
       group={group}
       kind={kind}
       categoryId={categoryId}
-      onChange={reloadEvents}
+      onChange={() => {
+        // 予定に付くのは、予定のカテゴリだけ。
+        if (kind === "event") reloadEvents();
+      }}
       {...useClose()}
     />
   );
