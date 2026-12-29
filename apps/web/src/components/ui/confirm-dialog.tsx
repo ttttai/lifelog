@@ -1,0 +1,93 @@
+import { AlertDialog } from "radix-ui";
+import { Button } from "./button";
+
+type Props = {
+  title: string;
+  description?: string;
+  cancelLabel: string;
+  actionLabel: string;
+  /** 取り消せない操作は赤にする。 */
+  danger?: boolean;
+  /** 実行している間は、閉じることも押し直すこともできない。 */
+  pending: boolean;
+  /** 実行に失敗した理由。 */
+  error?: string;
+  onCancel: () => void;
+  onAction: () => void;
+  /** 閉じた後に、開く前の場所へフォーカスを戻す。 */
+  onReturnFocus: () => void;
+};
+
+/** 置いている間、開いている。最初は、何も変えない方のボタンを選ぶ。 */
+export function ConfirmDialog({
+  title,
+  description,
+  cancelLabel,
+  actionLabel,
+  danger,
+  pending,
+  error,
+  onCancel,
+  onAction,
+  onReturnFocus,
+}: Props) {
+  return (
+    <AlertDialog.Root
+      open
+      onOpenChange={() => {
+        if (!pending) onCancel();
+      }}
+    >
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 z-20 bg-black/35 motion-safe:animate-dim-in" />
+        <AlertDialog.Content
+          {...(!description && { "aria-describedby": undefined })}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            onReturnFocus();
+          }}
+          className="fixed inset-x-0 top-1/2 z-20 mx-auto max-h-[90dvh] w-[330px] max-w-[calc(100vw-2rem)] -translate-y-1/2 overflow-y-auto rounded-[18px] bg-white px-4 pt-[22px] pb-4 outline-none"
+        >
+          <AlertDialog.Title className="px-1 text-center text-[17px]/6 font-bold wrap-anywhere">
+            {title}
+          </AlertDialog.Title>
+          {description && (
+            <AlertDialog.Description className="mt-6 px-2 text-[13px]/[19px] text-sub">
+              {description}
+            </AlertDialog.Description>
+          )}
+          {error && (
+            <p
+              role="alert"
+              className="mt-4 px-2 text-[13px]/[19px] text-danger"
+            >
+              {error}
+            </p>
+          )}
+          <div className="mt-8 grid grid-cols-2 gap-3">
+            <AlertDialog.Cancel asChild>
+              <Button
+                variant="secondary"
+                aria-disabled={pending || undefined}
+                className="min-h-11 rounded-[10px] px-2 text-sm"
+              >
+                {cancelLabel}
+              </Button>
+            </AlertDialog.Cancel>
+            {/* Actionを使うと、終わる前に閉じてしまう。 */}
+            <Button
+              variant={danger ? "danger" : "default"}
+              aria-disabled={pending || undefined}
+              onClick={() => {
+                if (!pending) onAction();
+              }}
+              className="min-h-11 rounded-[10px] px-2 text-sm"
+            >
+              {actionLabel}
+            </Button>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  );
+}

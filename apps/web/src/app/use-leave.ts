@@ -1,0 +1,34 @@
+import type { LocalDate } from "@lifelog/contract";
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useRef } from "react";
+import { useToday } from "../lib/use-today";
+import { calendarMonth } from "./calendar-search";
+
+/**
+ * 開く前の画面に戻る。URLを直接開いていたら、カレンダーに移る。
+ * 日付を渡すと、そのときのカレンダーはその月になる。
+ */
+export function useLeave() {
+  const router = useRouter();
+  const navigate = useNavigate();
+  const today = useToday();
+  // 戻るのは後から反映されるので、その間に続けて呼ばれても2つ戻らないようにする。
+  const left = useRef(false);
+
+  return (date?: LocalDate) => {
+    if (left.current) return;
+    left.current = true;
+    if (router.history.canGoBack()) {
+      router.history.back();
+      return;
+    }
+    navigate({
+      to: "/",
+      search: (current) => ({
+        ...current,
+        ...(date && { month: calendarMonth(date, today) }),
+      }),
+      replace: true,
+    });
+  };
+}

@@ -129,3 +129,59 @@ test("切り替えても、カレンダーの位置とマスの大きさが変�
   await expect(member.getByRole("radio", { name: PARTNER })).toBeHidden();
   expect(await layout(page)).toEqual(long);
 });
+
+test("相手だけの予定は全体と相手だけに出て、相手が消した予定は保存できない", async ({
+  browser,
+  page,
+}) => {
+  const context = await browser.newContext();
+  const partner = await context.newPage();
+  await makeGroupOfTwo(page, partner);
+  const add = async (target: Page, title: string, owner: string) => {
+    await target.goto("/?month=2027-01&day=2027-01-20");
+    await target.getByRole("link", { name: "この日に追加" }).click();
+    await target.getByLabel("予定名").fill(title);
+    await target
+      .getByRole("group", { name: "誰の予定" })
+      .getByRole("radio", { name: owner })
+      .check();
+    await target.getByRole("button", { name: "保存" }).click();
+    await expect(target.getByRole("dialog")).toContainText(title);
+  };
+  await add(page, "自分の予定", SELF);
+  await add(page, "二人の予定", "全員");
+  await add(partner, "相手の予定", PARTNER);
+
+  await page.goto("/?month=2027-01");
+  const day = page
+    .getByRole("button")
+    .filter({ has: page.locator('time[datetime="2027-01-20"]') });
+  const summary = page.getByTestId("month-summary");
+  const member = page.getByRole("group", { name: "表示するメンバー" });
+  for (const [name, titles] of [
+    ["全体", ["二人の予定", "相手の予定", "自分の予定"]],
+    [SELF, ["二人の予定", "自分の予定"]],
+    [PARTNER, ["二人の予定", "相手の予定"]],
+  ] as const) {
+    await member.getByRole("radio", { name }).check();
+    await expect(summary).toContainText(`予定${titles.length}件`);
+    await expect(day).toHaveAccessibleDescription(titles.join("、"));
+  }
+
+  // 自分が編集している間に、相手が削除する。
+  await day.click();
+  await page.getByRole("link", { name: "二人の予定" }).click();
+  await page.getByRole("link", { name: "編集" }).click();
+  await page.getByLabel("予定名").fill("変更");
+  await partner.getByRole("link", { name: "二人の予定" }).click();
+  await partner.getByRole("button", { name: "予定を削除" }).click();
+  await partner.getByRole("button", { name: "削除する" }).click();
+  await expect(partner.getByRole("dialog")).toContainText("相手の予定");
+  await expect(partner.getByText("二人の予定")).toBeHidden();
+  await page.getByRole("button", { name: "保存" }).click();
+
+  await expect(page.getByText("この予定は削除されています")).toBeVisible();
+  await page.getByRole("link", { name: "カレンダーへ戻る" }).click();
+  await expect(summary).toContainText("予定1件");
+  await context.close();
+});
