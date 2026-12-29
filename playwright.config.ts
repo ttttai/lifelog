@@ -1,0 +1,30 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const BASE_URL = "http://localhost:8787";
+
+const chromium = (width: number, height: number) => ({
+  ...devices["Desktop Chrome"],
+  viewport: { width, height },
+});
+
+export default defineConfig({
+  // tests/layer-rulesの*.test.tsは違反の見本なので、実行しない。
+  testDir: "tests/e2e",
+  forbidOnly: Boolean(process.env.CI),
+  use: {
+    baseURL: BASE_URL,
+    screenshot: "only-on-failure",
+    trace: "retain-on-failure",
+  },
+  projects: [
+    { name: "mobile", use: chromium(375, 812) },
+    { name: "desktop", use: chromium(1280, 800) },
+  ],
+  webServer: {
+    command: "pnpm preview",
+    env: { WRANGLER_HIDE_BANNER: "true" },
+    url: `${BASE_URL}/api/health`,
+    // 起動済みのサーバーは、古いビルドを配信しているかもしれないので使わない。
+    reuseExistingServer: false,
+  },
+});

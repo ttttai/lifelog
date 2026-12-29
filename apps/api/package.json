@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "mkdir -p ../web/dist && wrangler dev --port 8787",
-    "preview": "wrangler dev --port 8787",
+    "preview": "test -f ../web/dist/index.html || { echo 'apps/web/dist/index.html がありません。先に pnpm build を実行してください' >&2; exit 1; } && wrangler dev --port 8787",
     "typecheck": "WRANGLER_HIDE_BANNER=true wrangler types && tsc",
     "test": "vitest run"
   },
