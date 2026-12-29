@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -37,6 +38,24 @@ test("monthがなければ当月を表示し、URLには何も足さない", asy
   renderAt("/");
 
   expect(await findHome()).toHaveTextContent("2026年12月");
+  expect(window.location.search).toBe("");
+});
+
+test("開いたまま日付が変わると、今日の印と当月が移る", async () => {
+  vi.setSystemTime(new Date("2026-12-31T14:59:00Z"));
+  renderAt("/");
+  expect(await findHome()).toHaveTextContent("2026年12月");
+  const marked = () =>
+    document.querySelector('[aria-current="date"]')?.getAttribute("datetime");
+  expect(marked()).toBe("2026-12-31");
+
+  vi.setSystemTime(new Date("2026-12-31T15:00:00Z"));
+  act(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+
+  await expectMonth("2027年1月");
+  expect(marked()).toBe("2027-01-01");
   expect(window.location.search).toBe("");
 });
 

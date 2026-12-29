@@ -1,6 +1,5 @@
-import type { Group, YearMonth } from "@lifelog/contract";
+import type { Group, LocalDate, YearMonth } from "@lifelog/contract";
 import { cn } from "../../lib/cn";
-import { useToday } from "../../lib/use-today";
 import { MemberSwitch } from "./member-switch";
 import { MonthCalendar } from "./month-calendar";
 import { MonthHeading } from "./month-heading";
@@ -9,17 +8,16 @@ import { useSwipe } from "./swipe";
 import { type ChangeMonth, useMonthNavigation } from "./use-month-navigation";
 import { type CalendarView, ViewSwitch } from "./view-switch";
 
-// マスの中身は、4段階目以降で入れる。
-const renderNothing = () => null;
-
 type Props = {
-  /** 省略すると当月。 */
-  month?: YearMonth;
+  month: YearMonth;
+  today: LocalDate;
   /** 省略すると全体。 */
   member?: string;
   /** 省略すると予定。 */
   view?: CalendarView;
   group: Pick<Group, "members" | "myMemberId">;
+  /** 表示中の月の予定の件数。 */
+  events: number;
   onMonthChange: ChangeMonth;
   onMemberChange: (member: string | undefined) => void;
   onViewChange: (view: CalendarView | undefined) => void;
@@ -27,14 +25,15 @@ type Props = {
 
 export function CalendarScreen({
   month,
+  today,
   member,
   view,
   group,
+  events,
   onMonthChange,
   onMemberChange,
   onViewChange,
 }: Props) {
-  const today = useToday();
   const navigation = useMonthNavigation(month, today, onMonthChange);
   const swipe = useSwipe((direction) =>
     (direction === "next" ? navigation.goNext : navigation.goPrevious)?.(),
@@ -47,7 +46,7 @@ export function CalendarScreen({
       <header className="flex shrink-0 flex-col lg:h-16 lg:flex-row lg:items-center lg:pr-6">
         <div className="flex h-12 shrink-0 items-center pr-4 pl-1 md:h-16 md:pr-6 md:pl-3 lg:pr-0">
           <MonthHeading
-            month={navigation.month}
+            month={month}
             onPrevious={navigation.goPrevious}
             onNext={navigation.goNext}
             onToday={navigation.goToday}
@@ -68,11 +67,10 @@ export function CalendarScreen({
           />
         </div>
       </header>
-      {/* 件数と金額は、4段階目以降で集計して渡す。 */}
       {view === "account-book" ? (
         <MonthSummary view="account-book" expense={0} income={0} />
       ) : (
-        <MonthSummary view="schedule" events={0} openTodos={0} />
+        <MonthSummary view="schedule" events={events} openTodos={0} />
       )}
       {/* 縦のスクロールと拡大はブラウザに任せ、横の動きを月の移動に使う。 */}
       <div
@@ -82,11 +80,7 @@ export function CalendarScreen({
         )}
         {...swipe.handlers}
       >
-        <MonthCalendar
-          month={navigation.month}
-          today={today}
-          renderDay={renderNothing}
-        />
+        <MonthCalendar month={month} today={today} />
       </div>
     </main>
   );

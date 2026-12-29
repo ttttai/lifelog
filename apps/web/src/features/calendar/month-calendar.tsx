@@ -4,7 +4,6 @@ import {
   toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
-import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { MonthCell } from "./month-cell";
 import { monthLabel } from "./month-heading";
@@ -14,11 +13,10 @@ const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 type Props = {
   month: YearMonth;
   today: LocalDate;
-  renderDay: (date: LocalDate) => ReactNode;
 };
 
 // 置かれた場所の高さいっぱいに広がり、6週で等分する。
-export function MonthCalendar({ month, today, renderDay }: Props) {
+export function MonthCalendar({ month, today }: Props) {
   const dates = monthGrid(month);
   const weeks = Array.from({ length: 6 }, (_, week) =>
     dates.slice(week * 7, (week + 1) * 7),
@@ -60,9 +58,7 @@ export function MonthCalendar({ month, today, renderDay }: Props) {
                   weekday={weekday}
                   inMonth={toYearMonth(date) === month}
                   isToday={date === today}
-                >
-                  {renderDay(date)}
-                </MonthCell>
+                />
               ))}
             </tr>
           ))}
