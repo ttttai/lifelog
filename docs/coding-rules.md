@@ -30,13 +30,17 @@ pnpm lint:layers  # Biomeで表せないルール（scripts/）
 | `packages/domain` | 外部パッケージ、`apps/*`、ほかの`packages/*` | 業務ルールを何にも依存させない | 必要な値は引数で受け取る |
 | `application` | Hono、Drizzle、`cloudflare:*`、`@cloudflare/*`、`presentation`、`infrastructure` | 処理の流れをHTTPやDBから切り離す | `application`にinterfaceを定義し、実装を引数で受け取る |
 | `application` | `D1Database`や`Env`などのWorkersの型 | importなしでも依存できてしまう | 同上 |
-| `presentation` | Drizzle、`infrastructure` | DBの操作は`application`を経由する | `application`の関数を呼ぶ |
+| `presentation` | Drizzle、`cloudflare:*`、`@cloudflare/*`、`infrastructure` | DBの操作は`application`を経由する | `application`の関数を呼ぶ |
+| `presentation` | `Env`、`Cloudflare`、`D1Database`などのD1の型 | `c.env.DB`で直接DBを操作できてしまう | 同上 |
+| 3つの層 | `apps/api/src/app`、`apps/api/src/index` | 組み立てのファイルを経由すると、ほかの層に届く | 必要なものは引数で受け取る |
 | `infrastructure` | `presentation` | 依存が逆向きになる | 共有する型は`application`に置く |
 | `apps/api/src`のその他の場所 | `infrastructure` | 実装の組み立てを1か所にまとめる | `index.ts`で組み立てて渡す |
 | `apps/web` | `apps/api`のファイル | 画面とAPIを別々に変えられるようにする | HTTPで呼び、型は`packages/contract`に置く |
 | `apps/api`の外 | `apps/api/src`の`infrastructure` | 実装はAPIの中だけで使う | 共有する形は`packages/contract`に置く |
 | `apps/api/src/modules/<機能>` | ほかの機能のフォルダ | 機能を独立して変えられるようにする | 業務ルールは`packages/domain`へ移す。組み合わせは`app.ts`や`index.ts`で行う |
 | `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` | 同上 | 共通の部品は`lib/`へ移す。組み合わせは`app/`で行う |
+
+`apps/api/src/modules/` のファイルは、`<機能>/presentation`、`<機能>/application`、`<機能>/infrastructure` のどれかに置きます。ほかの場所にはどの層のルールもかからないため、エラーにします。
 
 例外は次の3つです。
 
@@ -61,7 +65,7 @@ Workersの型を新しく使い始めるときは、`biome.json`の`deniedGlobal
 
 ### `useEffect`
 
-`apps/web` では `useEffect` を直接使えません。描画の中で計算できる値やイベントで足りる処理に使うと、余分な再描画や不具合の原因になるためです。
+`apps/web` では `useEffect`、`useLayoutEffect`、`useInsertionEffect` を直接使えません。描画の中で計算できる値やイベントで足りる処理に使うと、余分な再描画や不具合の原因になるためです。
 
 - データの取得: TanStack Query（`useQuery`、`useMutation`）を使う
 - ほかの値から計算できる値: 描画の中で計算する
@@ -69,7 +73,7 @@ Workersの型を新しく使い始めるときは、`biome.json`の`deniedGlobal
 
 外部との同期などで必要な場合は、`apps/web/src/lib/effects/` に共通フックを作り、理由をコメントで残します。このフォルダは必要になるまで作りません。
 
-`react` は `import { useState } from "react"` のように名前を指定して読み込みます。`import * as React` や `import React` では `useEffect` の使用を追えないためエラーにします。型だけを使う `import type` は使えます。
+`react` は `import { useState } from "react"` のように名前を指定して読み込みます。`import * as React` や `import React` では、これらのフックの使用を追えないためエラーにします。型だけを使う `import type` は使えます。
 
 ### そのほか
 
