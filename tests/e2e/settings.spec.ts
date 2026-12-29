@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { homeHeading } from "./home";
 import { ensureGroup, logIn } from "./login";
 
-test("表示名を変えると、再読み込みしても設定とカレンダーに出る", async ({
-  page,
-}) => {
+test("表示名を変えると、再読み込みしても設定に出る", async ({ page }) => {
   const isWide = (page.viewportSize()?.width ?? 0) >= 768;
   await page.goto("/");
   await logIn(page);
@@ -36,7 +35,7 @@ test("表示名を変えると、再読み込みしても設定とカレンダ�
   await expect(page.getByText("保存しました")).toBeHidden();
 
   await menu.getByRole("link", { name: "カレンダー" }).click();
-  await expect(page.getByText(newName)).toBeVisible();
-  await page.reload();
-  await expect(page.getByText(newName)).toBeVisible();
+  await expect(homeHeading(page)).toBeVisible();
+  await menu.getByRole("link", { name: "設定" }).click();
+  await expect(row).toContainText(newName);
 });

@@ -4,7 +4,7 @@ export {
   monthGrid,
   type YearMonth,
 } from "./calendar/month-grid";
-export { todayInJapan } from "./calendar/today";
+export { msUntilNextDayInJapan, todayInJapan } from "./calendar/today";
 export {
   addMonths,
   dayOfWeek,

@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { homeHeading } from "./home";
 import { logIn } from "./login";
 
-test("グループを作ると、再読み込みしてもグループの画面が出る", async ({
+test("グループを作ると、再読み込みしてもカレンダーが出る", async ({
   page,
 }, testInfo) => {
   // グループは消せないので、画面の幅ごとに別の利用者を使う。
@@ -23,10 +24,11 @@ test("グループを作ると、再読み込みしてもグループの画面�
   await expect(page.getByRole("heading", { name: "相手を招待" })).toBeFocused();
   await page.getByRole("button", { name: "カレンダーへ進む" }).click();
 
-  const heading = page.getByRole("heading", { name: "ふたりの家" });
-  await expect(heading).toBeVisible();
-  await expect(page.getByText("たろう")).toBeVisible();
+  await expect(homeHeading(page)).toBeVisible();
+  const { group } = await (await page.request.get("/api/me")).json();
+  expect(group.name).toBe("ふたりの家");
+  expect(group.members).toMatchObject([{ displayName: "たろう" }]);
 
   await page.reload();
-  await expect(heading).toBeVisible();
+  await expect(homeHeading(page)).toBeVisible();
 });

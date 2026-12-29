@@ -10,6 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { json, offline, sampleGroup, stubSession } from "../test-api";
+import { findHome, HOME_HEADING } from "../test-home";
 import { App } from "./app";
 
 function renderAt(path: string, group: Group | null = sampleGroup) {
@@ -19,7 +20,8 @@ function renderAt(path: string, group: Group | null = sampleGroup) {
   return { ...api, user: userEvent.setup() };
 }
 
-const heading = (name: string) => screen.findByRole("heading", { name });
+const heading = (name: string | RegExp) =>
+  screen.findByRole("heading", { name });
 const menu = () => screen.getByRole("navigation", { name: "メニュー" });
 const queryMenu = () => screen.queryByRole("navigation", { name: "メニュー" });
 const menuLink = (name: string) => within(menu()).getByRole("link", { name });
@@ -71,7 +73,7 @@ const saveRenamed =
 
 test("メニューはカレンダーと設定で、今の画面に印が付く", async () => {
   const { user } = renderAt("/");
-  await heading("ふたりの家");
+  await findHome();
 
   expect(
     within(menu())
@@ -181,7 +183,11 @@ test("表示名を保存すると設定に戻って伝え、どの画面も新�
   );
   expect(screen.queryByText("保存しました")).not.toBeInTheDocument();
 
+  // カレンダーを経ても、ほかの画面に新しい名前が出る。
   await user.click(menuLink("カレンダー"));
+  await findHome();
+  await user.click(menuLink("設定"));
+  await user.click(await screen.findByRole("link", { name: /メンバーと招待/ }));
   expect(await screen.findByText("たろすけ")).toBeVisible();
 });
 
@@ -408,7 +414,7 @@ test("知らせる枠は入力の画面からあり、中身だけが変わる",
 test("保存した後に戻っても、入力の画面は開かない", async () => {
   const { session, routes, user } = renderAt("/");
   routes["PATCH /api/groups/g1/members/me"] = saveRenamed(session);
-  await heading("ふたりの家");
+  await findHome();
   await user.click(menuLink("設定"));
   await user.click(await screen.findByRole("link", { name: /表示名/ }));
   await heading("表示名");
@@ -421,11 +427,11 @@ test("保存した後に戻っても、入力の画面は開かない", async ()
   ).not.toBeInTheDocument();
   await travel(-1);
 
-  expect(await heading("新しい家")).toBeVisible();
+  expect(await findHome()).toBeVisible();
 });
 
 test.each([
-  ["/", "ふたりの家"],
+  ["/", HOME_HEADING],
   ["/settings", "設定"],
   ["/settings/members", "メンバーと招待"],
 ])("最初に開いたときは、見出しに移らない: %s", async (path, name) => {
@@ -438,7 +444,7 @@ test.each([
 test("画面を移ると、新しい画面の見出しに移る", async () => {
   const { session, routes, user } = renderAt("/");
   routes["PATCH /api/groups/g1/members/me"] = saveRenamed(session);
-  await heading("ふたりの家");
+  await findHome();
   const focused = async (name: string) => {
     const target = await heading(name);
     await waitFor(() => expect(target).toHaveFocus());
@@ -464,7 +470,7 @@ test("見つからない画面からの移動でも、見出しに移る", async
     await screen.findByRole("link", { name: "カレンダーへ戻る" }),
   );
 
-  const target = await heading("ふたりの家");
+  const target = await findHome();
   await waitFor(() => expect(target).toHaveFocus());
 });
 
