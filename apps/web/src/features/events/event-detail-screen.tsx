@@ -22,6 +22,8 @@ type Props = {
   today: LocalDate;
   /** 紐づくTodoの一覧。 */
   todos: ReactNode;
+  /** 画面の下に出す知らせ。 */
+  notice: ReactNode;
   /** 紐づくTodoの数。わからなければ省略する。 */
   todoCount?: number;
   /** 紐づくTodoを読み直すために、予定が変わったかもしれないときに呼ぶ。 */
@@ -35,6 +37,7 @@ export function EventDetailScreen({
   eventId,
   today,
   todos,
+  notice,
   todoCount,
   onChange,
   onClose,
@@ -90,6 +93,7 @@ export function EventDetailScreen({
             }
             onReset={remove.reset}
           />
+          {notice}
         </>
       )}
     </Screen>

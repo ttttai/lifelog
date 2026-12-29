@@ -1,10 +1,17 @@
 import { type Group, MAX_GROUP_MEMBERS } from "@lifelog/contract";
+import type { ReactNode } from "react";
 import { Screen } from "../../components/screen";
 import { BackLink, SubHeader } from "../../components/sub-header";
 import { InvitationSection } from "./invitation-section";
 import { SettingRow } from "./setting-row";
 
-export function MembersScreen({ group }: { group: Group }) {
+export function MembersScreen({
+  group,
+  notice,
+}: {
+  group: Group;
+  notice: ReactNode;
+}) {
   return (
     <Screen className="px-5 pt-1">
       <SubHeader title="メンバーと招待" leading={<BackLink to="/settings" />} />
@@ -40,6 +47,7 @@ export function MembersScreen({ group }: { group: Group }) {
       <p className="mt-5 text-xs text-sub">
         グループに入れるのは{MAX_GROUP_MEMBERS}人までです。
       </p>
+      {notice}
     </Screen>
   );
 }

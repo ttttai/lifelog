@@ -8,10 +8,12 @@ export function SettingsScreen({
   group,
   email,
   logout,
+  notice,
 }: {
   group: Group;
   email: string;
   logout: ReactNode;
+  notice: ReactNode;
 }) {
   const mine = group.members.find((member) => member.id === group.myMemberId);
   return (
@@ -40,6 +42,7 @@ export function SettingsScreen({
         {logout}
         <p className="mt-1 text-xs text-sub wrap-anywhere">{email}</p>
       </div>
+      {notice}
     </Screen>
   );
 }
