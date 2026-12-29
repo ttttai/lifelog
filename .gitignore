@@ -3,8 +3,10 @@ dist/
 coverage/
 
 .wrangler/
-.dev.vars
+.dev.vars*
 .env*
+!.dev.vars.example
+!.env.example
 
 test-results/
 playwright-report/

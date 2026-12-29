@@ -16,13 +16,15 @@
     "preview": "pnpm --filter @lifelog/api run preview",
     "lint": "biome check .",
     "lint:layers": "node scripts/check-layer-rules.mjs",
-    "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
+    "typecheck": "tsc && pnpm -r --workspace-concurrency=1 run typecheck",
     "test": "pnpm -r --workspace-concurrency=1 run test",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "~1.66.1",
+    "@types/node": "~26.6.12",
+    "typescript": "~7.1.2",
     "vite": "~8.4.6"
   }
 }
