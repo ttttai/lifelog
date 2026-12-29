@@ -1,5 +1,9 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import type { Ref } from "react";
 import { cn } from "../lib/cn";
+import { focusHeading } from "../lib/focus-heading";
+import { isUnauthenticated } from "../lib/query-client";
+import { retryWithFocus } from "../lib/retry-with-focus";
 import { Screen } from "./screen";
 import { Button } from "./ui/button";
 
@@ -67,5 +71,41 @@ export function LoadErrorNotice({
         className="shrink-0"
       />
     </div>
+  );
+}
+
+type ShownQuery = Pick<
+  UseQueryResult,
+  "data" | "error" | "isError" | "isFetching" | "refetch"
+>;
+
+/** 前に読んだ内容を出したまま、読み直せなかったことを知らせる。Screenの最後に置く。 */
+export function ReloadErrorNotice({
+  queries,
+  className,
+}: {
+  queries: ShownQuery[];
+  className?: string;
+}) {
+  // まだ何も読めていないものは、その場所で伝える。ログインが切れたときは、ログインの画面が出る。
+  const failed = queries.filter(
+    ({ data, error, isError }) =>
+      isError && data !== undefined && !isUnauthenticated(error),
+  );
+  if (failed.length === 0) return null;
+  const reload = async () => {
+    const results = await Promise.all(failed.map(({ refetch }) => refetch()));
+    return { isError: results.some(({ isError }) => isError) };
+  };
+  return (
+    <LoadErrorNotice
+      retrying={failed.some(({ isFetching }) => isFetching)}
+      onRetry={() => retryWithFocus(reload, focusHeading)}
+      // 長い内容の途中でも見え、最後までスクロールすれば内容に重ならない。
+      className={cn(
+        "sticky inset-x-auto bottom-[calc(12px+max(var(--bottom-menu,0px),env(safe-area-inset-bottom)))] z-10 mx-0 w-full max-w-none shrink-0",
+        className,
+      )}
+    />
   );
 }

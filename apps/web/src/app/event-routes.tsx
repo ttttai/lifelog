@@ -1,8 +1,10 @@
 import { isCalendarDate } from "@lifelog/contract";
 import { useParams, useSearch } from "@tanstack/react-router";
+import { ReloadErrorNotice } from "../components/load-error";
 import { AddEventScreen } from "../features/events/add-event-screen";
 import { EditEventScreen } from "../features/events/edit-event-screen";
 import { EventDetailScreen } from "../features/events/event-detail-screen";
+import { useEvent } from "../features/events/use-events";
 import { EventTodos } from "../features/todos/event-todos";
 import { useReloadTodos } from "../features/todos/todo-cache";
 import { useEventTodos } from "../features/todos/use-todos";
@@ -43,6 +45,7 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
 export const EventDetail = withGroup(function EventDetail({ group }) {
   const { eventId } = useParams({ from: "/events/$eventId" });
   const today = useToday();
+  const event = useEvent(group.id, eventId);
   const todos = useEventTodos(group.id, eventId);
   const reloadTodos = useReloadTodos(group.id);
   const leave = useLeave();
@@ -53,6 +56,7 @@ export const EventDetail = withGroup(function EventDetail({ group }) {
       eventId={eventId}
       today={today}
       todos={<EventTodos group={group} eventId={eventId} today={today} />}
+      notice={<ReloadErrorNotice queries={[event, todos]} className="mt-3" />}
       todoCount={todos.data?.todos.length}
       onChange={reloadTodos}
       onClose={leave}
