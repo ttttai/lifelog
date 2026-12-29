@@ -2,6 +2,7 @@ import { holidayName, type LocalDate } from "@lifelog/contract";
 import { useId } from "react";
 import { cn } from "../../lib/cn";
 import { monthDayLabel, weekdayName } from "../../lib/date-label";
+import type { DayTotal } from "../../lib/day-total";
 import { formatYen } from "../../lib/yen";
 import type { CalendarItem } from "./calendar-item";
 import { DayAmounts } from "./day-amounts";
@@ -15,7 +16,7 @@ type Props = {
   /** この日にあるもの。読み上げに使う。 */
   items: CalendarItem[];
   /** この日の支出と収入。なければ省略する。 */
-  total?: { expense: number; income: number };
+  total?: DayTotal;
   onPress: () => void;
 };
 

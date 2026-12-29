@@ -1,4 +1,5 @@
 import { cn } from "../../lib/cn";
+import type { DayTotal } from "../../lib/day-total";
 
 /** 万円未満を切り捨てた金額。 */
 const inTenThousands = (amount: number) =>
@@ -7,7 +8,7 @@ const inTenThousands = (amount: number) =>
 const exact = (amount: number) => amount.toLocaleString("en-US");
 
 // これより長いと、狭い画面のマスでは、字を小さくしても読める大きさで入らない。
-const NARROW_LENGTH = 9;
+const NARROW_LENGTH = 7;
 // 768px以上のマスに入る長さ。
 const WIDE_LENGTH = 11;
 
@@ -16,16 +17,18 @@ const shorten = (amount: number, maxLength: number) => {
   return text.length <= maxLength ? text : inTenThousands(amount);
 };
 
-// 使える幅（--room）を、その文字数で最も長くなる幅（em）で割る。
+// 使える幅（--room）を、その文字数で最も長くなる幅（em。ヒラギノで測った値）で割る。
 // 幅が足りていれば、もとの大きさ（--cap）のままになる。
 function sizeClass(text: string) {
-  // 「万」は、数字の2文字分として数える。
-  const length = text.length + (text.endsWith("万") ? 1 : 0);
-  if (length <= 6)
-    return "text-[length:min(var(--cap),calc(var(--room)/4.05))]";
-  if (length <= 8)
-    return "text-[length:min(var(--cap),calc(var(--room)/5.05))]";
-  return "text-[length:min(var(--cap),calc(var(--room)/5.95))]";
+  if (text.length <= 6)
+    return "text-[length:min(var(--cap),calc(var(--room)/4.3))]";
+  if (text.length <= 7)
+    return "text-[length:min(var(--cap),calc(var(--room)/5))]";
+  // 320pxでは、隣のマスとの間を狭めて、読める大きさ（--floor）を保つ。
+  if (text.length <= 8)
+    return "text-[length:clamp(var(--floor),calc(var(--room)/5.3),var(--cap))]";
+  // 10億円以上。
+  return "text-[length:min(var(--cap),calc(var(--room)/6.1))]";
 }
 
 // WIDE_LENGTHまでの金額が入る大きさ。
@@ -62,9 +65,7 @@ function Line({
   );
 }
 
-type Props = {
-  expense: number;
-  income: number;
+type Props = DayTotal & {
   /** 前後の月の日付。 */
   faint: boolean;
 };
@@ -75,11 +76,12 @@ export function DayAmounts({ expense, income, faint }: Props) {
     <span
       aria-hidden="true"
       className={cn(
-        "absolute inset-x-0 top-[25px] text-center [--room:calc(100cqw/7-2px)]",
+        // 日付の位置に合わせるので、行の高さも文字の大きさの設定によらないpxにする。
+        "absolute inset-x-0 top-[25px] text-center [--floor:8.3px] [--room:calc(100cqw/7-4px)]",
         "md:top-[34px] md:pl-2 md:text-left md:[--room:calc(100cqw/7-12px)]",
-        // 2行入らない高さでは、日付の右に出す。
-        "low:top-px low:flex low:h-5 low:flex-col low:justify-center low:left-[calc(50%+10px)] low:text-left low:[--room:calc(100cqw/14-11px)]",
-        "md:low:top-[5px] md:low:h-6 md:low:left-8 md:low:pl-0 md:low:[--room:calc(100cqw/7-34px)]",
+        "tight:top-[23px] single:top-[22px]",
+        "beside:top-px beside:flex beside:h-5 beside:flex-col beside:justify-center beside:left-[calc(50%+10px)] beside:text-left beside:[--floor:0px] beside:[--room:calc(100cqw/14-11px)]",
+        "md:beside:top-[5px] md:beside:h-6 md:beside:left-8 md:beside:pl-0 md:beside:[--room:calc(100cqw/7-34px)]",
         // 白い背景とのコントラスト比を、3以上に保つ。
         faint && "opacity-80",
       )}
@@ -87,14 +89,17 @@ export function DayAmounts({ expense, income, faint }: Props) {
       {expense > 0 && (
         <Line
           amount={expense}
-          className="text-expense font-bold leading-4 [--cap:12px] md:leading-5 md:[--cap:14px] low:leading-[9px] low:[--cap:9px] md:low:leading-3 md:low:[--cap:11px]"
+          className="text-expense font-bold leading-[16px] [--cap:12px] md:leading-[20px] md:[--cap:14px] tight:leading-[12px] tight:[--cap:11px] single:leading-[11px] single:[--cap:10px] beside:leading-[9px] beside:[--cap:9px] md:beside:leading-[12px] md:beside:[--cap:11px]"
         />
       )}
       {income > 0 && (
         <Line
           amount={income}
           sign="+"
-          className="text-income leading-3 [--cap:10px] md:leading-4 md:[--cap:12px] low:leading-[9px] low:[--cap:9px] md:low:leading-3 md:low:[--cap:11px]"
+          className={cn(
+            "text-income leading-[12px] [--cap:10px] md:leading-[16px] md:[--cap:12px] tight:leading-[11px] single:leading-[11px] beside:leading-[9px] beside:[--cap:9px] md:beside:leading-[12px] md:beside:[--cap:11px]",
+            expense > 0 && "single:hidden",
+          )}
         />
       )}
     </span>
