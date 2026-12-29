@@ -14,7 +14,8 @@ const chromium = (width: number, height: number) => ({
   viewport: { width, height },
 });
 
-// iPhoneと同じWebKitで、カレンダーの大きさ、ダブルタップ、日付の欄を確かめる。手元ではブラウザの追加が要るので、CIだけで動かす。
+// iPhoneと同じWebKitで、ブラウザによって違いが出やすい、画面の大きさ、押し方、入力欄と、
+// 仕様書の受け入れ条件を確かめる。手元ではブラウザの追加が要るので、CIだけで動かす。
 const webkit = (
   name: string,
   testMatch: string | string[],
