@@ -1,22 +1,32 @@
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import type { Group } from "@lifelog/contract";
+import {
+  type HistoryState,
+  useLocation,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { useRef } from "react";
 
 type SheetName = "event" | "category" | "newCategory";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
-    /** フォームの上に開いた選ぶ画面。depthだけ戻ると、閉じたフォームになる。 */
-    formSheet?: { name: SheetName; depth: number };
+    /** フォームの上に開いた選ぶ画面。depthだけ戻ると、閉じたフォームになる。
+        openerIdは、開いた人のメンバーのid。 */
+    formSheet?: { name: SheetName; depth: number; openerId: string };
   }
 }
 
 /** フォームの上の選ぶ画面を開け閉めする。ブラウザの「戻る」で、1つずつ戻れる。 */
-export function useFormSheet() {
+export function useFormSheet({ myMemberId }: Group) {
   const navigate = useNavigate();
   const router = useRouter();
-  const name = useLocation({ select: ({ state }) => state.formSheet?.name });
+  // 履歴は別の人がログインしても残るので、自分が開いたものだけを出す。
+  const nameOf = ({ formSheet }: HistoryState) =>
+    formSheet?.openerId === myMemberId ? formSheet.name : undefined;
+  const name = useLocation({ select: ({ state }) => nameOf(state) });
   // 画面を描き直す前に続けて操作されることがあるので、今の履歴を確かめる。
-  const current = () => router.history.location.state.formSheet;
+  const currentState = () => router.history.location.state;
   // 戻るのは後から反映されるので、その間に続けて呼ばれても、余分に戻らないようにする。
   const moving = useRef(false);
   const closesNext = useRef(false);
@@ -39,7 +49,7 @@ export function useFormSheet() {
       closesNext.current = true;
       return;
     }
-    const sheet = current();
+    const sheet = currentState().formSheet;
     if (sheet) goBack(sheet.depth);
   };
 
@@ -47,20 +57,21 @@ export function useFormSheet() {
     /** 開いている画面。なければ、フォームだけが出ている。 */
     name,
     open(next: SheetName) {
-      const sheet = current();
-      if (moving.current || sheet?.name === next) return;
+      const state = currentState();
+      if (moving.current || nameOf(state) === next) return;
+      const depth = (state.formSheet?.depth ?? 0) + 1;
       navigate({
         to: ".",
         search: true,
         state: (state) => ({
           ...state,
-          formSheet: { name: next, depth: (sheet?.depth ?? 0) + 1 },
+          formSheet: { name: next, depth, openerId: myMemberId },
         }),
       });
     },
     /** 1つ前に戻る。 */
     back() {
-      if (!moving.current && current()) goBack(1);
+      if (!moving.current && currentState().formSheet) goBack(1);
     },
     close,
   };

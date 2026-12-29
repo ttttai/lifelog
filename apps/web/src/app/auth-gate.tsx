@@ -1,21 +1,39 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { LoadError } from "../components/load-error";
 import { Loading } from "../components/loading";
 import { LoginScreen } from "../features/auth/login-screen";
 import { useMe } from "../features/auth/use-me";
+import { PausedContext } from "../lib/paused";
 import { isUnauthenticated } from "../lib/query-client";
 
 // URLを変えずに切り替えるので、ログインした後は開いていた画面が出る。
 export function AuthGate({ children }: { children: ReactNode }) {
   const me = useMe();
+  // 途中で切れたか。ログインした後の読み直しが通信などで失敗しても、同じ人だとわかるまでは
+  // trueのままにする。
+  const [expired, setExpired] = useState(false);
+  const isLoggedOut = isUnauthenticated(me.error);
+  if (!expired && isLoggedOut && me.data) setExpired(true);
+  if (expired && me.isSuccess) setExpired(false);
 
-  // 途中で切れたときは前のデータが残っているので、先に401を見る。
-  if (isUnauthenticated(me.error)) {
-    return <LoginScreen />;
-  }
   // 読み直しに失敗しても、表示中の画面は消さない。
   if (me.data) {
-    return children;
+    return (
+      <>
+        <PausedContext value={expired}>
+          {/* 切れても入力が消えないように、画面は外さずに、操作だけを止める。 */}
+          <div inert={expired}>{children}</div>
+        </PausedContext>
+        {expired && (
+          <LoginScreen
+            expired={{ onLogin: () => me.refetch({ throwOnError: true }) }}
+          />
+        )}
+      </>
+    );
+  }
+  if (isLoggedOut) {
+    return <LoginScreen />;
   }
   if (me.isPending) {
     return <Loading />;

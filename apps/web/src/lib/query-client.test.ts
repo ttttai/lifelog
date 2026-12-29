@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import { type QueryClient, QueryObserver } from "@tanstack/react-query";
 import { expect, test, vi } from "vitest";
 import { ApiError } from "./api-client";
 import { createQueryClient } from "./query-client";
@@ -56,4 +56,21 @@ test("401でない失敗では取り直さない", async () => {
     .catch(() => {});
 
   expect(isMeStale(client)).toBe(false);
+});
+
+test("ログインしているのに401を返し続けるものがあっても、読み直しを繰り返さない", async () => {
+  const client = createQueryClient();
+  const loadMe = vi.fn(async () => ({ user: {} }));
+  const loadGroup = fail(401);
+  const stops = [
+    new QueryObserver(client, { queryKey: ["me"], queryFn: loadMe }),
+    new QueryObserver(client, { queryKey: ["group"], queryFn: loadGroup }),
+  ].map((observer) => observer.subscribe(() => {}));
+
+  await vi.waitFor(() => expect(loadMe).toHaveBeenCalledTimes(2));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  expect(loadMe).toHaveBeenCalledTimes(2);
+  expect(loadGroup).toHaveBeenCalledOnce();
+  for (const stop of stops) stop();
 });

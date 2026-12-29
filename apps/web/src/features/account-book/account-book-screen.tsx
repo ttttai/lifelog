@@ -179,7 +179,12 @@ export function AccountBookScreen({
               <Link
                 to="/transactions/new"
                 search={{ kind: "expense" }}
-                state={{ addDraft: { transactionDate: addDay } }}
+                state={{
+                  addDraft: {
+                    authorId: group.myMemberId,
+                    transactionDate: addDay,
+                  },
+                }}
                 className={cn(
                   buttonVariants(),
                   "mt-5 w-auto self-center px-6 text-[15px]",

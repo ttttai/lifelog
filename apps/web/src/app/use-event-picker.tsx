@@ -7,7 +7,7 @@ import { useFormSheet } from "./use-form-sheet";
 /** Todoのフォームで、紐づく予定を選ぶ画面。 */
 export function useEventPicker(group: Group): EventPickerSlot {
   const today = useToday();
-  const sheet = useFormSheet();
+  const sheet = useFormSheet(group);
 
   return {
     isOpen: sheet.name === "event",

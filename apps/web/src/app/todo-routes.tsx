@@ -45,7 +45,9 @@ export const AddTodo = withGroup(function AddTodo({ group }) {
           onRetry={() => event.refetch()}
         />
       }
-      kindSwitch={(current) => <AddKindSwitch kind="todo" {...current} />}
+      kindSwitch={(current) => (
+        <AddKindSwitch group={group} kind="todo" {...current} />
+      )}
       eventPicker={eventPicker}
       onCancel={leave}
       onSaved={leave}
