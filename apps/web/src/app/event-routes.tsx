@@ -16,7 +16,7 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
   const { day, member } = useSearch({ from: "/events/new" });
   const today = useToday();
   const draft = useAddDraft(group, member);
-  const { ids, takeId } = useAddIds("event");
+  const { ids, dropDraft } = useAddIds();
   const categoryPicker = useCategoryPicker(group);
   const leave = useLeave();
   return (
@@ -28,7 +28,8 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
         <AddKindSwitch kind="event" ids={ids} {...current} />
       )}
       categoryPicker={categoryPicker}
-      takeId={takeId}
+      recordId={ids.event}
+      onCreated={dropDraft}
       onCancel={leave}
       onSaved={leave}
     />

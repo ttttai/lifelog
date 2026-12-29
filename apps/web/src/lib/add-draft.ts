@@ -23,6 +23,9 @@ export type TransactionInput = {
   customShare?: { memberId: string; amount: string };
 };
 
+/** 追加する記録の種類。 */
+export type AddKind = "event" | "todo" | TransactionKind;
+
 /** 追加する種類を切り替えても引き継ぐ入力。 */
 export type AddDraft = {
   title: string;
@@ -34,6 +37,8 @@ export type AddDraft = {
   transactionDate?: LocalDate;
   /** 支出と収入だけにある。予定やTodoに切り替えても残す。 */
   transaction?: TransactionInput;
+  /** 種類ごとの、保存する記録のid。入力と一緒に残し、一緒に消す。 */
+  ids?: Record<AddKind, string>;
 };
 
 /** 追加のフォームの上に出す、種類の切り替え。 */

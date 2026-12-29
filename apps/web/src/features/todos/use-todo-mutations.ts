@@ -25,7 +25,7 @@ async function markDeleted(
   checkGroup(client);
 }
 
-export function useCreateTodo(groupId: string) {
+export function useCreateTodo(groupId: string, onCreated?: () => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: NewRecord<TodoDraft>) =>
@@ -34,7 +34,10 @@ export function useCreateTodo(groupId: string) {
         body,
         schema: todoSchema,
       }),
-    onSuccess: (todo: Todo) => replaceTodo(client, groupId, todo.id, todo),
+    onSuccess: (todo: Todo) => {
+      onCreated?.();
+      return replaceTodo(client, groupId, todo.id, todo);
+    },
     onError: (error) => {
       if (isNotFound(error)) checkGroup(client);
     },

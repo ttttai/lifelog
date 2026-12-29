@@ -119,3 +119,65 @@ for (const { kind, resource, open, fill, named, list } of KINDS) {
     await page.request.delete(`${base}/${resource}/${first?.id}`);
   });
 }
+
+for (const { how, comeBack } of [
+  {
+    how: "「戻る」「進む」で開き直して",
+    comeBack: async (page: Page) => {
+      await page.goBack();
+      await expect(button(page, "保存")).toBeHidden();
+      await page.goForward();
+    },
+  },
+  {
+    how: "ログインが切れて、同じ人がログインして",
+    comeBack: async (page: Page) => {
+      await page.context().clearCookies();
+      await button(page, "保存").click();
+      await logIn(page);
+    },
+  },
+]) {
+  test(`種類を切り替えて保存した応答が届かず、${how}もう一度保存しても、1件だけになる`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await logIn(page);
+    await ensureGroup(page);
+    const { group } = await (await page.request.get("/api/me")).json();
+    const todos = `/api/groups/${group.id}/todos`;
+    const name = `切り替え ${crypto.randomUUID()}`;
+    const found = async () => {
+      const body = await (await page.request.get(`${todos}/open`)).json();
+      return (body.todos as { id: string; title: string }[]).filter(
+        ({ title }) => title === name,
+      );
+    };
+    let lost = false;
+    await page.route(`**${todos}`, async (route) => {
+      if (lost || route.request().method() !== "POST") return route.continue();
+      lost = true;
+      await route.fetch();
+      await route.abort();
+    });
+    await page.getByRole("link", { name: "追加" }).click();
+    await field(page, "予定名").fill(name);
+    await page.getByRole("radio", { name: "Todo" }).check();
+    await expect(field(page, "タイトル")).toHaveValue(name);
+    await button(page, "保存").click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    expect(await found()).toHaveLength(1);
+
+    await comeBack(page);
+    await expect(field(page, "タイトル")).toHaveValue(name);
+    await button(page, "保存").click();
+    await expect(button(page, "保存")).toBeHidden();
+
+    const saved = await found();
+    expect(saved).toHaveLength(1);
+    // 保存した後は、「進む」で開いても、新しい記録になる。
+    await page.goForward();
+    await expect(field(page, "タイトル")).toHaveValue("");
+    await page.request.delete(`${todos}/${saved[0]?.id}`);
+  });
+}

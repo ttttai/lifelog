@@ -1,13 +1,10 @@
 import type { Group } from "@lifelog/contract";
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { SegmentedControl } from "../components/ui/segmented-control";
-import type { AddDraft } from "../lib/add-draft";
+import type { AddDraft, AddKind } from "../lib/add-draft";
 import { newId } from "../lib/new-id";
 import { useSession } from "../lib/session";
-
-/** 種類ごとの、追加する記録の番号。 */
-type AddIds = Partial<Record<AddKind, string>>;
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -15,8 +12,6 @@ declare module "@tanstack/react-router" {
     addDraft?: Partial<Pick<AddDraft, "memberId" | "transactionDate">>;
     /** 切り替える前に入力したものの、セッションのaddDraftsでのキー。 */
     draftKey?: string;
-    /** 種類を切り替える前に決めた、記録の番号。 */
-    addIds?: AddIds;
     /** 切り替えて開いた。フォーカスを、見出しではなく切り替えに置く。 */
     switchedKind?: true;
   }
@@ -29,11 +24,9 @@ const KINDS = [
   { value: "income", label: "収入", to: "/transactions/new" },
 ] as const;
 
-type AddKind = (typeof KINDS)[number]["value"];
-
 type Props = {
   kind: AddKind;
-  ids: AddIds;
+  ids: AddDraft["ids"];
   /** 今の種類にある入力だけ。 */
   draft: Partial<AddDraft>;
   saving: boolean;
@@ -64,14 +57,10 @@ export function AddKindSwitch({ kind, ids, draft, saving }: Props) {
           const to = KINDS.find((each) => each.value === value)?.to;
           // 保存している間に移ると、保存できたかどうかがわからなくなる。
           if (saving || !to) return;
-          // 前のセッションの履歴に残るキーと、重ならないようにする。randomUUIDは、
-          // httpで開いた手元の画面では使えない。
-          const nextKey = Math.random().toString(36).slice(2);
+          // 選ぶ画面を開いた履歴にも同じキーが残るので、切り替えても変えない。
+          const key = draftKey ?? newId();
           // 切り替えた先にはない項目も、戻したときのために残す。
-          addDrafts.set(nextKey, {
-            ...addDrafts.get(draftKey ?? ""),
-            ...draft,
-          });
+          addDrafts.set(key, { ...addDrafts.get(key), ...draft, ids });
           navigate({
             to,
             search: (current) => ({
@@ -82,8 +71,7 @@ export function AddKindSwitch({ kind, ids, draft, saving }: Props) {
             }),
             state: ({ addDraft }) => ({
               addDraft,
-              draftKey: nextKey,
-              addIds: ids,
+              draftKey: key,
               switchedKind: true,
             }),
             replace: true,
@@ -115,25 +103,28 @@ export function useAddDraft(group: Group, member?: string): AddDraft {
   };
 }
 
+const newIds = (): Record<AddKind, string> => ({
+  event: newId(),
+  todo: newId(),
+  expense: newId(),
+  income: newId(),
+});
+
 /**
- * 追加する記録の番号。応答が届かずに保存し直しても重複しないように、画面を
- * 開いている間は変えない。ほかの種類から戻っても、前にその種類で使ったものになる。
+ * 保存する記録のid。応答が届かずに保存し直しても重複しないように、画面を開いている間は
+ * 変えない。切り替えると、引き継ぐ入力と一緒に残る。
  */
-export function useAddIds(kind: AddKind) {
-  const { history } = useRouter();
-  const handed = useLocation({ select: ({ state }) => state.addIds });
-  const [id] = useState(() => handed?.[kind] ?? newId());
-  const [ids] = useState((): AddIds => ({ ...handed, [kind]: id }));
+export function useAddIds() {
+  const { addDrafts } = useSession();
+  const draftKey = useLocation({ select: ({ state }) => state.draftKey });
+  // 保存の途中で離れると、消すより先に、移った先の履歴に変わる。
+  const [key] = useState(draftKey ?? "");
+  const [ids] = useState(() => addDrafts.get(key)?.ids ?? newIds());
   return {
     ids,
-    /** 保存を始めるときに呼ぶ。 */
-    takeId() {
-      // 保存した後に「進む」で開き直したとき、同じ番号で上書きしないように、履歴からは外す。
-      const { href, state } = history.location;
-      if (state.addIds) {
-        history.replace(href, { ...state, addIds: undefined });
-      }
-      return id;
+    /** 保存できたら呼ぶ。「進む」で開き直したとき、保存した記録を書き換えないようにする。 */
+    dropDraft: () => {
+      addDrafts.delete(key);
     },
   };
 }

@@ -56,7 +56,7 @@ export function useReloadEvents(groupId: string) {
   };
 }
 
-export function useCreateEvent(groupId: string) {
+export function useCreateEvent(groupId: string, onCreated?: () => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: NewRecord<EventDraft>) =>
@@ -65,7 +65,10 @@ export function useCreateEvent(groupId: string) {
         body,
         schema: eventSchema,
       }),
-    onSuccess: (event) => applyChange(client, groupId, event.id, event),
+    onSuccess: (event) => {
+      onCreated?.();
+      return applyChange(client, groupId, event.id, event);
+    },
     onError: (error) => {
       if (isNotFound(error)) checkGroup(client);
     },
