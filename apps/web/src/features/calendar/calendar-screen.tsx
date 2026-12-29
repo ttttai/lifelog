@@ -24,6 +24,7 @@ type Props = {
   /** カレンダーの上に重ねて出す知らせ。 */
   notice?: ReactNode;
   onMonthChange: ChangeMonth;
+  onDayPress: (date: LocalDate) => void;
   onMemberChange: (member: string | undefined) => void;
   onViewChange: (view: CalendarView | undefined) => void;
 };
@@ -38,6 +39,7 @@ export function CalendarScreen({
   events,
   notice,
   onMonthChange,
+  onDayPress,
   onMemberChange,
   onViewChange,
 }: Props) {
@@ -87,7 +89,12 @@ export function CalendarScreen({
         )}
         {...swipe.handlers}
       >
-        <MonthCalendar month={month} today={today} items={items} />
+        <MonthCalendar
+          month={month}
+          today={today}
+          items={items}
+          onDayPress={onDayPress}
+        />
         {notice}
       </div>
     </main>

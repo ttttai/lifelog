@@ -7,8 +7,9 @@ import {
   toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
+import { periodLabel } from "./period-label";
 
-type Tone = "first" | "second" | "everyone";
+export type Tone = "first" | "second" | "everyone";
 
 const tones: Record<Group["members"][number]["color"], Tone> = {
   blue: "first",
@@ -24,36 +25,72 @@ export function gridRange(month: YearMonth): {
   return { from: dates[0] as LocalDate, to: dates.at(-1) as LocalDate };
 }
 
-/** 予定の1回分を、カレンダーに出す1件にする。memberを省略すると全体。 */
-export function eventItems(
-  events: Event[],
-  {
-    month,
-    members,
-    member,
-  }: { month: YearMonth; members: Group["members"]; member?: string },
-) {
-  const { from, to } = gridRange(month);
-  // 参加したばかりの相手の予定は、メンバーを読み直すまで全員の色になる。
-  const toneOf = (memberId: string | null): Tone => {
-    const owner = members.find(({ id }) => id === memberId);
-    return owner ? tones[owner.color] : "everyone";
-  };
+type Filter = { members: Group["members"]; member?: string };
 
-  return events
+// 選んだメンバーと全員の予定が、期間に出る回。
+const occurrencesOf = (
+  events: Event[],
+  member: string | undefined,
+  from: LocalDate,
+  to: LocalDate,
+) =>
+  events
     .filter(
       ({ memberId }) => !member || memberId === null || memberId === member,
     )
     .flatMap((event) =>
       occurrencesBetween(event, from, to).map((occurrence) => ({
         ...occurrence,
+        event,
         key: `${event.id}:${occurrence.startDate}`,
-        label: event.title,
-        tone: toneOf(event.memberId),
         // 終日は時刻が空なので、先になる。
         order: `${event.startTime ?? ""} ${event.title}`,
       })),
     );
+
+const ownerOf = (event: Event, members: Group["members"]) =>
+  members.find(({ id }) => id === event.memberId);
+
+// 参加したばかりの相手の予定は、メンバーを読み直すまで全員の色になる。
+const toneOf = (event: Event, members: Group["members"]): Tone => {
+  const owner = ownerOf(event, members);
+  return owner ? tones[owner.color] : "everyone";
+};
+
+/** 予定の1回分を、カレンダーに出す1件にする。memberを省略すると全体。 */
+export function eventItems(
+  events: Event[],
+  { month, members, member }: Filter & { month: YearMonth },
+) {
+  const { from, to } = gridRange(month);
+  return occurrencesOf(events, member, from, to).map(
+    ({ event, startDate, endDate, key, order }) => ({
+      startDate,
+      endDate,
+      key,
+      label: event.title,
+      tone: toneOf(event, members),
+      order,
+    }),
+  );
+}
+
+/** その日にかかる予定。終日が先、次に開始時刻、最後に予定名の順。 */
+export function dayEvents(
+  events: Event[],
+  { date, members, member }: Filter & { date: LocalDate },
+) {
+  return occurrencesOf(events, member, date, date)
+    .sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0))
+    .map(({ event, startDate, endDate, key }) => ({
+      key,
+      title: event.title,
+      tone: toneOf(event, members),
+      when: periodLabel({ ...event, startDate, endDate }),
+      // まだ読み直していない相手の名前はわからないので、出さない。
+      owner:
+        event.memberId === null ? "全員" : ownerOf(event, members)?.displayName,
+    }));
 }
 
 /** 表示中の月に1日でも重なる件数。 */

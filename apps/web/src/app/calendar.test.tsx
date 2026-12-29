@@ -46,7 +46,9 @@ test("開いたまま日付が変わると、今日の印と当月が移る", as
   renderAt("/");
   expect(await findHome()).toHaveTextContent("2026年12月");
   const marked = () =>
-    document.querySelector('[aria-current="date"]')?.getAttribute("datetime");
+    document
+      .querySelector('[aria-current="date"] time')
+      ?.getAttribute("datetime");
   expect(marked()).toBe("2026-12-31");
 
   vi.setSystemTime(new Date("2026-12-31T15:00:00Z"));

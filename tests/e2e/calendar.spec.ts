@@ -1,29 +1,15 @@
-import {
-  type CDPSession,
-  expect,
-  type Locator,
-  type Page,
-  test,
-} from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { createEvents } from "./create-events";
 import { homeHeading } from "./home";
 import { headingLayout, layout } from "./layout";
-import { ensureGroup, logIn } from "./login";
+import { openCalendar } from "./open-calendar";
+import { fingerDrag } from "./touch";
 
 const SIZES = [
   { width: 375, height: 667 },
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
 ];
-
-// 時計を固定してから、カレンダーを開く。
-async function openCalendar(page: Page, now: string, path = "/") {
-  await page.clock.setFixedTime(new Date(now));
-  await page.goto("/");
-  await logIn(page);
-  await ensureGroup(page);
-  await page.goto(path);
-  await expect(homeHeading(page)).toBeVisible();
-}
 
 for (const size of SIZES) {
   test(`${size.width}×${size.height}で、スクロールせずに同じ大きさの6週が見える`, async ({
@@ -70,7 +56,7 @@ test("今日に印が付き、祝日と日曜は赤、土曜は青になる", as
   await openCalendar(page, "2027-01-14T03:00:00Z");
 
   await expect(homeHeading(page)).toHaveText("2027年1月");
-  await expect(page.locator('time[aria-current="date"]')).toHaveAttribute(
+  await expect(page.locator('[aria-current="date"] time')).toHaveAttribute(
     "datetime",
     "2027-01-14",
   );
@@ -102,7 +88,7 @@ test.describe("日本以外の時間帯の端末", () => {
 
     expect(await page.evaluate(() => new Date().getDate())).toBe(31);
     await expect(homeHeading(page)).toHaveText("2027年1月");
-    await expect(page.locator('time[aria-current="date"]')).toHaveAttribute(
+    await expect(page.locator('[aria-current="date"] time')).toHaveAttribute(
       "datetime",
       "2027-01-01",
     );
@@ -178,36 +164,6 @@ test.describe("月の移動", () => {
     await expect(page).toHaveURL("/?month=2099-12");
   });
 
-  // fingersは指ごとの動き始め。すべての指を同じだけ動かして離す。
-  const fingerDrag =
-    (devtools: CDPSession) =>
-    async (
-      fingers: { x: number; y: number }[],
-      move: { x: number; y: number },
-      end: "touchEnd" | "touchCancel" = "touchEnd",
-    ) => {
-      const points = (step: number) =>
-        fingers.map(({ x, y }, id) => ({
-          id,
-          x: x + (move.x * step) / 5,
-          y: y + (move.y * step) / 5,
-        }));
-      await devtools.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: points(0),
-      });
-      for (let step = 1; step <= 5; step++) {
-        await devtools.send("Input.dispatchTouchEvent", {
-          type: "touchMove",
-          touchPoints: points(step),
-        });
-      }
-      await devtools.send("Input.dispatchTouchEvent", {
-        type: end,
-        touchPoints: [],
-      });
-    };
-
   test("指のスワイプで移動し、ほかの指の動きでは移動しない", async ({
     page,
     browserName,
@@ -220,18 +176,12 @@ test.describe("月の移動", () => {
     if (!table) throw new Error("表がありません");
     const center = { x: table.x + table.width / 2, y: table.y + 200 };
     const drag = fingerDrag(await page.context().newCDPSession(page));
-    await page.evaluate(() => {
-      document.addEventListener("click", () => {
-        document.body.dataset.clicked = "true";
-      });
-    });
-    // タップはclickになる。スワイプの直後は、勢いを止める操作とみなされることがあるので先に確かめる。
-    const body = page.locator("body");
+    const sheet = page.getByRole("dialog");
+    // タップでは日付が開く。スワイプの直後は、勢いを止める操作とみなされることがあるので先に確かめる。
     await page.touchscreen.tap(center.x, center.y);
-    await expect(body).toHaveAttribute("data-clicked", "true");
-    await body.evaluate((element) => {
-      delete element.dataset.clicked;
-    });
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
 
     await drag([center], { x: -120, y: 10 });
     await expect(homeHeading(page)).toHaveText("2027年1月");
@@ -239,8 +189,8 @@ test.describe("月の移動", () => {
     await drag([center], { x: 120, y: -10 });
     await expect(homeHeading(page)).toHaveText("2026年12月");
     expect(await wholeLayout(page)).toEqual(first);
-    // スワイプは、マスのタップにならない。
-    await expect(body).not.toHaveAttribute("data-clicked");
+    // スワイプでは、日付を開かない。
+    await expect(sheet).toBeHidden();
 
     // 縦の動き、2本の指、取り消し、画面の左端からの動き。
     await drag([center], { x: -60, y: -150 });
@@ -309,42 +259,6 @@ test.describe("予定", () => {
     if (!year) throw new Error("このプロジェクトで使う年がありません");
     return `${year}-${monthAndDay}`;
   };
-
-  // 作った予定を消す関数を返す。
-  async function createEvents(
-    page: Page,
-    drafts: {
-      title: string;
-      startDate: string;
-      endDate?: string;
-      mine?: boolean;
-    }[],
-  ) {
-    const { group } = await (await page.request.get("/api/me")).json();
-    const path = `/api/groups/${group.id}/events`;
-    const ids: string[] = [];
-    for (const { title, startDate, endDate = startDate, mine } of drafts) {
-      const response = await page.request.post(path, {
-        data: {
-          title,
-          startDate,
-          endDate,
-          memberId: mine ? group.myMemberId : null,
-          startTime: null,
-          endTime: null,
-          location: null,
-          note: null,
-          recurrence: "none",
-          recurrenceUntil: null,
-        },
-      });
-      expect(response.status()).toBe(201);
-      ids.push((await response.json()).id);
-    }
-    return async () => {
-      for (const id of ids) await page.request.delete(`${path}/${id}`);
-    };
-  }
 
   const bars = (page: Page) => page.getByTestId("calendar-bar");
   const summary = (page: Page) => page.getByTestId("month-summary");
@@ -489,15 +403,16 @@ test.describe("予定", () => {
       expect(Math.abs(sum(widths) - covered)).toBeLessThan(10);
 
       // 帯の上を押しても、下のマスに届く。
-      const tag = await bars(page)
+      const name = await bars(page)
         .first()
         .evaluate((element) => {
           const { x, y, width, height } = element.getBoundingClientRect();
           return document
             .elementFromPoint(x + width / 2, y + height / 2)
-            ?.closest("td")?.tagName;
+            ?.closest("button")
+            ?.getAttribute("aria-label");
         });
-      expect(tag).toBe("TD");
+      expect(name).toContain("予定1件");
     }
     await removeEvents();
   });

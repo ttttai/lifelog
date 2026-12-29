@@ -12,6 +12,7 @@ const Screen = ({ month = "2026-12" }: { month?: YearMonth }) => (
     events={0}
     group={sampleGroup}
     onMonthChange={() => {}}
+    onDayPress={() => {}}
     onMemberChange={() => {}}
     onViewChange={() => {}}
   />
@@ -26,7 +27,7 @@ const day = (date: string) => {
 };
 const marked = () =>
   [...document.querySelectorAll('[aria-current="date"]')].map((element) =>
-    element.getAttribute("datetime"),
+    element.querySelector("time")?.getAttribute("datetime"),
   );
 
 test("曜日の見出しが日曜から並ぶ表を、月の名前を付けて出す", () => {
@@ -72,7 +73,11 @@ test("祝日の名前は、読み上げとマスのtitleで伝える", () => {
 
   const cell = day("2027-01-11").closest("td");
   expect(cell).toHaveAttribute("title", "成人の日");
-  expect(cell).toHaveTextContent("成人の日");
+  expect(
+    within(cell as HTMLElement).getByRole("button", {
+      name: "1月11日 月曜日、成人の日",
+    }),
+  ).toBeInTheDocument();
   expect(day("2027-01-12").closest("td")).not.toHaveAttribute("title");
 });
 

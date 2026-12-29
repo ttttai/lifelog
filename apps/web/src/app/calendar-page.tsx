@@ -2,18 +2,22 @@ import { type Group, toYearMonth } from "@lifelog/contract";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { LoadErrorNotice } from "../components/load-error";
 import { CalendarScreen } from "../features/calendar/calendar-screen";
+import { DaySheet } from "../features/calendar/day-sheet";
+import { DayEvents } from "../features/events/day-events";
 import { countInMonth, eventItems } from "../features/events/event-items";
 import { useMonthEvents } from "../features/events/use-events";
 import { useToday } from "../lib/use-today";
-import type { CalendarSearch } from "./calendar-search";
+import { type CalendarSearch, monthWithDay } from "./calendar-search";
+import { useDaySheet } from "./use-day-sheet";
 
 // URLと日付から表示するものを決めて、カレンダーに渡す。
 export function CalendarPage({ group }: { group: Group }) {
-  const search = useSearch({ from: "__root__" });
+  const search = useSearch({ from: "/" });
   const navigate = useNavigate();
   const today = useToday();
   // 指定がなければ当月。知らないメンバーは全体として扱う。
-  const month = search.month ?? toYearMonth(today);
+  const month = monthWithDay(search.month ?? toYearMonth(today), search.day);
+  const daySheet = useDaySheet(month, today);
   const member = group.members.find(({ id }) => id === search.member)?.id;
   const events = useMonthEvents(group.id, month);
   const items =
@@ -34,28 +38,42 @@ export function CalendarPage({ group }: { group: Group }) {
 
   // Todoの件数と金額は、5段階目以降で集計して渡す。
   return (
-    <CalendarScreen
-      month={month}
-      today={today}
-      member={member}
-      view={search.view}
-      group={group}
-      items={(showsEvents && items) || []}
-      events={items && countInMonth(items, month)}
-      notice={
-        showsEvents &&
-        failed && (
-          <LoadErrorNotice
-            retrying={events.isFetching}
-            onRetry={() => events.refetch()}
+    <>
+      <CalendarScreen
+        month={month}
+        today={today}
+        member={member}
+        view={search.view}
+        group={group}
+        items={(showsEvents && items) || []}
+        events={items && countInMonth(items, month)}
+        notice={
+          showsEvents &&
+          failed && (
+            <LoadErrorNotice
+              retrying={events.isFetching}
+              onRetry={() => events.refetch()}
+            />
+          )
+        }
+        onMonthChange={(update) =>
+          change((current) => ({ month: update(current.month) }))
+        }
+        onDayPress={daySheet.open}
+        onMemberChange={(member) => change(() => ({ member }))}
+        onViewChange={(view) => change(() => ({ view }))}
+      />
+      {search.day && (
+        <DaySheet key={search.day} date={search.day} onClose={daySheet.close}>
+          <DayEvents
+            date={search.day}
+            events={events.data?.events}
+            failed={failed}
+            members={group.members}
+            member={member}
           />
-        )
-      }
-      onMonthChange={(update) =>
-        change((current) => ({ month: update(current.month) }))
-      }
-      onMemberChange={(member) => change(() => ({ member }))}
-      onViewChange={(view) => change(() => ({ view }))}
-    />
+        </DaySheet>
+      )}
+    </>
   );
 }
