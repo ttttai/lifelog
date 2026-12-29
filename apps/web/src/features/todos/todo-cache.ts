@@ -80,28 +80,36 @@ export async function replaceTodo(
     completed,
     (data) => data && replaceInCompleted(data, todoId, todo),
   );
-  // 紐づける予定が変わると、入る一覧も変わる。
-  const ofEvents = client
-    .getQueryCache()
-    .findAll({ queryKey: todoKeys.events(groupId) });
-  for (const { queryKey } of ofEvents) {
-    client.setQueryData<TodosResponse>(
+  // 紐づける予定や締切が変わると、入る一覧も変わる。
+  const replaceInEach = (
+    queryKey: string[],
+    belongs: (todo: Todo, conditions: string[]) => boolean,
+  ) => {
+    for (const { queryKey: key } of client.getQueryCache().findAll({
       queryKey,
-      (data) =>
-        data &&
-        replaceOrAdd(data, todoId, todo?.eventId === queryKey[3] ? todo : null),
-    );
-  }
-  // ほかの一覧は、完了かどうかで中身が変わらない。
-  client.setQueriesData<TodosResponse>(
-    {
-      ...all,
-      predicate: ({ queryKey }) =>
-        ![open, completed, todoKeys.events(groupId)].some(
-          ([, , kind]) => kind === queryKey[2],
-        ),
-    },
-    (data) => data && { todos: replaceIn(data.todos, todoId, todo) },
+    })) {
+      // 種類より後は、一覧に入る条件。
+      const conditions = key.slice(queryKey.length) as string[];
+      client.setQueryData<TodosResponse>(
+        key,
+        (data) =>
+          data &&
+          replaceOrAdd(
+            data,
+            todoId,
+            todo && belongs(todo, conditions) ? todo : null,
+          ),
+      );
+    }
+  };
+  replaceInEach(
+    todoKeys.events(groupId),
+    ({ eventId }, [id]) => eventId === id,
+  );
+  replaceInEach(
+    todoKeys.due(groupId),
+    ({ dueDate }, [from = "", to = ""]) =>
+      dueDate !== null && dueDate >= from && dueDate <= to,
   );
 }
 

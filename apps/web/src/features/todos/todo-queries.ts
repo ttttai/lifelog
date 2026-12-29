@@ -1,8 +1,10 @@
 import {
   completedTodosResponseSchema,
+  type LocalDate,
   type Todo,
   todoSchema,
   todosResponseSchema,
+  type YearMonth,
 } from "@lifelog/contract";
 import {
   infiniteQueryOptions,
@@ -11,6 +13,7 @@ import {
 } from "@tanstack/react-query";
 import type { z } from "zod";
 import { isNotFound, requestJson } from "../../lib/api-client";
+import { gridRange } from "../../lib/month-range";
 import { checkGroup } from "../../lib/query-client";
 
 /** allは、読み込み済みのすべての一覧。一覧を足すときも、この下に置く。 */
@@ -18,6 +21,15 @@ export const todoKeys = {
   all: (groupId: string) => ["todos", groupId],
   open: (groupId: string) => ["todos", groupId, "open"],
   completed: (groupId: string) => ["todos", groupId, "completed"],
+  /** 締切の期間ごとの一覧のすべて。 */
+  due: (groupId: string) => ["todos", groupId, "due"],
+  dueBetween: (groupId: string, from: LocalDate, to: LocalDate) => [
+    "todos",
+    groupId,
+    "due",
+    from,
+    to,
+  ],
   /** 予定ごとの一覧のすべて。 */
   events: (groupId: string) => ["todos", groupId, "event"],
   event: (groupId: string, eventId: string) => [
@@ -77,6 +89,24 @@ export const completedTodosQuery = (groupId: string) =>
       ),
     getNextPageParam: ({ nextCursor }) => nextCursor ?? undefined,
   });
+
+/**
+ * 締切が、カレンダーの1か月の表に出るもの。完了済みも含む。
+ * 月ごとに分けて持つので、ほかの月のTodoが出ることはない。
+ */
+export function monthTodosQuery(groupId: string, month: YearMonth) {
+  const { from, to } = gridRange(month);
+  return queryOptions({
+    ...alwaysRefetch,
+    queryKey: todoKeys.dueBetween(groupId, from, to),
+    queryFn: ({ client }) =>
+      read(
+        client,
+        `/api/groups/${groupId}/todos/due?from=${from}&to=${to}`,
+        todosResponseSchema,
+      ),
+  });
+}
 
 /** その予定に紐づくもの。完了済みも含む。 */
 export const eventTodosQuery = (groupId: string, eventId: string) =>

@@ -4,23 +4,14 @@ import {
   type Event,
   type Group,
   type LocalDate,
-  monthGrid,
   occurrencesBetween,
   toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
 import { isShownFor, ownerOf } from "../../lib/member-owner";
+import { gridRange } from "../../lib/month-range";
 import { fullPeriodLabel, periodLabel } from "./period-label";
 import { recurrenceLabels } from "./recurrence-label";
-
-/** カレンダーの1か月の表に出る、最初の日と最後の日。 */
-export function gridRange(month: YearMonth): {
-  from: LocalDate;
-  to: LocalDate;
-} {
-  const dates = monthGrid(month);
-  return { from: dates[0] as LocalDate, to: dates.at(-1) as LocalDate };
-}
 
 type Filter = { members: Group["members"]; member?: string };
 

@@ -63,6 +63,24 @@ function save(client: QueryClient, groupId: string, pressed: Todo) {
   return observer.mutate(pressed).finally(() => observer.reset());
 }
 
+/** 保存を待っているTodoを、押した後の状態で返す。 */
+export function usePressedTodos(groupId: string) {
+  const pending = useMutationState({
+    filters: pendingFilters(groupId),
+    select: ({ state }) => state.variables as Todo,
+  });
+  // 同じTodoは、後に押した分で上書きする。
+  const pressed = new Map(pending.map((todo) => [todo.id, todo]));
+  return {
+    pressed: [...pressed.values()],
+    /** 保存を待つ間は、押した後の状態にして返す。 */
+    withPress: (todo: Todo): Todo => {
+      const press = pressed.get(todo.id);
+      return press ? { ...todo, completedAt: press.completedAt } : todo;
+    },
+  };
+}
+
 /** Todoの完了と取り消し。どの画面から押しても、同じ状態になる。 */
 export function useTodoCompletion(groupId: string) {
   const client = useQueryClient();
@@ -73,18 +91,7 @@ export function useTodoCompletion(groupId: string) {
       deleted || reloadedCompletion(client, groupId, todo) !== completed,
   );
   if (unresolved.length < failures.length) setFailures(unresolved);
-  const pending = useMutationState({
-    filters: pendingFilters(groupId),
-    select: ({ state }) => state.variables as Todo,
-  });
-  // 同じTodoは、後に押した分で上書きする。
-  const pressed = new Map(pending.map((todo) => [todo.id, todo]));
-
-  /** 保存を待つ間は、押した後の状態にして返す。 */
-  const withPress = (todo: Todo): Todo => {
-    const press = pressed.get(todo.id);
-    return press ? { ...todo, completedAt: press.completedAt } : todo;
-  };
+  const { pressed, withPress } = usePressedTodos(groupId);
 
   /** 表示はすぐに変わる。最後に押した分が保存できなければ、falseになる。 */
   const setCompleted = async (
@@ -114,7 +121,7 @@ export function useTodoCompletion(groupId: string) {
 
   return {
     /** 保存を待っているTodo。押した後の状態になっている。 */
-    pressed: [...pressed.values()],
+    pressed,
     withPress,
     setCompleted,
     /** 保存できなかったもの。同じTodoをもう一度押すと、その分だけが消える。 */
@@ -123,5 +130,9 @@ export function useTodoCompletion(groupId: string) {
     failure: unresolved.at(-1),
     /** すべての理由を消す。 */
     dismissFailure: () => setFailures([]),
+    dismissFailureOf: (todoIds: string[]) =>
+      setFailures((current) =>
+        current.filter(({ todo }) => !todoIds.includes(todo.id)),
+      ),
   };
 }

@@ -136,7 +136,7 @@ test("予定のない日は、そう伝える", async () => {
   renderAt("/?day=2027-01-12");
 
   await findSheet("1月12日(火)");
-  expect(await screen.findByText("予定はありません")).toBeInTheDocument();
+  expect(await screen.findByText("予定もTodoもありません")).toBeInTheDocument();
 });
 
 test("読み込み中と失敗のときは、予定がないとは伝えない", async () => {
@@ -153,7 +153,7 @@ test("読み込み中と失敗のときは、予定がないとは伝えない",
       "予定を読み込めませんでした",
     ),
   );
-  expect(screen.queryByText("予定はありません")).not.toBeInTheDocument();
+  expect(screen.queryByText("予定もTodoもありません")).not.toBeInTheDocument();
 });
 
 test.each(["/?day=2027-01-12", "/?view=account-book&day=2027-01-12"])(
@@ -184,7 +184,9 @@ test.each(["/?day=2027-01-12", "/?view=account-book&day=2027-01-12"])(
 
     routes[EVENTS] = () => json({ events: [] });
     await user.click(retry);
-    await waitFor(() => expect(status).toHaveTextContent("予定はありません"));
+    await waitFor(() =>
+      expect(status).toHaveTextContent("予定もTodoもありません"),
+    );
     expect(retry).not.toBeInTheDocument();
     // ボタンが消えても、フォーカスはシートの中に残る。
     await waitFor(() => expect(dialog).toHaveFocus());

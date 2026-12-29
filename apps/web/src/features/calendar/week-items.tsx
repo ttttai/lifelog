@@ -1,18 +1,40 @@
 import { type LocalDate, toYearMonth, type YearMonth } from "@lifelog/contract";
 import type { Ref } from "react";
+import { CheckMark } from "../../components/ui/checkbox";
 import { cn } from "../../lib/cn";
-import type { CalendarItem } from "./calendar-item";
+import type { BarTone, CalendarItem } from "./calendar-item";
 import { layoutWeek } from "./week-lanes";
 
 const TEXT =
   "overflow-hidden whitespace-nowrap px-1 text-[10px]/[15px] font-medium md:text-xs/[18px]";
 
 // Tailwindが拾えるように、クラス名は組み立てずに書く。
-const toneClasses: Record<CalendarItem["tone"], string> = {
+const toneClasses: Record<BarTone, string> = {
   first: "bg-member-blue-soft text-member-blue",
   second: "bg-member-rose-soft text-member-rose",
   everyone: "bg-everyone-soft text-everyone",
 };
+
+// 押せない飾り。押すと、下のマスに届く。
+function Box({ done }: { done: boolean }) {
+  return (
+    <span
+      className={cn(
+        "flex size-2.5 shrink-0 items-center justify-center rounded-[2.5px] border-[1.5px] border-sub text-white md:size-3 md:rounded-[3px]",
+        done && "bg-sub",
+      )}
+    >
+      {done && <CheckMark className="h-1 w-1.5 md:h-[5px] md:w-[7px]" />}
+    </span>
+  );
+}
+
+function fadeClass({ checkbox }: CalendarItem, isOutside: boolean) {
+  if (!checkbox) return isOutside && "opacity-40";
+  // もとが灰色なので、両方を重ねても読める濃さにする。
+  if (checkbox === "done") return isOutside ? "opacity-45" : "opacity-60";
+  return isOutside && "opacity-60";
+}
 
 type Props = {
   month: YearMonth;
@@ -65,22 +87,27 @@ export function WeekItems({ month, dates, items, lanes, ref }: Props) {
           }) => (
             <div
               key={item.key}
-              data-testid="calendar-bar"
+              data-testid={item.checkbox ? "calendar-todo" : "calendar-bar"}
               className={cn(
                 TEXT,
-                "mx-[1.5px] rounded-[3px] md:mx-1",
-                toneClasses[item.tone],
+                "mx-[1.5px] md:mx-1",
+                item.checkbox
+                  ? "flex items-center gap-[3px] pr-0 pl-0.5 text-sub"
+                  : ["rounded-[3px]", toneClasses[item.tone]],
                 // 続いている側は、端まで伸ばして丸めない。
                 continuesBefore && "ml-0 rounded-l-none md:ml-0",
                 continuesAfter && "mr-0 rounded-r-none md:mr-0",
-                outside(dates.slice(startColumn, startColumn + span)) &&
-                  "opacity-40",
+                fadeClass(
+                  item,
+                  outside(dates.slice(startColumn, startColumn + span)),
+                ),
               )}
               style={{
                 gridRow: lane + 1,
                 gridColumn: `${startColumn + 1} / span ${span}`,
               }}
             >
+              {item.checkbox && <Box done={item.checkbox === "done"} />}
               {item.label}
             </div>
           ),

@@ -2,6 +2,7 @@ import { holidayName, type LocalDate } from "@lifelog/contract";
 import { useId } from "react";
 import { cn } from "../../lib/cn";
 import { monthDayLabel, weekdayName } from "../../lib/date-label";
+import type { CalendarItem } from "./calendar-item";
 
 type Props = {
   date: LocalDate;
@@ -9,8 +10,8 @@ type Props = {
   weekday: number;
   inMonth: boolean;
   isToday: boolean;
-  /** この日にあるものの名前。読み上げに使う。 */
-  labels: string[];
+  /** この日にあるもの。読み上げに使う。 */
+  items: CalendarItem[];
   onPress: () => void;
 };
 
@@ -25,15 +26,18 @@ export function MonthCell({
   weekday,
   inMonth,
   isToday,
-  labels,
+  items,
   onPress,
 }: Props) {
   const labelsId = useId();
   const holiday = holidayName(date);
+  const todoCount = items.filter(({ checkbox }) => checkbox).length;
+  const eventCount = items.length - todoCount;
   const name = [
     `${monthDayLabel(date)} ${weekdayName(date)}曜日`,
     holiday,
-    labels.length > 0 && `予定${labels.length}件`,
+    eventCount > 0 && `予定${eventCount}件`,
+    todoCount > 0 && `Todo${todoCount}件`,
   ]
     .filter(Boolean)
     .join("、");
@@ -45,7 +49,7 @@ export function MonthCell({
         type="button"
         id={buttonId(date)}
         aria-label={name}
-        aria-describedby={labels.length > 0 ? labelsId : undefined}
+        aria-describedby={items.length > 0 ? labelsId : undefined}
         aria-current={isToday ? "date" : undefined}
         onClick={onPress}
         className="absolute inset-0 flex cursor-pointer flex-col overflow-hidden pt-[3px] -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link md:pt-[5px]"
@@ -63,9 +67,13 @@ export function MonthCell({
         >
           {Number(date.slice(8))}
         </time>
-        {labels.length > 0 && (
+        {items.length > 0 && (
           <span id={labelsId} className="sr-only">
-            {labels.join("、")}
+            {items
+              .map(({ label, checkbox }) =>
+                checkbox === "done" ? `${label}（完了）` : label,
+              )
+              .join("、")}
           </span>
         )}
       </button>

@@ -7,8 +7,8 @@ import {
 } from "@lifelog/contract";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { isNotFound, requestJson } from "../../lib/api-client";
+import { gridRange } from "../../lib/month-range";
 import { checkGroup } from "../../lib/query-client";
-import { gridRange } from "./event-items";
 
 /** 読み込み済みのすべての月の予定。 */
 export const monthsKey = (groupId: string) => ["events", groupId];

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { createEvents } from "./create-events";
+import { createTodos } from "./create-todos";
 import { homeHeading } from "./home";
 import { headingLayout, layout } from "./layout";
 import { openCalendar } from "./open-calendar";
@@ -431,11 +432,13 @@ test.describe("予定", () => {
 
     // 失敗は、再試行がすべて終わってから伝わる。
     let offline = true;
-    await page.route("**/api/groups/*/events?*", (route) =>
-      offline ? route.abort() : route.continue(),
-    );
+    for (const path of ["events", "todos/due"]) {
+      await page.route(`**/api/groups/*/${path}?*`, (route) =>
+        offline ? route.abort() : route.continue(),
+      );
+    }
     await page.reload();
-    await expect(summary(page)).toContainText("予定–件");
+    await expect(summary(page)).toHaveText("予定–件未完了のTodo–件");
     expect(await wholeWithTodos()).toEqual(first);
     await expect(page.getByRole("alert")).toHaveText(
       "サーバーにつながりません",
@@ -462,5 +465,178 @@ test.describe("予定", () => {
     await expect(page.getByRole("alert")).toBeHidden();
     await expect(summary(page)).toContainText("予定0件");
     expect(await wholeWithTodos()).toEqual(first);
+  });
+});
+
+test.describe("Todo", () => {
+  // 同じDBを使うほかのテストの月に出ないように、幅ごとに別の年を使う。
+  const years: Record<string, number> = {
+    mobile: 2071,
+    desktop: 2072,
+    webkit: 2073,
+  };
+  const inYear = (monthAndDay: string) => {
+    const year = years[test.info().project.name];
+    if (!year) throw new Error("このプロジェクトで使う年がありません");
+    return `${year}-${monthAndDay}`;
+  };
+
+  const marks = (page: Page) => page.getByTestId("calendar-todo");
+  const summary = (page: Page) => page.getByTestId("month-summary");
+  const sheet = (page: Page) => page.getByRole("dialog");
+  const openDay = (page: Page, date: string) =>
+    page
+      .getByRole("cell")
+      .filter({ has: page.locator(`time[datetime="${date}"]`) })
+      .getByRole("button")
+      .click();
+  const wholeLayout = async (page: Page) => ({
+    ...(await layout(page)),
+    ...(await headingLayout(page)),
+    scroll: await page.evaluate(() => {
+      const { scrollWidth, scrollHeight } = document.documentElement;
+      return { scrollWidth, scrollHeight };
+    }),
+  });
+
+  let cleanUp: (() => Promise<void>)[] = [];
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    for (const remove of cleanUp) await remove();
+    cleanUp = [];
+  });
+
+  test("1日に予定5件とTodo5件があっても、何も動かない", async ({ page }) => {
+    const month = inYear("05");
+    const date = `${month}-15`;
+    await openCalendar(page, "2026-12-29T03:00:00Z", `/?month=${month}`);
+    const sizes = [
+      ...SIZES.map((size) => ({ ...size, noLanes: false })),
+      { width: 667, height: 375, noLanes: true },
+      { width: 932, height: 430, noLanes: true },
+    ];
+    const before: unknown[] = [];
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await expect(summary(page)).toHaveText("予定0件未完了のTodo0件");
+      before.push(await wholeLayout(page));
+    }
+
+    const long = "長".repeat(98);
+    cleanUp = [
+      await createEvents(
+        page,
+        Array.from({ length: 5 }, (_, i) => ({
+          title: `予${i}${long}`,
+          startDate: date,
+          mine: i % 2 === 0,
+        })),
+      ),
+      await createTodos(page, [
+        ...Array.from({ length: 5 }, (_, i) => ({
+          title: `T${i}${long}`,
+          dueDate: date,
+          mine: i % 2 === 0,
+        })),
+        // チェック欄が見える日。
+        { title: `W${"W".repeat(99)}`, dueDate: `${month}-20` },
+      ]),
+    ];
+    await page.reload();
+    await expect(summary(page)).toHaveText("予定5件未完了のTodo6件");
+
+    for (const [index, { noLanes, ...size }] of sizes.entries()) {
+      await page.setViewportSize(size);
+      const more = page.getByTestId("calendar-more");
+      await expect(more).toHaveCount(noLanes ? 2 : 1);
+      expect(await wholeLayout(page)).toEqual(before[index]);
+      await expect(marks(page)).toHaveCount(noLanes ? 0 : 1);
+      // 出した件数と「+N」を足すと、10件になる。
+      const shown = await page.getByTestId("calendar-bar").count();
+      expect(shown + Number(await more.first().textContent())).toBe(10);
+      if (noLanes) continue;
+      // 名前もチェック欄も、その日のマスからはみ出さない。
+      const cell = await page
+        .getByRole("cell")
+        .filter({ has: page.locator(`time[datetime="${month}-20"]`) })
+        .boundingBox();
+      const mark = await marks(page).boundingBox();
+      if (!cell || !mark) throw new Error("表示されていません");
+      expect(mark.x).toBeGreaterThanOrEqual(cell.x - 1);
+      expect(mark.x + mark.width).toBeLessThanOrEqual(cell.x + cell.width + 1);
+      expect(mark.y).toBeGreaterThanOrEqual(cell.y);
+      expect(mark.y + mark.height).toBeLessThanOrEqual(cell.y + cell.height);
+    }
+  });
+
+  test("1日の詳細で続けて押しても最後の状態になり、行もカレンダーも動かない", async ({
+    page,
+  }) => {
+    const month = inYear("08");
+    const date = `${month}-12`;
+    await openCalendar(page, "2026-12-29T03:00:00Z", `/?month=${month}`);
+    await expect(summary(page)).toHaveText("予定0件未完了のTodo0件");
+    const first = await wholeLayout(page);
+    cleanUp = [
+      await createTodos(page, [
+        { title: "書類", dueDate: date },
+        { title: "洗剤", dueDate: date },
+      ]),
+    ];
+    await page.reload();
+    await expect(summary(page)).toContainText("未完了のTodo2件");
+    const mark = marks(page).filter({ hasText: "書類" });
+    await expect(mark).toHaveCSS("opacity", "1");
+
+    await openDay(page, date);
+    const box = page.getByRole("checkbox", { name: "書類を完了にする" });
+    await expect(box).toBeVisible();
+    await sheet(page).evaluate((element) =>
+      Promise.all(element.getAnimations().map(({ finished }) => finished)),
+    );
+    const rows = () =>
+      sheet(page)
+        .getByRole("listitem")
+        .evaluateAll((items) =>
+          items.map((item) => item.getBoundingClientRect().toJSON()),
+        );
+    const rowsBefore = await rows();
+    const sent: boolean[] = [];
+    await page.route("**/completion", async (route) => {
+      sent.push(route.request().postDataJSON().completed);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await route.continue();
+    });
+    const saved = page.waitForResponse(
+      (response) => response.url().endsWith("/completion") && sent.length === 2,
+    );
+    for (let i = 0; i < 5; i++) await box.click();
+
+    await expect(box).toBeChecked();
+    expect(await rows()).toEqual(rowsBefore);
+    await saved;
+    // 途中の分は送らない。
+    expect(sent).toEqual([true, true]);
+    await expect(box).toBeChecked();
+    await expect(mark).toHaveCSS("opacity", "0.6");
+    await expect(summary(page)).toContainText("未完了のTodo1件");
+    expect(await rows()).toEqual(rowsBefore);
+    expect(await wholeLayout(page)).toEqual(first);
+
+    // 保存できない理由は、シートの中に出る。
+    await page.unrouteAll({ behavior: "wait" });
+    await page.route("**/completion", (route) => route.abort());
+    await page.getByRole("checkbox", { name: "洗剤を完了にする" }).click();
+    await expect(sheet(page).getByRole("alert")).toContainText(
+      "「洗剤」を完了にできませんでした",
+    );
+    expect(await wholeLayout(page)).toEqual(first);
+
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toBeHidden();
+    await page.reload();
+    await expect(mark).toHaveCSS("opacity", "0.6");
+    await expect(summary(page)).toContainText("未完了のTodo1件");
+    expect(await wholeLayout(page)).toEqual(first);
   });
 });
