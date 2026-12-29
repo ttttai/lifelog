@@ -2,6 +2,7 @@ import { createInvitationResponseSchema } from "@lifelog/contract";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, requestJson } from "../../lib/api-client";
 import { ME_QUERY_KEY } from "../../lib/query-client";
+import { GROUP_FULL_MESSAGE } from "./group-full-message";
 
 // tokenは発行したこのときしか返らないので、結果はこの呼び出しが持つ。
 export function useCreateInvitation() {
@@ -24,6 +25,6 @@ export function useCreateInvitation() {
 
 export function createInvitationErrorMessage(error: Error) {
   return error instanceof ApiError && error.code === "group_full"
-    ? "このグループには、すでに2人が参加しています"
+    ? GROUP_FULL_MESSAGE
     : "招待リンクを作れませんでした。もう一度お試しください";
 }

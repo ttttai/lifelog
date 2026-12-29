@@ -44,6 +44,7 @@ pnpm lint:layers  # Biomeで表せないルール（scripts/）
 | `apps/api/src/modules/<機能>` | ほかの機能のフォルダ | 機能を独立して変えられるようにする | 業務ルールは`packages/domain`へ移す。組み合わせは`app.ts`や`index.ts`で行う |
 | `apps/api/src/shared` | `apps/api/src/modules` | 共通コードを経由して、機能どうしがつながってしまう | 機能に必要なものは引数で受け取る |
 | `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` | 同上 | 共通の部品は`components/`か`lib/`へ移す。組み合わせは`app/`で行う |
+| `apps/web/src/components`、`apps/web/src/lib` | `features/`、`app/` | 共通コードを経由して、機能どうしがつながってしまう | 機能に必要なものは引数で受け取る |
 
 `apps/api/src/modules/` のファイルは、`<機能>/presentation`、`<機能>/application`、`<機能>/infrastructure` のどれかに置きます。`apps/api/src/shared/` のファイルは、`shared/presentation`、`shared/application`、`shared/infrastructure` のどれかに置きます。ほかの場所にはどの層のルールもかからないため、エラーにします。
 

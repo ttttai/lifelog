@@ -1,3 +1,4 @@
+import { INVITATION_TTL_DAYS } from "@lifelog/contract";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { Screen } from "../../components/screen";
 import { Button } from "../../components/ui/button";
@@ -39,7 +40,7 @@ export function InvitePartnerScreen() {
         )}
       </div>
       <p className="mt-4 text-[13px] leading-relaxed text-sub">
-        使えるのは1回だけで、期限は7日です。
+        使えるのは1回だけで、期限は{INVITATION_TTL_DAYS}日です。
         <br />
         あとで設定から送ることもできます。
       </p>

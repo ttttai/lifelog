@@ -91,3 +91,9 @@ export async function requestJson<T>(
   }
   return result.data;
 }
+
+// サーバーが理由を返した項目。なければundefined。
+export const rejectedField = (error: unknown, path: string) =>
+  error instanceof ApiError
+    ? error.fields.find((item) => item.path === path)
+    : undefined;
