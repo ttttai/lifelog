@@ -2,6 +2,7 @@ import {
   CATEGORY_COLORS,
   type CategoryColor,
   type CategoryDraft,
+  type CategoryKind,
   updateCategoryRequestSchema,
 } from "@lifelog/contract";
 import { errorId } from "../../components/form-row";
@@ -11,6 +12,7 @@ import { type SaveDraft, useDraftForm } from "../../components/use-draft-form";
 import { categoryColors } from "../../lib/category-colors";
 import { cn } from "../../lib/cn";
 import { parseDraft } from "../../lib/parse-draft";
+import { kindTexts } from "./category-kinds";
 
 const colorNames: Record<CategoryColor, string> = {
   red: "赤",
@@ -30,12 +32,13 @@ const colorNames: Record<CategoryColor, string> = {
 type Props = {
   /** 保存ボタンのformに渡すid。1つの画面にほかのフォームがあれば、違う値にする。 */
   id: string;
+  kind: CategoryKind;
   initialValues: CategoryDraft;
   onSave: SaveDraft<CategoryDraft>;
 };
 
 /** 名前と色だけのフォーム。見出しと保存ボタンは、使う側で置く。 */
-export function CategoryForm({ id, initialValues, onSave }: Props) {
+export function CategoryForm({ id, kind, initialValues, onSave }: Props) {
   const {
     values,
     errors,
@@ -111,7 +114,7 @@ export function CategoryForm({ id, initialValues, onSave }: Props) {
         {errorOf("color")}
       </fieldset>
       <p id={noteId} className="mt-4 text-xs text-sub">
-        選んだ色は、カレンダーの予定に使います。
+        {kindTexts[kind].colorNote}
       </p>
     </form>
   );

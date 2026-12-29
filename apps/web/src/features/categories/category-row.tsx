@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { CSSProperties, KeyboardEvent, PointerEvent, Ref } from "react";
 import { categoryColors } from "../../lib/category-colors";
 import { cn } from "../../lib/cn";
+import { categorySearch } from "./category-kinds";
 
 /** 並び替えの印。 */
 export type RowHandle = {
@@ -27,7 +28,7 @@ type Props = {
 };
 
 export function CategoryRow({
-  category: { id, name, color, hidden },
+  category: { id, kind, name, color, hidden },
   handle,
   linkRef,
   toggleRef,
@@ -81,6 +82,7 @@ export function CategoryRow({
         ref={linkRef}
         to="/settings/categories/$categoryId"
         params={{ categoryId: id }}
+        search={categorySearch(kind)}
         draggable={false}
         className={cn(
           "flex min-h-[52px] min-w-0 flex-1 items-center gap-3 py-2 text-sm font-medium",
