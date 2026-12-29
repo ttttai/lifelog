@@ -318,6 +318,21 @@ test("同時に作っても、100件を超えない", async () => {
   expect(await list()).toHaveLength(100);
 });
 
+test("ほかのグループにカテゴリがあっても、自分の並びだけを変えられる", async () => {
+  const created = await createNamed("A", "B");
+  const other = await createGroup(USER2);
+  const ofOther = (method: "GET" | "POST", rest: string, body?: object) =>
+    send(path(rest, other.id), { method, cookie: USER2, body });
+  const res = await ofOther("POST", "", draft);
+  expect(res.status).toBe(201);
+  const categories = [await res.json<Category>()];
+
+  expect((await reorder(idsOf(created).toReversed())).status).toBe(200);
+  expect(await names()).toEqual(["B", "A"]);
+  const own = await ofOther("GET", "?kind=event");
+  expect(await own.json()).toEqual({ categories });
+});
+
 test("ほかのグループのカテゴリは、読めず、変えられず、並びにも入れられない", async () => {
   const created = await createNamed("A", "B");
   const ids = idsOf(created);
