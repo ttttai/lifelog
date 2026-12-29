@@ -128,6 +128,7 @@ export function EventForm({
         </FormRow>
         <FormRow
           label="開始"
+          wraps
           errors={
             <>
               {errorOf("startDate")}
@@ -135,7 +136,7 @@ export function EventForm({
             </>
           }
         >
-          <div className="flex min-w-0 flex-wrap justify-end gap-x-2">
+          <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-x-2">
             <input
               type="date"
               name="startDate"
@@ -168,6 +169,7 @@ export function EventForm({
         </FormRow>
         <FormRow
           label="終了"
+          wraps
           errors={
             <>
               {errorOf("endDate")}
@@ -175,7 +177,7 @@ export function EventForm({
             </>
           }
         >
-          <div className="flex min-w-0 flex-wrap justify-end gap-x-2">
+          <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-x-2">
             <input
               type="date"
               name="endDate"
@@ -262,6 +264,7 @@ export function EventForm({
           <FormRow
             label="繰り返しの終了日"
             htmlFor={fieldId("recurrenceUntil")}
+            wraps
             errors={errorOf("recurrenceUntil")}
           >
             <input
@@ -278,7 +281,7 @@ export function EventForm({
                   "recurrenceUntil",
                 )
               }
-              className={cn(pickerClass, "min-w-[7rem]")}
+              className={cn(pickerClass, "ml-auto min-w-[7rem]")}
               {...invalid("recurrenceUntil")}
             />
           </FormRow>

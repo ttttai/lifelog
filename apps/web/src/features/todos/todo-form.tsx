@@ -122,7 +122,7 @@ export function TodoForm({
           wraps
           errors={errorOf("dueDate")}
         >
-          <div className="ml-auto flex items-center">
+          <div className="ml-auto flex flex-wrap items-center justify-end">
             <input
               ref={dueDateInput}
               type="date"

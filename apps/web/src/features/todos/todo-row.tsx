@@ -51,7 +51,7 @@ export function TodoRow({
         <p
           className={cn(
             "min-w-0 flex-1 py-[13px] text-sm/5 font-medium wrap-anywhere",
-            todo.completedAt !== null && "text-faint",
+            todo.completedAt !== null && "text-sub",
           )}
         >
           {todo.title}

@@ -14,6 +14,7 @@ import { NoteField } from "../../components/note-field";
 import { type SaveDraft, useDraftForm } from "../../components/use-draft-form";
 import type { TransactionInput } from "../../lib/add-draft";
 import type { CategoryPickerSlot } from "../../lib/category-choice";
+import { cn } from "../../lib/cn";
 import { selfFirst } from "../../lib/member-owner";
 import { AmountField } from "./amount-field";
 import { SplitField } from "./split-field";
@@ -83,6 +84,7 @@ export function TransactionForm({
         <FormRow
           label="日付"
           htmlFor={fieldId("date")}
+          wraps
           errors={errorOf("date")}
         >
           <input
@@ -96,7 +98,7 @@ export function TransactionForm({
             onChange={({ target }) =>
               change((v) => ({ ...v, date: target.value }), "date")
             }
-            className={pickerClass}
+            className={cn(pickerClass, "ml-auto")}
             {...invalid("date")}
           />
         </FormRow>

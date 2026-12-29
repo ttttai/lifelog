@@ -29,7 +29,7 @@ export function AmountField({ kind, value, error, readOnly, onChange }: Props) {
         error={error}
         className={cn(
           sizeClass,
-          "block pt-0 pl-[calc(28em/30)] placeholder:text-faint",
+          "block pt-0 pl-[calc(28em/30)] placeholder:text-sub",
           color,
         )}
         {...useYenInput(onChange)}
