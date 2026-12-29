@@ -140,11 +140,7 @@ function AddItem({ className }: { className: string }) {
         }
         // ほかの画面のURLに残っていても、引き継がない。
         search={{
-          day: isAccountBook
-            ? dayToAdd(month, today)
-            : isAdding || routeId === "/"
-              ? day
-              : undefined,
+          day: isAdding || routeId === "/" ? day : undefined,
           event: isAdding ? event : undefined,
           kind: isAddingTransaction
             ? kind
@@ -158,7 +154,9 @@ function AddItem({ className }: { className: string }) {
           // 担当者は、Todoの一覧で選んでいる人にする。
           (routeId === "/todos"
             ? { addDraft: { title: "", memberId: todoMember ?? null } }
-            : {})
+            : isAccountBook
+              ? { addDraft: { transactionDate: dayToAdd(month, today) } }
+              : {})
         }
         activeOptions={{ includeSearch: false }}
         className="flex size-[46px] items-center justify-center gap-1.5 rounded-full bg-ink text-sm font-bold text-white outline-offset-2 md:h-[42px] md:w-full md:rounded-[10px]"

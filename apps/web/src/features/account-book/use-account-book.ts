@@ -10,6 +10,8 @@ function monthEntriesQuery(groupId: string, month: YearMonth) {
   const { from, to } = gridRange(month);
   return queryOptions({
     queryKey: [...rangesKey(groupId), from, to],
+    // 編集に時間がかかっても、戻ったときにすぐ出して、同じ位置に戻れるようにする。
+    gcTime: 30 * 60_000,
     // カレンダーは失敗しても残り、表示が読み込み中に戻ることもないので、いつも読み直す。
     refetchOnWindowFocus: true,
     // networkModeがalwaysだと、既定では通信が戻っても読み直さない。

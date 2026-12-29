@@ -1,5 +1,6 @@
 import {
   type AccountBookEntry,
+  type CategoryKind,
   type Group,
   type LocalDate,
   totalsOf,
@@ -41,7 +42,7 @@ type Props = {
   member?: string;
   tab?: AccountBookTab;
   /** 明細を絞り込むカテゴリ。省略するとすべて。 */
-  category?: { id: string; name: string };
+  category?: { id: string; name: string; kind: CategoryKind };
   /** 絞り込むカテゴリがまだわからない。 */
   findingCategory: boolean;
   /** その月の日付の明細だけ。読み終わるまで省略する。 */
@@ -136,7 +137,7 @@ export function AccountBookScreen({
       >
         {category && (
           <CategoryFilter
-            name={category.name}
+            category={category}
             total={shown && totalsOf(shown, member)}
             onClear={onCategoryClear}
           />
@@ -157,7 +158,8 @@ export function AccountBookScreen({
         {isEmpty && !category && (
           <Link
             to="/transactions/new"
-            search={{ day: addDay, kind: "expense" }}
+            search={{ kind: "expense" }}
+            state={{ addDraft: { transactionDate: addDay } }}
             className={cn(
               buttonVariants(),
               "mt-5 w-auto self-center px-6 text-[15px]",
