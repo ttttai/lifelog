@@ -5,27 +5,26 @@ type Draft = {
   date: string;
   amount: number;
   note?: string;
+  /** 省略すると、支出は食費、収入は給与。 */
+  category?: string;
 };
 
 // 自分の支出か収入を、最初からあるカテゴリで作る。作ったものを消す関数を返す。
 export async function createTransactions(page: Page, drafts: Draft[]) {
   const { group } = await (await page.request.get("/api/me")).json();
   const categoryIds: Record<string, string> = {};
-  for (const [kind, name] of [
-    ["expense", "食費"],
-    ["income", "給与"],
-  ] as const) {
+  for (const kind of ["expense", "income"]) {
     const response = await page.request.get(
       `/api/groups/${group.id}/categories?kind=${kind}`,
     );
     const { categories } = await response.json();
-    categoryIds[kind] = categories.find(
-      (category: { name: string }) => category.name === name,
-    ).id;
+    for (const { id, name } of categories) categoryIds[`${kind} ${name}`] = id;
   }
   const path = `/api/groups/${group.id}/transactions`;
   const ids: string[] = [];
-  for (const { kind = "expense", date, amount, note = null } of drafts) {
+  for (const draft of drafts) {
+    const { kind = "expense", date, amount, note = null } = draft;
+    const { category = kind === "expense" ? "食費" : "給与" } = draft;
     const memberId = group.myMemberId;
     const response = await page.request.post(path, {
       data: {
@@ -34,7 +33,7 @@ export async function createTransactions(page: Page, drafts: Draft[]) {
         amount,
         note,
         memberId,
-        categoryId: categoryIds[kind],
+        categoryId: categoryIds[`${kind} ${category}`],
         ...(kind === "expense" && { split: { method: "single", memberId } }),
       },
     });

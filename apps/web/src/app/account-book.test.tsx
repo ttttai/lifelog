@@ -1,0 +1,405 @@
+import type { AccountBookEntry } from "@lifelog/contract";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import {
+  json,
+  offline,
+  sampleCategory,
+  sampleEntry,
+  sampleExpense,
+  sampleGroup,
+  stubSession,
+} from "../test-api";
+import { App } from "./app";
+
+vi.mock("../features/calendar/observe-lanes", () => ({
+  observeLanes: (onChange: (lanes: number) => void) => () => onChange(3),
+}));
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ["Date", "setTimeout", "clearTimeout"],
+    shouldAdvanceTime: true,
+    advanceTimeDelta: 20,
+  });
+  vi.setSystemTime(new Date("2027-01-14T03:00:00Z"));
+});
+
+afterEach(() => vi.useRealTimers());
+
+const housing = { id: "housing", name: "住居", color: "blue" } as const;
+const dining = { id: "dining", name: "外食", color: "orange" } as const;
+const salary = { id: "salary", name: "給与", color: "teal" } as const;
+const half = (amount: number) => [
+  { memberId: "m1", amount: Math.ceil(amount / 2) },
+  { memberId: "m2", amount: Math.floor(amount / 2) },
+];
+const rent = sampleEntry({
+  source: { type: "fixedCost", id: "rent", name: "家賃" },
+  date: "2027-01-15",
+  amount: 98_000,
+  category: housing,
+  splitMethod: "half",
+  shares: half(98_000),
+});
+const dinner = sampleEntry({
+  date: "2027-01-27",
+  amount: 5001,
+  category: dining,
+  splitMethod: "half",
+  shares: half(5001),
+  note: "夕食",
+});
+const coffee = sampleEntry({
+  date: "2027-01-15",
+  amount: 600,
+  category: dining,
+  note: "コーヒー",
+});
+const pay = sampleEntry({
+  source: { type: "transaction", id: "pay" },
+  kind: "income",
+  date: "2027-01-25",
+  amount: 260_000,
+  memberId: "m2",
+  category: salary,
+  splitMethod: null,
+  shares: [],
+});
+const december = sampleEntry({
+  date: "2026-12-31",
+  amount: 4300,
+  category: housing,
+  note: "年末",
+});
+const all = [december, rent, coffee, pay, dinner];
+
+const ACCOUNT_BOOK = "GET /api/groups/g1/account-book";
+const CATEGORIES = "GET /api/groups/g1/categories";
+
+function renderAt(
+  path: string,
+  entries: AccountBookEntry[] = all,
+  before?: (routes: ReturnType<typeof stubSession>["routes"]) => void,
+) {
+  window.history.pushState(null, "", path);
+  const api = stubSession("user1@example.com", sampleGroup);
+  api.routes[ACCOUNT_BOOK] = (_, url) => {
+    const from = url.searchParams.get("from") ?? "";
+    const to = url.searchParams.get("to") ?? "";
+    return json({
+      entries: entries.filter(({ date }) => date >= from && date <= to),
+    });
+  };
+  api.routes[CATEGORIES] = (_, url) => {
+    const kind =
+      url.searchParams.get("kind") === "income" ? "income" : "expense";
+    const own = kind === "income" ? [salary] : [housing, dining];
+    return json({
+      // 非表示のカテゴリの記録も出る。
+      categories: own.map((each) =>
+        sampleCategory({ ...each, kind, hidden: each === dining }),
+      ),
+    });
+  };
+  before?.(api.routes);
+  render(<App />);
+  return {
+    ...api,
+    user: userEvent.setup({ advanceTimers: vi.advanceTimersByTime }),
+  };
+}
+
+const radio = (name: string) => screen.getByRole("radio", { name });
+const button = (name: string) => screen.getByRole("button", { name });
+const month = (name: string) =>
+  screen.findByRole("heading", { level: 1, name });
+const summary = () => screen.getByTestId("month-summary").textContent;
+const status = () =>
+  within(screen.getByRole("main")).getByRole("status").textContent;
+// 見出しごとの行の文。
+const sections = () =>
+  within(screen.getByRole("main"))
+    .queryAllByRole("region")
+    .map((region) => [
+      within(region).getByRole("heading", { level: 2 }).textContent,
+      ...within(region)
+        .getAllByRole("listitem")
+        .map(({ textContent }) => textContent?.replace(/\s+/g, " ").trim()),
+    ]);
+const url = () => window.location.pathname + window.location.search;
+const skipRetries = () => act(() => vi.advanceTimersByTimeAsync(10_000));
+// ダブルタップの2回目として無視されない間を空ける。
+const waitForNextTap = () => act(() => vi.advanceTimersByTimeAsync(450));
+
+const BREAKDOWN = [
+  ["支出", "住居 ￥98,000", "外食 ￥5,601"],
+  ["収入", "給与 ￥260,000"],
+];
+
+test("メニューから開くと、その月のカテゴリ別の金額と合計を出す", async () => {
+  const { user } = renderAt("/");
+  await month("2027年1月");
+  await user.click(screen.getByRole("link", { name: "家計簿" }));
+
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+  expect(url()).toBe("/account-book");
+  expect(await month("2027年1月")).toHaveFocus();
+  expect(summary()).toBe("支出￥103,601収入￥260,000収支＋￥156,399");
+  expect(radio("全体")).toBeChecked();
+  expect(radio("カテゴリ別")).toBeChecked();
+  expect(screen.getByRole("link", { name: "家計簿" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("棒の長さは、同じ種類の中で最も多いものを端までとする", async () => {
+  renderAt("/account-book");
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+
+  const widths = [
+    ...document.querySelectorAll<HTMLElement>("[data-testid=category-bar]"),
+  ].map(({ style }) => Number.parseFloat(style.width));
+  expect(widths[0]).toBe(100);
+  expect(widths[1]).toBeCloseTo((5601 / 98_000) * 100);
+  expect(widths[2]).toBe(100);
+});
+
+test("メンバーを選ぶと、その人の負担額と受け取った額になる", async () => {
+  const { user } = renderAt("/account-book");
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+  await user.click(radio("たろう"));
+
+  await waitFor(() =>
+    expect(sections()).toEqual([["支出", "住居 ￥49,000", "外食 ￥3,101"]]),
+  );
+  expect(summary()).toBe("支出￥52,101収入￥0収支−￥52,101");
+  expect(url()).toBe("/account-book?member=m1");
+});
+
+test("明細は、新しい日から日付ごとに並べ、同じ日の中はAPIの順のままにする", async () => {
+  const { user } = renderAt("/account-book");
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+  await user.click(radio("明細"));
+
+  await waitFor(() =>
+    expect(sections()).toEqual([
+      ["1月27日(水)", "夕食外食・たろうが支払い・割り勘￥5,001"],
+      ["1月25日(月)", "給与はなこが受け取り＋￥260,000"],
+      [
+        "1月15日(金)",
+        "家賃固定費・住居・たろうが支払い・割り勘￥98,000",
+        "コーヒー外食・たろうが支払い・一人￥600",
+      ],
+    ]),
+  );
+  expect(url()).toBe("/account-book?tab=entries");
+  expect(screen.getByRole("link", { name: /夕食/ })).toHaveAttribute(
+    "href",
+    `/transactions/${encodeURIComponent("夕食")}/edit`,
+  );
+  // 固定費の画面はまだない。
+  expect(screen.queryByRole("link", { name: /家賃/ })).toBeNull();
+});
+
+test("カテゴリを押すとその明細だけになり、「戻る」でカテゴリ別に戻る", async () => {
+  const { user } = renderAt("/account-book");
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+  await user.click(screen.getByRole("link", { name: /外食/ }));
+
+  await waitFor(() => expect(sections()).toHaveLength(2));
+  expect(sections().map(([date]) => date)).toEqual([
+    "1月27日(水)",
+    "1月15日(金)",
+  ]);
+  expect(radio("明細")).toBeChecked();
+  expect(screen.getByText("合計 ￥5,601")).toBeInTheDocument();
+  // 集計欄は、月の全体のまま。
+  expect(summary()).toContain("支出￥103,601");
+  expect(url()).toBe("/account-book?tab=entries&category=dining");
+  // 押した行は消えるので、見出しに移る。
+  expect(await month("2027年1月")).toHaveFocus();
+
+  act(() => window.history.back());
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+  expect(radio("カテゴリ別")).toBeChecked();
+});
+
+test("絞り込みを外すと、すべての明細になる", async () => {
+  const { user } = renderAt("/account-book?tab=entries&category=salary");
+  await user.click(
+    await screen.findByRole("button", { name: "給与の絞り込みを外す" }),
+  );
+
+  await waitFor(() => expect(sections()).toHaveLength(3));
+  expect(screen.queryByText(/^合計/)).toBeNull();
+  expect(url()).toBe("/account-book?tab=entries");
+  expect(await month("2027年1月")).toHaveFocus();
+});
+
+test("表示を切り替えると、絞り込みを外す", async () => {
+  const { user } = renderAt("/account-book?tab=entries&category=salary");
+  await screen.findByText("合計 ＋￥260,000");
+  await user.click(radio("カテゴリ別"));
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+  expect(url()).toBe("/account-book");
+  expect(radio("カテゴリ別")).toHaveFocus();
+
+  await user.click(radio("明細"));
+  await waitFor(() => expect(sections()).toHaveLength(3));
+});
+
+test("月を移っても、メンバー、表示、絞り込みは変わらず、その月にないカテゴリは記録がないことを出す", async () => {
+  const { user } = renderAt(
+    "/account-book?member=m1&tab=entries&category=dining",
+  );
+  await screen.findByText("合計 ￥3,101");
+  const before = window.history.length;
+  await user.click(button("前の月"));
+
+  await month("2026年12月");
+  await waitFor(() =>
+    expect(status()).toBe("この月に「外食」の記録はありません"),
+  );
+  expect(sections()).toEqual([]);
+  expect(radio("たろう")).toBeChecked();
+  expect(screen.getByText("合計 ￥0")).toBeInTheDocument();
+  expect(summary()).toBe("支出￥4,300収入￥0収支−￥4,300");
+  expect(window.history.length).toBe(before);
+
+  await waitForNextTap();
+  await user.click(button("外食の絞り込みを外す"));
+  await waitFor(() => expect(sections()).toHaveLength(1));
+});
+
+test("知らないメンバー、表示、カテゴリは、指定がないものとして扱う", async () => {
+  renderAt("/account-book?member=x&tab=entries&category=x");
+  await waitFor(() => expect(sections()).toHaveLength(3));
+  expect(radio("全体")).toBeChecked();
+  expect(screen.queryByRole("button", { name: /絞り込み/ })).toBeNull();
+});
+
+test("カテゴリ別では、URLに残ったカテゴリを使わない", async () => {
+  renderAt("/account-book?tab=x&category=dining");
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+});
+
+test.each([
+  ["", "この月の記録はありません"],
+  ["&tab=entries", "この月の記録はありません"],
+  ["&member=m2", "この月に、はなこの記録はありません"],
+])(
+  "記録がない月は、そのことと追加のボタンを出す: %s",
+  async (search, message) => {
+    const { user } = renderAt(`/account-book?month=2027-03${search}`);
+    await waitFor(() => expect(status()).toBe(message));
+    expect(summary()).toBe("支出￥0収入￥0収支￥0");
+
+    await user.click(screen.getByRole("link", { name: "＋ 支出を追加" }));
+    await screen.findByRole("heading", { level: 1, name: "追加" });
+    expect(radio("支出")).toBeChecked();
+    expect(screen.getByLabelText("日付")).toHaveValue("2027-03-01");
+  },
+);
+
+test.each([
+  ["/account-book?tab=entries", "2027-01-14"],
+  ["/account-book?month=2027-01", "2027-01-14"],
+  ["/account-book?month=2027-02", "2027-02-01"],
+])(
+  "メニューの追加は支出になり、取り消すとこの画面に戻る: %s",
+  async (path, date) => {
+    const { user } = renderAt(path);
+    await waitFor(() => expect(status()).not.toBe("読み込み中…"));
+    const [add] = screen.getAllByRole("link", { name: "追加" });
+    await user.click(add as HTMLElement);
+
+    await screen.findByRole("heading", { level: 1, name: "追加" });
+    expect(radio("支出")).toBeChecked();
+    expect(screen.getByLabelText("日付")).toHaveValue(date);
+    await user.click(button("キャンセル"));
+    await screen.findByTestId("month-summary");
+    expect(url()).toBe(path);
+  },
+);
+
+test("明細から編集を開いて閉じると、同じ月、メンバー、絞り込みに戻る", async () => {
+  const path =
+    "/account-book?month=2027-01&member=m1&tab=entries&category=dining";
+  const { user } = renderAt(path, all, (routes) => {
+    routes[`GET /api/groups/g1/transactions/${encodeURIComponent("夕食")}`] =
+      () => json(sampleExpense({ id: "夕食", note: "夕食" }));
+  });
+  await user.click(await screen.findByRole("link", { name: /夕食/ }));
+  await screen.findByRole("heading", { level: 1, name: "支出を編集" });
+  await user.click(button("キャンセル"));
+
+  await screen.findByRole("link", { name: /夕食/ });
+  expect(url()).toBe(path);
+});
+
+test("読み込めなければ知らせ、もう一度試せる", async () => {
+  const { user, routes } = renderAt("/account-book", all, (routes) => {
+    routes[ACCOUNT_BOOK] = offline;
+  });
+  await screen.findByTestId("month-summary");
+  expect(status()).toBe("読み込み中…");
+  expect(summary()).toBe("支出–収入–収支–");
+  await skipRetries();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "サーバーにつながりません",
+  );
+  expect(status()).toBe("");
+
+  routes[ACCOUNT_BOOK] = () => json({ entries: all });
+  await user.click(button("もう一度試す"));
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(await month("2027年1月")).toHaveFocus();
+});
+
+test("絞り込むカテゴリの名前を読み込めなければ知らせ、もう一度試せる", async () => {
+  let categories: Parameters<typeof renderAt>[2];
+  const { user, routes } = renderAt(
+    "/account-book?month=2026-12&tab=entries&category=dining",
+    all,
+    (routes) => {
+      const online = routes[CATEGORIES];
+      categories = (all) => {
+        if (online) all[CATEGORIES] = online;
+      };
+      routes[CATEGORIES] = offline;
+    },
+  );
+  await skipRetries();
+  await screen.findByRole("alert");
+  // 絞り込まずに出すと、ほかのカテゴリの記録と見分けられない。
+  expect(sections()).toEqual([]);
+
+  categories?.(routes);
+  await user.click(button("もう一度試す"));
+  await waitFor(() =>
+    expect(status()).toBe("この月に「外食」の記録はありません"),
+  );
+});
+
+test("カテゴリをダブルタップしても、次に出る明細は開かない", async () => {
+  renderAt("/account-book");
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+  const at = { detail: 1, clientX: 100, clientY: 300 };
+  fireEvent.click(screen.getByRole("link", { name: /外食/ }), at);
+  const row = await screen.findByRole("link", { name: /夕食/ });
+  fireEvent.click(row, at);
+
+  await waitForNextTap();
+  expect(url()).toBe("/account-book?tab=entries&category=dining");
+});

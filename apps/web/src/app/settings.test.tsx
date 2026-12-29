@@ -71,7 +71,7 @@ const saveRenamed =
     return json(renamed);
   };
 
-test("メニューはカレンダー、Todo、追加、設定で、今の画面に印が付く", async () => {
+test("メニューはカレンダー、Todo、追加、家計簿、設定で、今の画面に印が付く", async () => {
   const { user } = renderAt("/");
   await findHome();
 
@@ -80,7 +80,7 @@ test("メニューはカレンダー、Todo、追加、設定で、今の画面�
       .getAllByRole("link")
       .map((link) => link.textContent),
     // 幅ごとに片方の「追加」だけを見せる。CSSのないここでは両方ある。
-  ).toEqual(["追加", "カレンダー", "Todo", "追加", "設定"]);
+  ).toEqual(["追加", "カレンダー", "Todo", "追加", "家計簿", "設定"]);
   expect(menuLink("カレンダー")).toHaveAttribute("aria-current", "page");
   expect(menuLink("設定")).not.toHaveAttribute("aria-current");
   expect(
@@ -106,7 +106,9 @@ test("設定に、表示名と、グループの名前と人数と、ログイ�
   ).toHaveTextContent("ふたりの家・2人");
   expect(screen.getByRole("button", { name: "ログアウト" })).toBeVisible();
   expect(screen.getByText("user1@example.com")).toBeVisible();
-  expect(screen.queryByText("家計簿")).not.toBeInTheDocument();
+  expect(
+    within(screen.getByRole("main")).queryByText("家計簿"),
+  ).not.toBeInTheDocument();
 });
 
 test("設定の下の画面は、設定が選ばれたままで、スマホでは下のメニューを出さない", async () => {

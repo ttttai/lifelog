@@ -7,6 +7,8 @@ import {
 import { Loading } from "../components/loading";
 import { InvitePartnerProvider } from "../features/groups/invite-partner";
 import { InvitePartnerScreen } from "../features/groups/invite-partner-screen";
+import { AccountBook } from "./account-book-page";
+import { validateAccountBookSearch } from "./account-book-search";
 import { AppShell } from "./app-shell";
 import {
   type CalendarSearch,
@@ -95,6 +97,12 @@ const editTodoRoute = createRoute({
   component: EditTodo,
   staticData: subPage,
 });
+const accountBookRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/account-book",
+  validateSearch: validateAccountBookSearch,
+  component: AccountBook,
+});
 const addTransactionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/transactions/new",
@@ -179,6 +187,7 @@ export function createAppRouter() {
       todosRoute,
       addTodoRoute,
       editTodoRoute,
+      accountBookRoute,
       addTransactionRoute,
       editTransactionRoute,
       invitePartnerRoute,
@@ -193,6 +202,8 @@ export function createAppRouter() {
         editCategoryRoute,
       ]),
     ]),
+    // 編集などから戻ったときに、同じ位置から続けて見られるようにする。
+    scrollRestoration: true,
     defaultNotFoundComponent: NotFound,
     defaultErrorComponent: RouteError,
     defaultPendingComponent: Loading,
