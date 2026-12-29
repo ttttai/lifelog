@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { RETRYING, RetryButton } from "../../components/load-error";
 import { BackIcon, backClass } from "../../components/sub-header";
+import { focusHeading } from "../../lib/focus-heading";
 
 export function BackButton({ onBack }: { onBack: () => void }) {
   return (
@@ -30,10 +31,20 @@ type Props = {
   failed: boolean;
   /** 失敗した後に、試し直している。 */
   retrying: boolean;
-  onRetry: () => void;
+  onRetry: () => Promise<{ isError: boolean }>;
 };
 
 export function EventLoading({ failed, retrying, onRetry }: Props) {
+  // 読み込めると押したボタンが消えるので、見出しに移る。待つ間にほかへ移っていれば、動かさない。
+  const retry = async () => {
+    const pressed = document.activeElement;
+    const { isError } = await onRetry();
+    const current = document.activeElement;
+    if (!isError && (current === pressed || current === document.body)) {
+      focusHeading();
+    }
+  };
+
   return (
     <Placeholder>
       {failed ? (
@@ -42,11 +53,7 @@ export function EventLoading({ failed, retrying, onRetry }: Props) {
           <p role="alert">
             {retrying ? RETRYING : "予定を読み込めませんでした"}
           </p>
-          <RetryButton
-            retrying={retrying}
-            onRetry={onRetry}
-            className="w-full"
-          />
+          <RetryButton retrying={retrying} onRetry={retry} className="w-full" />
         </>
       ) : (
         <p role="status" className="text-sub">

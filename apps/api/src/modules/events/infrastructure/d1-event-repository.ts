@@ -58,7 +58,6 @@ export function createD1EventRepository(
                   or(
                     isNull(events.recurrenceUntil),
                     // 最後の回は、繰り返しの終了日から予定の長さだけ先まで続く。
-                    // 日付の文字列にすると9999年を超えたときにNULLになるので、数で比べる。
                     sql`julianday(${events.recurrenceUntil}) + julianday(${events.endDate}) - julianday(${events.startDate}) >= julianday(${from})`,
                   ),
                 ),

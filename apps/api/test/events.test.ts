@@ -182,15 +182,14 @@ test("終わった繰り返しと、期間より後の予定は入らない", as
   expect(await titles("2027-02-01", "2027-02-28")).toEqual([]);
 });
 
-test("終了日が9999年の繰り返しも一覧に入る", async () => {
+test("今は保存できない日付の繰り返しも、保存済みなら読める", async () => {
   const created = await create({
     title: "ずっと",
     startDate: "2027-01-01",
     endDate: "2027-01-03",
     recurrence: "monthly",
   });
-  // 今は保存できない日付でも、保存済みなら読める。
-  const recurrenceUntil = "9999-12-31";
+  const recurrenceUntil = "2100-12-31";
   await env.DB.prepare("UPDATE events SET recurrence_until = ?")
     .bind(recurrenceUntil)
     .run();
@@ -333,6 +332,22 @@ test("誤った項目をすべて返し、何も保存しない", async () => {
     },
   });
   expect(await count()).toBe(0);
+});
+
+test("2099年の最後まで続く予定が、2100年1月の期間にも入る", async () => {
+  const last = { startDate: "2098-12-31", endDate: "2099-12-31" };
+  await create({ ...last, title: "1回だけ" });
+  await create({
+    ...last,
+    title: "毎月",
+    recurrence: "monthly",
+    recurrenceUntil: "2099-12-31",
+  });
+
+  expect(await titles("2099-11-29", "2100-01-09")).toEqual(["1回だけ", "毎月"]);
+  // 最後の回は2100-12-31まで続く。
+  expect(await titles("2100-12-31", "2100-12-31")).toEqual(["毎月"]);
+  expect(await titles("2101-01-01", "2101-01-01")).toEqual([]);
 });
 
 test("カレンダーに出せない日付は、追加でも更新でも断る", async () => {
