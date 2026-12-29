@@ -217,6 +217,8 @@ test.each([
       await expectClosed();
       await waitFor(() => expect(dayButton(date)).toHaveFocus());
       expect(window.location.search).toBe("?month=2027-01");
+      // jsdomではどこを押しても同じ場所になるので、ダブルタップにならないように間を空ける。
+      await act(() => vi.advanceTimersByTimeAsync(450));
     }
 
     // 戻った先に積み直すので、何度開いても1つしか増えない。

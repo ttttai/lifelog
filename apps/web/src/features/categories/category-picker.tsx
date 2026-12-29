@@ -10,6 +10,7 @@ import { Sheet } from "../../components/ui/sheet";
 import type { CategoryChoice } from "../../lib/category-choice";
 import { hasFailed } from "../../lib/query-client";
 import { retryWithFocus } from "../../lib/retry-with-focus";
+import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
 import { CategoryForm } from "./category-form";
 import { newValues } from "./category-form-values";
 import { categoriesQuery } from "./category-queries";
@@ -199,6 +200,8 @@ function NewCategory({
       <Button
         type="submit"
         form={formId}
+        // 保存がすぐに済むと、ダブルタップの間に閉じる。
+        onClick={ignoreRepeatedTap}
         aria-disabled={create.isPending || create.isSuccess || undefined}
         className="mt-5"
       >

@@ -2,6 +2,7 @@ import { Dialog } from "radix-ui";
 import { type ReactNode, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import { observeHeight } from "../../lib/observe-height";
+import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
 import { useZoomed } from "../../lib/use-zoomed";
 import { observeOverflow } from "./observe-overflow";
 import { usePullDown } from "./use-pull-down";
@@ -62,7 +63,15 @@ export function Sheet({
   return (
     <Dialog.Root open onOpenChange={close}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-20 bg-black/35 motion-safe:animate-dim-in" />
+        <Dialog.Overlay
+          // Radixは、開いた直後の外側のタップでは閉じないことがある。閉じずに次のタップを
+          // 無視しないように、ここでも閉じる。
+          onClick={(event) => {
+            ignoreRepeatedTap(event);
+            close();
+          }}
+          className="fixed inset-0 z-20 bg-black/35 motion-safe:animate-dim-in"
+        />
         <Dialog.Content
           ref={panel}
           {...pullDown}
@@ -98,6 +107,7 @@ export function Sheet({
             {/* スマホの見た目にはないが、読み上げとキーボードでは使えるようにする。 */}
             <Dialog.Close
               aria-label="閉じる"
+              onClick={ignoreRepeatedTap}
               className="flex cursor-pointer items-center justify-center text-sub max-md:sr-only max-md:focus-visible:not-sr-only max-md:focus-visible:ml-auto md:absolute md:top-2.5 md:right-[9px] md:size-11"
             >
               <svg

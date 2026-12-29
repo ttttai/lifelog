@@ -154,9 +154,19 @@ const save = () => button("保存");
 const row = (name: string) =>
   screen.findByRole("button", { name: `カテゴリ: ${name}` });
 const findSheet = (name = "カテゴリ") => screen.findByRole("dialog", { name });
-const closed = () =>
-  waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+/**
+ * jsdomではどこを押しても同じ場所になるので、閉じた直後の操作がダブルタップとして
+ * 扱われないように、間を空ける。
+ */
+const closed = async () => {
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  await act(() => vi.advanceTimersByTimeAsync(450));
+};
 const pressBack = () => act(async () => window.history.back());
+const pressForward = () => act(async () => window.history.forward());
+const historyIndex = () => window.history.state.__TSR_index;
 const skipRetries = () => act(() => vi.advanceTimersByTimeAsync(10_000));
 const choices = () =>
   screen
@@ -179,6 +189,9 @@ const openAdding = async (user: User) => {
   await user.click(button(ADD));
   return findSheet("カテゴリを追加");
 };
+/** 色の印は、文の前に置く。 */
+const markBefore = (text: HTMLElement) =>
+  text.previousElementSibling ?? text.parentElement?.previousElementSibling;
 const bar = (label: string) =>
   screen
     .getAllByTestId("calendar-bar")
@@ -463,19 +476,228 @@ test("カテゴリの名前と色を変えると、月、1日の詳細、予定�
   await waitFor(() =>
     expect(bar("温泉旅行")).toHaveClass(categoryColors.violet.bar),
   );
+  const { dot } = categoryColors.violet;
   await user.click(button(/^1月22日/));
-  await user.click(await link(/温泉旅行.*終日・全員・遠出$/));
-  await heading("予定");
-  expect(screen.getByText("遠出")).toBeInTheDocument();
+  const entry = await link(/温泉旅行.*終日・全員・遠出$/);
+  expect(markBefore(within(entry).getByText("温泉旅行"))).toHaveClass(dot);
+  await user.click(entry);
+  const title = await screen.findByRole("heading", {
+    level: 2,
+    name: "温泉旅行",
+  });
+  expect(markBefore(title)).toHaveClass(dot);
+  expect(markBefore(screen.getByText("遠出"))).toHaveClass(dot);
   await user.click(await link("編集"));
-  await row("遠出");
+  expect(markBefore(within(await row("遠出")).getByText("遠出"))).toHaveClass(
+    dot,
+  );
   await user.click(button("キャンセル"));
   await heading("予定");
   await user.click(await link("＋ この予定のTodoを追加"));
   await user.click(
     await screen.findByRole("button", { name: "紐づく予定: 温泉旅行" }),
   );
-  expect(
-    await screen.findByText("1月22日(金)・終日・全員・遠出"),
-  ).toBeInTheDocument();
+  const details = await screen.findByText("1月22日(金)・終日・全員・遠出");
+  expect(markBefore(details.previousElementSibling as HTMLElement)).toHaveClass(
+    dot,
+  );
+});
+
+/** 答えを、返した関数を呼ぶまで待たせる。 */
+function hold(
+  routes: ReturnType<typeof renderAt>["routes"],
+  key: string,
+): () => Promise<void> {
+  const respond = routes[key] ?? offline;
+  let finish = () => {};
+  routes[key] = (body, url) =>
+    new Promise((resolve) => {
+      finish = () => resolve(respond(body, url));
+    });
+  return () => act(async () => finish());
+}
+
+const reopenings = [
+  ["選ぶ画面", openSheet, 1],
+  ["カテゴリを追加する欄", openAdding, 2],
+] as const;
+
+test.each(
+  (
+    [
+      ["カレンダーから開いた追加", "/", "/events/new", `POST ${EVENTS}`],
+      ["直接開いた追加", "/events/new", "/events/new", `POST ${EVENTS}`],
+      [
+        "予定から開いた編集",
+        "/events/trip",
+        "/events/trip/edit",
+        `PUT ${EVENTS}/trip`,
+      ],
+      [
+        "直接開いた編集",
+        "/events/trip/edit",
+        "/events/trip/edit",
+        `PUT ${EVENTS}/trip`,
+      ],
+    ] as const
+  ).flatMap(([name, ...from]) =>
+    reopenings.map(
+      ([sheet, open, depth]) => [name, sheet, ...from, open, depth] as const,
+    ),
+  ),
+)(
+  "%sの答えを待つ間に「進む」で%sを開いても、元の画面に戻る",
+  async (_, _sheet, start, path, key, open, depth) => {
+    const { user, routes } = renderAt(start);
+    if (start === "/") await findHome();
+    else await screen.findByRole("heading", { level: 1 });
+    const index = historyIndex();
+    if (start !== path) {
+      const [opener] = await screen.findAllByRole("link", {
+        name: start === "/" ? "追加" : "編集",
+      });
+      await user.click(opener as HTMLElement);
+    }
+    await user.type(await screen.findByLabelText("予定名"), "2");
+    await open(user);
+    for (let step = 0; step < depth; step++) await pressBack();
+    await closed();
+
+    const finish = hold(routes, key);
+    await user.click(save());
+    for (let step = 0; step < depth; step++) await pressForward();
+    await findSheet(depth === 1 ? "カテゴリ" : "カテゴリを追加");
+    await finish();
+
+    if (start === "/events/trip") await heading("予定");
+    else await findHome();
+    await closed();
+    expect(historyIndex()).toBe(index);
+  },
+);
+
+test.each(reopenings)(
+  "予定の削除を待つ間に「進む」で編集の%sを開いても、閉じて元の画面に戻れる",
+  async (_, open, depth) => {
+    const { user, routes, server } = renderAt("/?month=2027-01");
+    await findHome();
+    const index = historyIndex();
+    await user.click(button(/^1月22日/));
+    await user.click(await link(/温泉旅行/));
+    await user.click(await link("編集"));
+    await open(user);
+    for (let step = 0; step < depth + 1; step++) await pressBack();
+    await heading("予定");
+
+    routes[`DELETE ${EVENTS}/trip`] = () => {
+      server.events.delete("trip");
+      return new Response(null, { status: 204 });
+    };
+    const finish = hold(routes, `DELETE ${EVENTS}/trip`);
+    await user.click(await screen.findByRole("button", { name: "予定を削除" }));
+    await user.click(await screen.findByRole("button", { name: "削除する" }));
+    for (let step = 0; step < depth + 1; step++) await pressForward();
+    await findSheet(depth === 1 ? "カテゴリ" : "カテゴリを追加");
+    await finish();
+
+    await user.keyboard("{Escape}");
+    await closed();
+    await user.click(
+      await screen.findByRole("button", { name: /キャンセル|戻る/ }),
+    );
+    await heading("予定");
+    expect(await screen.findByText("この予定は削除されています")).toBeVisible();
+    await user.click(button("戻る"));
+    await findHome();
+    await user.keyboard("{Escape}");
+    await closed();
+    expect(historyIndex()).toBe(index);
+  },
+);
+
+/**
+ * ブラウザは、重なった移動を1つずつ順に行う。jsdomは、重なると1回分しか動かないので、
+ * 前の移動が済んでから次を始める。
+ */
+function moveInOrder() {
+  const { history } = window;
+  const go = history.go.bind(history);
+  let before = Promise.resolve();
+  const move = (delta = 0) => {
+    before = before.then(
+      () =>
+        new Promise((resolve) => {
+          window.addEventListener("popstate", () => resolve(), { once: true });
+          go(delta);
+        }),
+    );
+  };
+  vi.spyOn(history, "go").mockImplementation(move);
+  vi.spyOn(history, "back").mockImplementation(() => move(-1));
+}
+const settle = () => act(() => vi.advanceTimersByTimeAsync(200));
+
+test("閉じる操作が重なっても、フォームより前には戻らず、もう一度開いて閉じられる", async () => {
+  moveInOrder();
+  const { user } = renderAt("/");
+  await findHome();
+  await user.click(
+    (await screen.findAllByRole("link", { name: "追加" }))[0] as HTMLElement,
+  );
+  await user.type(await screen.findByLabelText("予定名"), "健診");
+  const index = historyIndex();
+  for (const name of ["旅行", "仕事"]) {
+    const sheet = await openSheet(user);
+    const choice = within(sheet).getByRole("button", { name });
+    act(() => {
+      choice.click();
+      choice.click();
+    });
+    await row(name);
+    await closed();
+    await settle();
+    expect(historyIndex()).toBe(index);
+  }
+  // 「進む」で開き直した画面も、閉じられる。
+  await pressForward();
+  await findSheet();
+  await user.keyboard("{Escape}");
+  await closed();
+  expect(field("予定名")).toHaveValue("健診");
+});
+
+test("追加の欄の「戻る」が重なっても、選ぶ画面で止まる", async () => {
+  moveInOrder();
+  const { user } = renderAt("/events/new");
+  await heading("追加");
+  await openAdding(user);
+  const back = button("戻る");
+  act(() => {
+    back.click();
+    back.click();
+  });
+  await findSheet();
+  await settle();
+  await findSheet();
+});
+
+test("追加の欄の「戻る」のすぐ後に閉じると、フォームまで戻る", async () => {
+  moveInOrder();
+  const { user } = renderAt("/");
+  await findHome();
+  await user.click(
+    (await screen.findAllByRole("link", { name: "追加" }))[0] as HTMLElement,
+  );
+  await heading("追加");
+  const index = historyIndex();
+  await openAdding(user);
+  const back = button("戻る");
+  const close = button("閉じる");
+  act(() => {
+    back.click();
+    close.click();
+  });
+  await closed();
+  await settle();
+  expect(historyIndex()).toBe(index);
 });
