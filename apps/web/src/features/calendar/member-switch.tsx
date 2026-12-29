@@ -7,7 +7,7 @@ const ALL = "all";
 type Props = {
   members: Group["members"];
   myMemberId: string;
-  /** 省略すると全体。グループにいない番号も全体として扱う。 */
+  /** 省略すると全体。 */
   value?: string;
   onChange: (member: string | undefined) => void;
   className?: string;
@@ -35,7 +35,7 @@ export function MemberSwitch({
           label: displayName,
         })),
       ]}
-      value={members.find((member) => member.id === value)?.id ?? ALL}
+      value={value ?? ALL}
       onChange={(member) => onChange(member === ALL ? undefined : member)}
       className={className}
     />

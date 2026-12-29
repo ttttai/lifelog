@@ -1,21 +1,10 @@
-import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useMe } from "../features/auth/use-me";
-import { CalendarScreen } from "../features/calendar/calendar-screen";
 import { OnboardingScreen } from "../features/groups/onboarding-screen";
-import type { CalendarSearch } from "./calendar-search";
+import { CalendarPage } from "./calendar-page";
 import { LogoutSection } from "./logout-section";
 
 export function Home() {
   const me = useMe();
-  const { month, member, view } = useSearch({ from: "__root__" });
-  const navigate = useNavigate();
-  // 戻るボタンで切り替えをたどらないように、履歴は置き換える。
-  const change = (changed: (current: CalendarSearch) => CalendarSearch) =>
-    navigate({
-      to: "/",
-      search: (current) => ({ ...current, ...changed(current) }),
-      replace: true,
-    });
 
   // AuthGateの内側なので、ここではいつもデータがある。
   if (!me.data) return null;
@@ -27,17 +16,5 @@ export function Home() {
     );
   }
 
-  return (
-    <CalendarScreen
-      month={month}
-      member={member}
-      view={view}
-      group={me.data.group}
-      onMonthChange={(update) =>
-        change((current) => ({ month: update(current.month) }))
-      }
-      onMemberChange={(member) => change(() => ({ member }))}
-      onViewChange={(view) => change(() => ({ view }))}
-    />
-  );
+  return <CalendarPage group={me.data.group} />;
 }

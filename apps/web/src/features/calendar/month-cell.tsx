@@ -1,5 +1,4 @@
 import { holidayName, type LocalDate } from "@lifelog/contract";
-import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 
 type Props = {
@@ -8,16 +7,9 @@ type Props = {
   weekday: number;
   inMonth: boolean;
   isToday: boolean;
-  children: ReactNode;
 };
 
-export function MonthCell({
-  date,
-  weekday,
-  inMonth,
-  isToday,
-  children,
-}: Props) {
+export function MonthCell({ date, weekday, inMonth, isToday }: Props) {
   const holiday = holidayName(date);
 
   return (
@@ -39,9 +31,6 @@ export function MonthCell({
           {Number(date.slice(8))}
         </time>
         {holiday && <span className="sr-only">{holiday}</span>}
-        <div className={cn("min-h-0 flex-1", !inMonth && "opacity-40")}>
-          {children}
-        </div>
       </div>
     </td>
   );
