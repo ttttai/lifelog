@@ -1,4 +1,5 @@
 import type { Group, YearMonth } from "@lifelog/contract";
+import { cn } from "../../lib/cn";
 import { useToday } from "../../lib/use-today";
 import { MemberSwitch } from "./member-switch";
 import { MonthCalendar } from "./month-calendar";
@@ -75,8 +76,11 @@ export function CalendarScreen({
       )}
       {/* 縦のスクロールと拡大はブラウザに任せ、横の動きを月の移動に使う。 */}
       <div
-        className="flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col"
-        {...swipe}
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          swipe.zoomed ? "touch-manipulation" : "touch-pan-y touch-pinch-zoom",
+        )}
+        {...swipe.handlers}
       >
         <MonthCalendar
           month={navigation.month}

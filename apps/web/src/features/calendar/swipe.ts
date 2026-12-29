@@ -1,4 +1,4 @@
-import { type TouchEvent, useRef } from "react";
+import { type TouchEvent, useRef, useSyncExternalStore } from "react";
 
 type Point = { x: number; y: number };
 type Direction = "previous" | "next";
@@ -21,18 +21,31 @@ export function swipeDirection(
   return x < 0 ? "next" : "previous";
 }
 
+// 拡大していなくても、倍率が1からわずかにずれることがある。
+const isZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
+
+function subscribeZoom(onChange: () => void) {
+  window.visualViewport?.addEventListener("resize", onChange);
+  return () => window.visualViewport?.removeEventListener("resize", onChange);
+}
+
 // Pointer Eventsと違い、画面に触れている指の本数がそのたびにわかる。マウスでは起きない。
 export function useSwipe(onSwipe: (direction: Direction) => void) {
   const start = useRef<Point & { id: number }>(undefined);
   const cancel = () => {
     start.current = undefined;
   };
+  // 拡大中は、1本の指で画面をどの向きにも動かせるようにする。
+  const zoomed = useSyncExternalStore(subscribeZoom, isZoomed);
 
-  return {
+  const handlers = {
     onTouchStart({ touches }: TouchEvent) {
       const touch = touches[0];
       start.current =
-        touches.length === 1 && touch && touch.clientX >= BACK_GESTURE_EDGE
+        !isZoomed() &&
+        touches.length === 1 &&
+        touch &&
+        touch.clientX >= BACK_GESTURE_EDGE
           ? { id: touch.identifier, x: touch.clientX, y: touch.clientY }
           : undefined;
     },
@@ -40,7 +53,12 @@ export function useSwipe(onSwipe: (direction: Direction) => void) {
       const from = start.current;
       cancel();
       const touch = event.changedTouches[0];
-      if (!from || event.touches.length > 0 || touch?.identifier !== from.id) {
+      if (
+        !from ||
+        isZoomed() ||
+        event.touches.length > 0 ||
+        touch?.identifier !== from.id
+      ) {
         return;
       }
       const direction = swipeDirection(from, {
@@ -52,4 +70,6 @@ export function useSwipe(onSwipe: (direction: Direction) => void) {
     },
     onTouchCancel: cancel,
   };
+
+  return { zoomed, handlers };
 }

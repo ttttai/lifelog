@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type CDPSession, expect, type Page, test } from "@playwright/test";
 import { homeHeading } from "./home";
 import { headingLayout, layout } from "./layout";
 import { ensureGroup, logIn } from "./login";
@@ -172,20 +172,10 @@ test.describe("月の移動", () => {
     await expect(page).toHaveURL("/?month=2099-12");
   });
 
-  test("指のスワイプで移動し、ほかの指の動きでは移動しない", async ({
-    page,
-    browserName,
-  }) => {
-    // 指を動かす操作は、ChromiumのDevTools Protocolでしか送れない。
-    test.skip(browserName !== "chromium");
-    await openCalendar(page, "2026-12-29T03:00:00Z");
-    const first = await wholeLayout(page);
-    const table = await page.getByRole("table").boundingBox();
-    if (!table) throw new Error("表がありません");
-    const center = { x: table.x + table.width / 2, y: table.y + 200 };
-    const devtools = await page.context().newCDPSession(page);
-    // fingersは指ごとの動き始め。すべての指を同じだけ動かして離す。
-    const drag = async (
+  // fingersは指ごとの動き始め。すべての指を同じだけ動かして離す。
+  const fingerDrag =
+    (devtools: CDPSession) =>
+    async (
       fingers: { x: number; y: number }[],
       move: { x: number; y: number },
       end: "touchEnd" | "touchCancel" = "touchEnd",
@@ -211,6 +201,19 @@ test.describe("月の移動", () => {
         touchPoints: [],
       });
     };
+
+  test("指のスワイプで移動し、ほかの指の動きでは移動しない", async ({
+    page,
+    browserName,
+  }) => {
+    // 指を動かす操作は、ChromiumのDevTools Protocolでしか送れない。
+    test.skip(browserName !== "chromium");
+    await openCalendar(page, "2026-12-29T03:00:00Z");
+    const first = await wholeLayout(page);
+    const table = await page.getByRole("table").boundingBox();
+    if (!table) throw new Error("表がありません");
+    const center = { x: table.x + table.width / 2, y: table.y + 200 };
+    const drag = fingerDrag(await page.context().newCDPSession(page));
     await page.evaluate(() => {
       document.addEventListener("click", () => {
         document.body.dataset.clicked = "true";
@@ -247,5 +250,39 @@ test.describe("月の移動", () => {
     await drag([center], { x: -120, y: 0 });
     await expect(homeHeading(page)).toHaveText("2027年1月");
     expect(await wholeLayout(page)).toEqual(first);
+  });
+
+  test("拡大した画面では、1本の指で画面を動かし、月は変えない", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium");
+    await openCalendar(page, "2026-12-29T03:00:00Z");
+    const devtools = await page.context().newCDPSession(page);
+    const drag = fingerDrag(devtools);
+    const zoom = (pageScaleFactor: number) =>
+      devtools.send("Emulation.setPageScaleFactor", { pageScaleFactor });
+    const offsetLeft = () =>
+      page.evaluate(() => window.visualViewport?.offsetLeft ?? 0);
+    // 指で横に動かせる範囲を持つ、カレンダーを囲む要素。
+    const area = page.getByRole("table").locator("xpath=../..");
+    const size = page.viewportSize();
+    if (!size) throw new Error("画面の大きさがありません");
+    // 拡大してもしなくても、カレンダーの上になる画面の位置。
+    const start = { x: size.width * 0.7, y: 500 };
+
+    await zoom(2);
+    await expect(area).toHaveCSS("touch-action", "manipulation");
+    const before = await offsetLeft();
+    await drag([start], { x: -120, y: 0 });
+
+    await expect.poll(offsetLeft).toBeGreaterThan(before);
+    await expect(homeHeading(page)).toHaveText("2026年12月");
+
+    await zoom(1);
+    await expect(area).toHaveCSS("touch-action", "pan-y pinch-zoom");
+    await drag([start], { x: -120, y: 0 });
+    // 拡大中の操作で進んでいたら、2027年2月になる。
+    await expect(homeHeading(page)).toHaveText("2027年1月");
   });
 });
