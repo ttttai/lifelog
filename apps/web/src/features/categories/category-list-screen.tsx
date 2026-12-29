@@ -63,6 +63,9 @@ export function CategoryListScreen({
   };
 
   const drag = useRowDrag<Category>({
+    // 続けてやめても、もう一度読み上げるように、前の文を消しておく。
+    onStart: () => setMessage(""),
+    // 動かしている間に相手が並び替えていても、増減がなければ、後から離した方の並びにする。
     onDrop: move,
     onCancel: () => setMessage("並び替えをやめました"),
   });
