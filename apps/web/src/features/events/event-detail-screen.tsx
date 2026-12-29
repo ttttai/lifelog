@@ -19,13 +19,27 @@ type Props = {
   group: Group;
   eventId: string;
   today: LocalDate;
+  /** 紐づくTodoの一覧。 */
+  todos: ReactNode;
+  /** 紐づくTodoの数。わからなければ省略する。 */
+  todoCount?: number;
+  /** 紐づくTodoを読み直すために、予定が変わったかもしれないときに呼ぶ。 */
+  onChange: () => void;
   /** 予定の日付がわかっていれば渡す。 */
   onClose: (startDate?: LocalDate) => void;
 };
 
-export function EventDetailScreen({ group, eventId, today, onClose }: Props) {
+export function EventDetailScreen({
+  group,
+  eventId,
+  today,
+  todos,
+  todoCount,
+  onChange,
+  onClose,
+}: Props) {
   const query = useEvent(group.id, eventId);
-  const remove = useDeleteEvent(group.id);
+  const remove = useDeleteEvent(group.id, onChange);
   // 削除してから画面を離れるまでの間は、削除した予定を出したままにする。
   const event: Event | null | undefined =
     remove.isPending || remove.isSuccess ? remove.variables : query.data;
@@ -60,14 +74,11 @@ export function EventDetailScreen({ group, eventId, today, onClose }: Props) {
       {event && (
         <>
           <EventContent event={event} members={group.members} today={today} />
+          {todos}
           <DeleteAction
             label="予定を削除"
             name={event.title}
-            description={
-              event.recurrence === "none"
-                ? undefined
-                : "繰り返しの予定は、すべての回が消えます。"
-            }
+            description={deleteDescription(event, todoCount)}
             pending={remove.isPending || remove.isSuccess}
             failed={remove.isError}
             onDelete={(onError) =>
@@ -82,6 +93,16 @@ export function EventDetailScreen({ group, eventId, today, onClose }: Props) {
       )}
     </Screen>
   );
+}
+
+function deleteDescription({ recurrence }: Event, todoCount?: number) {
+  return [
+    todoCount !== 0 &&
+      `紐づくTodo${todoCount === undefined ? "" : `${todoCount}件`}は残り、紐づけだけが外れます。`,
+    recurrence !== "none" && "繰り返しの予定は、すべての回が消えます。",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function EventContent({

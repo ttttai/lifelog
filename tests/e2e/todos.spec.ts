@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { createEvents } from "./create-events";
 import { createTodos } from "./create-todos";
 import { ensureGroup, logIn } from "./login";
 
@@ -193,4 +194,215 @@ test("ダブルクリックでは1件だけを完了にし、知らせが重な�
       return row && notice && row.y + row.height <= notice.y;
     })
     .toBe(true);
+});
+
+// ほかのテストの月に出ないように、幅ごとに別の年を使う。
+const years: Record<string, number> = { mobile: 2063, desktop: 2064 };
+const inYear = (monthAndDay: string) => {
+  const year = years[test.info().project.name];
+  if (!year) throw new Error("このプロジェクトで使う年がありません");
+  return `${year}-${monthAndDay}`;
+};
+const field = (page: Page, name: string) =>
+  page.getByLabel(name, { exact: true });
+const press = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true }).click();
+const heading = (page: Page, name: string) =>
+  page.getByRole("heading", { level: 1, name, exact: true });
+const DUE = "締切日（なしでもよい）";
+
+test("タイトルだけで作り、一覧から編集し、削除する", async ({ page }) => {
+  const title = own("電球を買う");
+  await openTodos(page, []);
+  await page.getByRole("link", { name: "追加", exact: true }).click();
+  await expect(heading(page, "追加")).toBeFocused();
+  await expect(field(page, DUE)).toHaveValue("");
+  await field(page, "タイトル").fill(title);
+  // 続けて押しても、1件だけ作る。
+  await page.getByRole("button", { name: "保存" }).dblclick();
+
+  await expect(heading(page, "Todo")).toBeVisible();
+  await expect(checkbox(page, title)).toHaveCount(1);
+
+  await page.getByRole("link", { name: title }).click();
+  await expect(field(page, "タイトル")).toHaveValue(title);
+  await expect(heading(page, "Todoを編集")).toBeFocused();
+  await field(page, DUE).fill("2027-01-07");
+  await field(page, "タイトル").press("Enter");
+  await expect(
+    page
+      .getByRole("region", { name: "期限切れ" })
+      .getByRole("listitem")
+      .filter({ hasText: title }),
+  ).toContainText("1月7日・全員");
+
+  await page.getByRole("link", { name: title }).click();
+  // 日付と消すボタンは、スマホの幅でも名前と同じ行に収まる。
+  const centers = [
+    page.getByText(DUE),
+    field(page, DUE),
+    page.getByRole("button", { name: "締切日を消す" }),
+  ].map(async (part) => {
+    const box = await part.boundingBox();
+    return box && Math.round(box.y + box.height / 2);
+  });
+  expect(new Set(await Promise.all(centers)).size).toBe(1);
+  await press(page, "締切日を消す");
+  await expect(field(page, DUE)).toBeFocused();
+  await press(page, "保存");
+  await expect(
+    page
+      .getByRole("region", { name: "締切なし" })
+      .getByRole("listitem")
+      .filter({ hasText: title }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: title }).click();
+  await press(page, "Todoを削除");
+  await press(page, "削除する");
+  await expect(heading(page, "Todo")).toBeVisible();
+  await expect(checkbox(page, title)).toHaveCount(0);
+});
+
+test("予定から追加して紐づけ、予定を消すと、Todoが残って紐づけが外れる", async ({
+  page,
+}) => {
+  const [event, title] = [own("温泉旅行"), own("手土産を買う")];
+  const date = inYear("03-22");
+  await openTodos(page, []);
+  const removeEvents = await createEvents(page, [
+    { title: event, startDate: date },
+  ]);
+  await page.goto(`/?day=${date}`);
+  await page.getByRole("dialog").getByRole("link", { name: event }).click();
+  await page.getByRole("link", { name: "この予定のTodoを追加" }).click();
+  await expect(field(page, DUE)).toHaveValue(date);
+  await field(page, "タイトル").fill(title);
+
+  // 予定に切り替えて戻しても、タイトルと紐づけが残る。
+  await page.getByRole("radio", { name: "予定", exact: true }).check();
+  await expect(field(page, "予定名")).toHaveValue(title);
+  await expect(page.getByRole("radio", { name: "予定" })).toBeFocused();
+  await page.getByRole("radio", { name: "Todo", exact: true }).check();
+  await expect(field(page, "タイトル")).toHaveValue(title);
+  await press(page, "保存");
+
+  await expect(heading(page, "予定")).toBeVisible();
+  const linked = page.getByRole("region", { name: "紐づくTodo" });
+  await expect(linked.getByRole("listitem")).toHaveText([new RegExp(title)]);
+  await checkbox(page, title).click();
+  await expect(checkbox(page, title)).toBeChecked();
+  await expect(checkbox(page, title)).toBeFocused();
+  await checkbox(page, title).click();
+
+  // 紐づける予定を選び直す。
+  await linked.getByRole("link", { name: title }).click();
+  await press(page, `紐づく予定: ${event}`);
+  const picker = page.getByRole("dialog", { name: "紐づく予定" });
+  await picker.getByRole("button", { name: "次の月" }).click();
+  await expect(picker.getByText("この月の予定はありません")).toBeVisible();
+  await picker.getByRole("button", { name: "前の月" }).click();
+  await picker.getByRole("button", { name: event }).click();
+  await expect(
+    page.getByRole("button", { name: `紐づく予定: ${event}` }),
+  ).toBeFocused();
+  await press(page, "キャンセル");
+
+  await press(page, "予定を削除");
+  await expect(page.getByRole("alertdialog")).toContainText(
+    "紐づくTodo1件は残り、紐づけだけが外れます。",
+  );
+  await press(page, "削除する");
+  await expect(
+    page.getByRole("dialog").getByText("予定はありません"),
+  ).toBeVisible();
+  await page.goto("/todos");
+  await page.getByRole("link", { name: title }).click();
+  await expect(
+    page.getByRole("button", { name: "紐づく予定: なし" }),
+  ).toBeVisible();
+  await press(page, "Todoを削除");
+  await press(page, "削除する");
+  await expect(heading(page, "Todo")).toBeVisible();
+  await removeEvents();
+});
+
+test("ほかのブラウザで先に変更されたら上書きせず、完了なら消さずに保存する", async ({
+  page,
+  browser,
+}) => {
+  const title = own("宿を予約する");
+  await openTodos(page, [{ title }]);
+  const context = await browser.newContext({ timezoneId: "Asia/Tokyo" });
+  const other = await context.newPage();
+  await other.clock.setFixedTime(new Date(NOW));
+  await other.goto("/");
+  await logIn(other);
+  await other.goto("/todos");
+  await page.getByRole("link", { name: title }).click();
+  await field(page, "タイトル").fill(`${title}1`);
+
+  await other.getByRole("link", { name: title }).click();
+  await field(other, "メモ").fill("駅の近く");
+  await press(other, "保存");
+  await expect(heading(other, "Todo")).toBeVisible();
+  await press(page, "保存");
+  await press(page, "最新を読み込む");
+  await expect(field(page, "メモ")).toHaveValue("駅の近く");
+
+  await field(page, "タイトル").fill(`${title}2`);
+  const completed = other.waitForResponse("**/completion");
+  await checkbox(other, title).click();
+  await completed;
+  await press(page, "保存");
+  await expect(heading(page, "Todo")).toBeVisible();
+  await show(page, "完了済み");
+  await expect(checkbox(page, `${title}2`)).toBeChecked();
+  await context.close();
+});
+
+test("幅320pxでも、追加と選ぶ画面がはみ出さない", async ({ page }) => {
+  await openTodos(page, []);
+  const removeEvents = await createEvents(page, [
+    { title: "W".repeat(100), startDate: inYear("05-10") },
+  ]);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/todos/new?day=${inYear("05-10")}`);
+  await field(page, "タイトル").fill("W".repeat(101));
+  await field(page, "メモ").fill("W".repeat(2001));
+  await press(page, "紐づく予定: なし");
+  const picker = page.getByRole("dialog", { name: "紐づく予定" });
+  await picker.getByRole("button", { name: /^W/ }).click();
+  await press(page, "保存");
+  await expect(field(page, "タイトル")).toBeFocused();
+
+  const { width, boxes } = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    boxes: [
+      ...document.querySelectorAll(
+        "form label:not(fieldset *), form span.shrink-0, form input:not([type=radio]), form button, form textarea",
+      ),
+    ].map((element) => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return { name: element.textContent, left, right, top, bottom };
+    }),
+  }));
+  expect(width).toBe(320);
+  expect(boxes.length).toBeGreaterThan(7);
+  for (const [index, a] of boxes.entries()) {
+    expect(a.left).toBeGreaterThanOrEqual(20);
+    expect(a.right).toBeLessThanOrEqual(300);
+    for (const b of boxes.slice(index + 1)) {
+      const apart =
+        a.right <= b.left ||
+        b.right <= a.left ||
+        a.bottom <= b.top ||
+        b.bottom <= a.top;
+      expect(apart, `${JSON.stringify(a)} ${JSON.stringify(b)}`).toBe(true);
+    }
+  }
+  // 日付が欠けずに見える幅がある。
+  const date = await field(page, DUE).boundingBox();
+  expect(date?.width).toBeGreaterThanOrEqual(112);
+  await removeEvents();
 });

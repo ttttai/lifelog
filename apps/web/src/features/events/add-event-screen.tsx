@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { CancelButton, SaveButton } from "../../components/form-header";
 import { Screen } from "../../components/screen";
 import { SubHeader } from "../../components/sub-header";
+import type { AddDraft, KindSwitch } from "../../lib/add-draft";
 import { EventForm } from "./event-form";
 import { newValues } from "./event-form-values";
 import { useCreateEvent } from "./use-event-mutations";
@@ -11,8 +12,9 @@ type Props = {
   group: Group;
   /** 最初に入れておく日付。 */
   day: LocalDate;
-  /** 最初に選んでおくメンバー。省略すると全員。 */
-  member?: string;
+  /** 最初に入れておくもの。 */
+  draft: AddDraft;
+  kindSwitch: KindSwitch;
   onCancel: () => void;
   onSaved: (startDate: LocalDate) => void;
 };
@@ -20,16 +22,18 @@ type Props = {
 export function AddEventScreen({
   group,
   day,
-  member,
+  draft,
+  kindSwitch,
   onCancel,
   onSaved,
 }: Props) {
   const formId = useId();
   const create = useCreateEvent(group.id);
+  const saving = create.isPending || create.isSuccess;
   const [initialValues] = useState(() =>
     newValues({
       day,
-      memberId: member ?? null,
+      draft,
       hour: hourInJapan(new Date()),
     }),
   );
@@ -37,19 +41,15 @@ export function AddEventScreen({
   return (
     <Screen className="px-5 pt-1">
       <SubHeader
-        title="予定を追加"
+        title="追加"
         leading={<CancelButton onCancel={onCancel} />}
-        action={
-          <SaveButton
-            form={formId}
-            saving={create.isPending || create.isSuccess}
-          />
-        }
+        action={<SaveButton form={formId} saving={saving} />}
       />
       <EventForm
         id={formId}
         group={group}
         initialValues={initialValues}
+        header={(draft) => kindSwitch({ draft, saving })}
         onSave={(draft, onError) =>
           create.mutate(draft, {
             onSuccess: ({ startDate }) => onSaved(startDate),

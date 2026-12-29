@@ -3,20 +3,25 @@ import { useParams, useSearch } from "@tanstack/react-router";
 import { AddEventScreen } from "../features/events/add-event-screen";
 import { EditEventScreen } from "../features/events/edit-event-screen";
 import { EventDetailScreen } from "../features/events/event-detail-screen";
+import { EventTodos } from "../features/todos/event-todos";
+import { useReloadTodos } from "../features/todos/todo-cache";
+import { useEventTodos } from "../features/todos/use-todos";
 import { useToday } from "../lib/use-today";
+import { AddKindSwitch, useAddDraft } from "./add-kind-switch";
 import { useLeave } from "./use-leave";
 import { withGroup } from "./with-group";
 
 export const AddEvent = withGroup(function AddEvent({ group }) {
   const { day, member } = useSearch({ from: "/events/new" });
   const today = useToday();
+  const draft = useAddDraft(group, member);
   const leave = useLeave();
   return (
     <AddEventScreen
       group={group}
       day={day && isCalendarDate(day) ? day : today}
-      // 知らないメンバーは、カレンダーと同じく全体として扱う。
-      member={group.members.find(({ id }) => id === member)?.id}
+      draft={draft}
+      kindSwitch={(current) => <AddKindSwitch kind="event" {...current} />}
       onCancel={leave}
       onSaved={leave}
     />
@@ -26,6 +31,8 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
 export const EventDetail = withGroup(function EventDetail({ group }) {
   const { eventId } = useParams({ from: "/events/$eventId" });
   const today = useToday();
+  const todos = useEventTodos(group.id, eventId);
+  const reloadTodos = useReloadTodos(group.id);
   const leave = useLeave();
   return (
     <EventDetailScreen
@@ -33,6 +40,9 @@ export const EventDetail = withGroup(function EventDetail({ group }) {
       group={group}
       eventId={eventId}
       today={today}
+      todos={<EventTodos group={group} eventId={eventId} today={today} />}
+      todoCount={todos.data?.todos.length}
+      onChange={reloadTodos}
       onClose={leave}
     />
   );
@@ -40,12 +50,14 @@ export const EventDetail = withGroup(function EventDetail({ group }) {
 
 export const EditEvent = withGroup(function EditEvent({ group }) {
   const { eventId } = useParams({ from: "/events/$eventId/edit" });
+  const reloadTodos = useReloadTodos(group.id);
   const leave = useLeave();
   return (
     <EditEventScreen
       key={eventId}
       group={group}
       eventId={eventId}
+      onChange={reloadTodos}
       onClose={leave}
     />
   );

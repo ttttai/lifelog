@@ -12,7 +12,11 @@ import {
 } from "./event-form-values";
 
 const at = (hour: number) =>
-  newValues({ day: "2027-01-24", memberId: null, hour });
+  newValues({
+    day: "2027-01-24",
+    draft: { title: "", memberId: null },
+    hour,
+  });
 const values = (changed: Partial<EventFormValues> = {}): EventFormValues => ({
   ...at(11),
   title: "ランチ",
