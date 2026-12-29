@@ -1,8 +1,314 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!**/*.md", "!**/*.sql"] },
-  "formatter": { "indentStyle": "space" },
-  "linter": { "rules": { "preset": "recommended" } },
-  "assist": { "actions": { "source": { "organizeImports": "on" } } }
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!**/*.md", "!**/*.sql", "!tests/layer-rules"]
+  },
+  "formatter": {
+    "indentStyle": "space"
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noImportCycles": {
+          "level": "error",
+          "options": {
+            "ignoreTypes": false
+          }
+        }
+      }
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/domain/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!.*", "!.*/**"],
+                    "message": "packages/domainは外部パッケージや他のワークスペースを読み込めません。相対パスでdomain内だけを読み込んでください（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/domain/**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!.*", "!.*/**", "!vitest", "!vitest/**"],
+                    "message": "packages/domainは外部パッケージや他のワークスペースを読み込めません。相対パスでdomain内だけを読み込んでください。テストで使えるのはvitestだけです（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/src/**", "!apps/api/src/index.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/infrastructure", "**/infrastructure/**"],
+                    "message": "infrastructureを読み込めるのはapps/api/src/index.tsだけです（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/src/**/application/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["hono", "hono/**", "@hono/**"],
+                    "message": "applicationはHonoに依存できません。HTTPの処理はpresentationに書いてください（docs/coding-rules.md）"
+                  },
+                  {
+                    "group": [
+                      "drizzle-orm",
+                      "drizzle-orm/**",
+                      "cloudflare:*",
+                      "@cloudflare/**"
+                    ],
+                    "message": "applicationはDBやWorkersに依存できません。interfaceを定義し、実装はinfrastructureに書いてください（docs/coding-rules.md）"
+                  },
+                  {
+                    "group": ["**/presentation", "**/presentation/**"],
+                    "message": "applicationはpresentationを読み込めません（docs/coding-rules.md）"
+                  },
+                  {
+                    "group": ["**/infrastructure", "**/infrastructure/**"],
+                    "message": "applicationはinfrastructureを読み込めません。interfaceを定義して受け取ってください（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "D1Database": "applicationではWorkersの型D1Databaseを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1DatabaseSession": "applicationではWorkersの型D1DatabaseSessionを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1PreparedStatement": "applicationではWorkersの型D1PreparedStatementを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1Result": "applicationではWorkersの型D1Resultを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1ExecResult": "applicationではWorkersの型D1ExecResultを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "KVNamespace": "applicationではWorkersの型KVNamespaceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2Bucket": "applicationではWorkersの型R2Bucketを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Queue": "applicationではWorkersの型Queueを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "MessageBatch": "applicationではWorkersの型MessageBatchを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObject": "applicationではWorkersの型DurableObjectを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObjectNamespace": "applicationではWorkersの型DurableObjectNamespaceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObjectState": "applicationではWorkersの型DurableObjectStateを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObjectStub": "applicationではWorkersの型DurableObjectStubを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Fetcher": "applicationではWorkersの型Fetcherを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "ExecutionContext": "applicationではWorkersの型ExecutionContextを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "ExportedHandler": "applicationではWorkersの型ExportedHandlerを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "ScheduledController": "applicationではWorkersの型ScheduledControllerを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Ai": "applicationではWorkersの型Aiを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Vectorize": "applicationではWorkersの型Vectorizeを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Hyperdrive": "applicationではWorkersの型Hyperdriveを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Env": "applicationではWorkersの型Envを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Cloudflare": "applicationではWorkersの型Cloudflareを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1Response": "applicationではWorkersの型D1Responseを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1Meta": "applicationではWorkersの型D1Metaを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1SessionBookmark": "applicationではWorkersの型D1SessionBookmarkを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1SessionConstraint": "applicationではWorkersの型D1SessionConstraintを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "KVNamespaceGetOptions": "applicationではWorkersの型KVNamespaceGetOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "KVNamespaceGetWithMetadataResult": "applicationではWorkersの型KVNamespaceGetWithMetadataResultを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "KVNamespaceListKey": "applicationではWorkersの型KVNamespaceListKeyを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "KVNamespaceListOptions": "applicationではWorkersの型KVNamespaceListOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "KVNamespaceListResult": "applicationではWorkersの型KVNamespaceListResultを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "KVNamespacePutOptions": "applicationではWorkersの型KVNamespacePutOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2Checksums": "applicationではWorkersの型R2Checksumsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2Conditional": "applicationではWorkersの型R2Conditionalを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2Error": "applicationではWorkersの型R2Errorを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2GetOptions": "applicationではWorkersの型R2GetOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2HTTPMetadata": "applicationではWorkersの型R2HTTPMetadataを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2ListOptions": "applicationではWorkersの型R2ListOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2MultipartOptions": "applicationではWorkersの型R2MultipartOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2MultipartUpload": "applicationではWorkersの型R2MultipartUploadを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2Object": "applicationではWorkersの型R2Objectを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2ObjectBody": "applicationではWorkersの型R2ObjectBodyを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2Objects": "applicationではWorkersの型R2Objectsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2PutOptions": "applicationではWorkersの型R2PutOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2Range": "applicationではWorkersの型R2Rangeを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2StringChecksums": "applicationではWorkersの型R2StringChecksumsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2UploadPartOptions": "applicationではWorkersの型R2UploadPartOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2UploadedPart": "applicationではWorkersの型R2UploadedPartを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Message": "applicationではWorkersの型Messageを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "MessageBatchMetadata": "applicationではWorkersの型MessageBatchMetadataを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "MessageBatchMetrics": "applicationではWorkersの型MessageBatchMetricsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "MessageSendRequest": "applicationではWorkersの型MessageSendRequestを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueContentType": "applicationではWorkersの型QueueContentTypeを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueEvent": "applicationではWorkersの型QueueEventを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueMetrics": "applicationではWorkersの型QueueMetricsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueRetryOptions": "applicationではWorkersの型QueueRetryOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueSendBatchMetadata": "applicationではWorkersの型QueueSendBatchMetadataを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueSendBatchMetrics": "applicationではWorkersの型QueueSendBatchMetricsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueSendBatchOptions": "applicationではWorkersの型QueueSendBatchOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueSendBatchResponse": "applicationではWorkersの型QueueSendBatchResponseを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueSendMetadata": "applicationではWorkersの型QueueSendMetadataを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueSendMetrics": "applicationではWorkersの型QueueSendMetricsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueSendOptions": "applicationではWorkersの型QueueSendOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "QueueSendResponse": "applicationではWorkersの型QueueSendResponseを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObjectClass": "applicationではWorkersの型DurableObjectClassを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObjectId": "applicationではWorkersの型DurableObjectIdを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObjectStorage": "applicationではWorkersの型DurableObjectStorageを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObjectTransaction": "applicationではWorkersの型DurableObjectTransactionを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Service": "applicationではWorkersの型Serviceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Workflow": "applicationではWorkersの型Workflowを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "WorkflowInstance": "applicationではWorkersの型WorkflowInstanceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "RateLimit": "applicationではWorkersの型RateLimitを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "RateLimitOptions": "applicationではWorkersの型RateLimitOptionsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "RateLimitOutcome": "applicationではWorkersの型RateLimitOutcomeを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "AnalyticsEngineDataset": "applicationではWorkersの型AnalyticsEngineDatasetを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "AnalyticsEngineDataPoint": "applicationではWorkersの型AnalyticsEngineDataPointを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "AnalyticsSQLBinding": "applicationではWorkersの型AnalyticsSQLBindingを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "SendEmail": "applicationではWorkersの型SendEmailを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "EmailMessage": "applicationではWorkersの型EmailMessageを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "ForwardableEmailMessage": "applicationではWorkersの型ForwardableEmailMessageを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "VectorizeIndex": "applicationではWorkersの型VectorizeIndexを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "VectorizeVector": "applicationではWorkersの型VectorizeVectorを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "VectorizeMatches": "applicationではWorkersの型VectorizeMatchesを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "HyperdriveDynamic": "applicationではWorkersの型HyperdriveDynamicを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DispatchNamespace": "applicationではWorkersの型DispatchNamespaceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "ImagesBinding": "applicationではWorkersの型ImagesBindingを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "MediaBinding": "applicationではWorkersの型MediaBindingを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "StreamBinding": "applicationではWorkersの型StreamBindingを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "BrowserRun": "applicationではWorkersの型BrowserRunを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "SecretsStoreSecret": "applicationではWorkersの型SecretsStoreSecretを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "WorkerVersionMetadata": "applicationではWorkersの型WorkerVersionMetadataを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "WorkerLoader": "applicationではWorkersの型WorkerLoaderを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Flagship": "applicationではWorkersの型Flagshipを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "AiGateway": "applicationではWorkersの型AiGatewayを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "AiSearchInstance": "applicationではWorkersの型AiSearchInstanceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "AiSearchNamespace": "applicationではWorkersの型AiSearchNamespaceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "AutoRAG": "applicationではWorkersの型AutoRAGを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Artifacts": "applicationではWorkersの型Artifactsを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Container": "applicationではWorkersの型Containerを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "ScheduledEvent": "applicationではWorkersの型ScheduledEventを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "AgentMemoryNamespace": "applicationではWorkersの型AgentMemoryNamespaceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "HostedImagesBinding": "applicationではWorkersの型HostedImagesBindingを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "RealtimeKitBinding": "applicationではWorkersの型RealtimeKitBindingを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "ToMarkdownService": "applicationではWorkersの型ToMarkdownServiceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "WebSearch": "applicationではWorkersの型WebSearchを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "SqlStorage": "applicationではWorkersの型SqlStorageを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "HTMLRewriter": "applicationではWorkersのHTMLRewriterを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "WebSocketPair": "applicationではWorkersのWebSocketPairを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "caches": "applicationではWorkersのcachesを使えません。interfaceを定義してください（docs/coding-rules.md）"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/src/**/presentation/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["drizzle-orm", "drizzle-orm/**"],
+                    "message": "presentationはDBを直接使えません。applicationを経由してください（docs/coding-rules.md）"
+                  },
+                  {
+                    "group": ["**/infrastructure", "**/infrastructure/**"],
+                    "message": "presentationはinfrastructureを読み込めません。applicationを経由してください（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/src/**/infrastructure/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/presentation", "**/presentation/**"],
+                    "message": "infrastructureはpresentationを読み込めません（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/**", "!apps/web/src/lib/effects/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": {
+                    "importNames": ["useEffect"],
+                    "message": "useEffectは直接使えません。必要な場合はapps/web/src/lib/effects/の共通フックを使ってください（docs/coding-rules.md）"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
