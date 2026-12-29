@@ -1,4 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { sampleGroup, stubSession } from "../test-api";
@@ -169,4 +175,171 @@ test("設定に移って戻っても、選んだメンバーと内容のまま",
 
   expect(radio("はなこ")).toBeChecked();
   expect(radio("家計簿")).toBeChecked();
+});
+
+const button = (name: string) => screen.getByRole("button", { name });
+const heading = () => screen.getByRole("heading", { level: 1 });
+const expectMonth = (label: string) =>
+  waitFor(() => expect(heading()).toHaveTextContent(label));
+
+test("矢印で1か月ずつ移動し、「今日」で当月に戻る", async () => {
+  const { user } = renderAt("/");
+  await findHome();
+  const length = window.history.length;
+
+  await user.click(button("前の月"));
+  await expectMonth("2026年11月");
+  expect(window.location.search).toBe("?month=2026-11");
+  await user.click(button("前の月"));
+  await expectMonth("2026年10月");
+  await user.click(button("次の月"));
+  await expectMonth("2026年11月");
+
+  await user.click(button("今日"));
+  await expectMonth("2026年12月");
+  expect(window.location.search).toBe("");
+  // 当月で押しても何も変わらない。
+  await user.click(button("今日"));
+  expect(heading()).toHaveTextContent("2026年12月");
+  expect(window.location.search).toBe("");
+  expect(window.history.length).toBe(length);
+});
+
+test("12月の次は翌年の1月になり、メンバーと種類は変わらない", async () => {
+  const { user } = renderAt("/?member=m2&view=account-book");
+  await findHome();
+
+  await user.click(button("次の月"));
+
+  await expectMonth("2027年1月");
+  expect(window.location.search).toBe(
+    "?member=m2&view=account-book&month=2027-01",
+  );
+  expect(radio("はなこ")).toBeChecked();
+  expect(radio("家計簿")).toBeChecked();
+});
+
+test("描き直す前に2回押しても、2か月進む", async () => {
+  renderAt("/");
+  await findHome();
+
+  fireEvent.click(button("次の月"));
+  fireEvent.click(button("次の月"));
+
+  await expectMonth("2027年2月");
+});
+
+test("矢印を押してもフォーカスは矢印に残り、新しい月は見出しで読み上げる", async () => {
+  const { user } = renderAt("/");
+  await findHome();
+  expect(heading()).toHaveAttribute("aria-live", "polite");
+
+  await user.click(button("次の月"));
+  await expectMonth("2027年1月");
+
+  expect(button("次の月")).toHaveFocus();
+});
+
+test.each([
+  ["2000-01", "前の月", "次の月"],
+  ["2099-12", "次の月", "前の月"],
+])(
+  "%sでは「%s」を押せないが、フォーカスは移せる",
+  async (month, end, other) => {
+    const { user } = renderAt(`/?month=${month}`);
+    await findHome();
+
+    expect(button(end)).toHaveAttribute("aria-disabled", "true");
+    expect(button(end)).toBeEnabled();
+    expect(button(other)).toHaveAttribute("aria-disabled", "false");
+    await user.click(button(end));
+
+    expect(button(end)).toHaveFocus();
+    expect(window.location.search).toBe(`?month=${month}`);
+  },
+);
+
+// 指の位置を画面の座標で作る。
+const finger = (identifier: number, clientX: number, clientY = 300) => ({
+  identifier,
+  clientX,
+  clientY,
+});
+const calendar = () => screen.getByRole("table");
+
+function swipe(from: number, to: number) {
+  fireEvent.touchStart(calendar(), {
+    touches: [finger(1, from)],
+    changedTouches: [finger(1, from)],
+  });
+  fireEvent.touchEnd(calendar(), {
+    touches: [],
+    changedTouches: [finger(1, to)],
+  });
+}
+
+test("左へのスワイプで翌月、右へのスワイプで前の月になる", async () => {
+  renderAt("/");
+  await findHome();
+
+  swipe(300, 200);
+  await expectMonth("2027年1月");
+  swipe(100, 200);
+  await expectMonth("2026年12月");
+});
+
+test("画面の左端から始めた指の動きは、ブラウザの「戻る」に任せる", async () => {
+  renderAt("/");
+  await findHome();
+
+  swipe(10, 200);
+  // 同じ向きのスワイプで1回だけ進むことで、左端の動きで移動していないとわかる。
+  swipe(300, 400);
+  await expectMonth("2026年11月");
+});
+
+test("指が2本のときは月が変わらない", async () => {
+  renderAt("/");
+  await findHome();
+  const [first, second] = [finger(1, 300), finger(2, 320, 400)];
+
+  fireEvent.touchStart(calendar(), {
+    touches: [first],
+    changedTouches: [first],
+  });
+  fireEvent.touchStart(calendar(), {
+    touches: [first, second],
+    changedTouches: [second],
+  });
+  // 1本を離してから、残りの指を動かして離す。
+  fireEvent.touchEnd(calendar(), {
+    touches: [first],
+    changedTouches: [finger(2, 200, 400)],
+  });
+  fireEvent.touchEnd(calendar(), {
+    touches: [],
+    changedTouches: [finger(1, 200)],
+  });
+
+  expect(window.location.search).toBe("");
+});
+
+test("取り消された指の動きでは、月が変わらない", async () => {
+  renderAt("/");
+  await findHome();
+
+  fireEvent.touchStart(calendar(), {
+    touches: [finger(1, 300)],
+    changedTouches: [finger(1, 300)],
+  });
+  fireEvent.touchCancel(calendar(), {
+    touches: [],
+    changedTouches: [finger(1, 200)],
+  });
+  fireEvent.touchEnd(calendar(), {
+    touches: [],
+    changedTouches: [finger(1, 200)],
+  });
+
+  expect(window.location.search).toBe("");
 });

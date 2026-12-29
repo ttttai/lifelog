@@ -8,6 +8,7 @@ const Screen = ({ month }: { month?: YearMonth }) => (
   <CalendarScreen
     month={month}
     group={sampleGroup}
+    onMonthChange={() => {}}
     onMemberChange={() => {}}
     onViewChange={() => {}}
   />

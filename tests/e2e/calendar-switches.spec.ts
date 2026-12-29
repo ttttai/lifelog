@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { clearGroups } from "./clear-groups";
 import { homeHeading } from "./home";
+import { layout } from "./layout";
 import { logIn } from "./login";
 
 // グループを作り直すので、ほかのテストがすべて終わってから動かす。
@@ -28,18 +29,6 @@ async function makeGroupOfTwo(page: Page, partner: Page) {
     data: { token, displayName: PARTNER },
   });
   expect(accepted.status()).toBe(200);
-}
-
-// 表、全マス、集計欄の位置と大きさ。
-async function layout(page: Page) {
-  const boxes = (elements: Element[]) =>
-    elements.map((element) => element.getBoundingClientRect().toJSON());
-  return {
-    table: await page.getByRole("table").evaluateAll(boxes),
-    cells: await page.getByRole("cell").evaluateAll(boxes),
-    summary: await page.getByTestId("month-summary").evaluateAll(boxes),
-    switches: await page.getByRole("group").evaluateAll(boxes),
-  };
 }
 
 // 中身が1行に収まらないと、横か縦にはみ出す。
@@ -121,6 +110,7 @@ test("切り替えても、カレンダーの位置とマスの大きさが変�
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
   await expect(homeHeading(page)).toBeVisible();
+  await expect(member.getByRole("radio", { name: PARTNER })).toBeVisible();
   const long = await layout(page);
   expect(long.cells).toHaveLength(42);
   expect(
