@@ -17,12 +17,9 @@ import {
 import { drizzle } from "drizzle-orm/d1";
 import type { Clock } from "../../../shared/application/clock";
 import type { IdGenerator } from "../../../shared/application/id-generator";
+import { memberInGroup } from "../../../shared/infrastructure/group-references";
 import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
-import {
-  events,
-  memberships,
-  todos,
-} from "../../../shared/infrastructure/schema";
+import { events, todos } from "../../../shared/infrastructure/schema";
 import type { TodoRepository } from "../application/todo-repository";
 
 const FAILED = "Todoの読み書きに失敗しました";
@@ -64,13 +61,6 @@ export function createD1TodoRepository(
         and(eq(events.groupId, todos.groupId), eq(events.id, todos.eventId)),
       )
       .where(where);
-  const member = (groupId: string, memberId: string) =>
-    orm
-      .select({ id: memberships.id })
-      .from(memberships)
-      .where(
-        and(eq(memberships.groupId, groupId), eq(memberships.id, memberId)),
-      );
   const event = (groupId: string, eventId: string) =>
     orm
       .select({ id: events.id })
@@ -81,7 +71,7 @@ export function createD1TodoRepository(
     and(
       draft.memberId === null
         ? undefined
-        : exists(member(groupId, draft.memberId)),
+        : exists(memberInGroup(orm, groupId, draft.memberId)),
       draft.eventId === null
         ? undefined
         : exists(event(groupId, draft.eventId)),
@@ -203,7 +193,8 @@ export function createD1TodoRepository(
     findMissingReferences: (access, { memberId, eventId }) =>
       withDbErrorLog(FAILED, async () => {
         const [foundMember, foundEvent] = await Promise.all([
-          memberId === null || member(access.groupId, memberId).get(),
+          memberId === null ||
+            memberInGroup(orm, access.groupId, memberId).get(),
           eventId === null || event(access.groupId, eventId).get(),
         ]);
         return { member: !foundMember, event: !foundEvent };

@@ -14,11 +14,14 @@ import {
 } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { IdGenerator } from "../../../shared/application/id-generator";
+import {
+  memberInGroup,
+  selectableCategory,
+} from "../../../shared/infrastructure/group-references";
 import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
 import {
   categories,
   events,
-  memberships,
   todos,
 } from "../../../shared/infrastructure/schema";
 import type { EventRepository } from "../application/event-repository";
@@ -63,32 +66,15 @@ export function createD1EventRepository(
         ),
       )
       .where(where);
-  const member = (groupId: string, memberId: string) =>
-    orm
-      .select({ id: memberships.id })
-      .from(memberships)
-      .where(
-        and(eq(memberships.groupId, groupId), eq(memberships.id, memberId)),
-      );
-  const selectableCategory = (groupId: string, categoryId: string) =>
-    orm
-      .select({ id: categories.id })
-      .from(categories)
-      .where(
-        and(
-          eq(categories.groupId, groupId),
-          eq(categories.id, categoryId),
-          eq(categories.kind, "event"),
-          isNull(categories.hiddenAt),
-        ),
-      );
   // 書き込みと同じ文に入れて、確認した後に消えたり、非表示になったりしないようにする。
   const memberExists = (groupId: string, { memberId }: EventDraft) =>
-    memberId === null ? undefined : exists(member(groupId, memberId));
+    memberId === null
+      ? undefined
+      : exists(memberInGroup(orm, groupId, memberId));
   const categorySelectable = (groupId: string, { categoryId }: EventDraft) =>
     categoryId === null
       ? undefined
-      : exists(selectableCategory(groupId, categoryId));
+      : exists(selectableCategory(orm, groupId, "event", categoryId));
 
   return {
     list: (access, { from, to }) =>
@@ -199,9 +185,10 @@ export function createD1EventRepository(
     findInvalidReferences: (access, { memberId, categoryId }) =>
       withDbErrorLog(FAILED, async () => {
         const [foundMember, foundCategory] = await Promise.all([
-          memberId === null || member(access.groupId, memberId).get(),
+          memberId === null ||
+            memberInGroup(orm, access.groupId, memberId).get(),
           categoryId === null ||
-            selectableCategory(access.groupId, categoryId).get(),
+            selectableCategory(orm, access.groupId, "event", categoryId).get(),
         ]);
         return { member: !foundMember, category: !foundCategory };
       }),
