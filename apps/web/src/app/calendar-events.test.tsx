@@ -165,7 +165,7 @@ test("その週の日がすべて前後の月にある帯だけを薄くする",
 
   const faded = screen
     .getAllByTestId("calendar-bar")
-    .filter((bar) => bar.classList.contains("opacity-40"))
+    .filter((bar) => bar.classList.contains("opacity-70"))
     .map((bar) => bar.textContent);
   expect(faded).toEqual(["大掃除", "節分"]);
 });

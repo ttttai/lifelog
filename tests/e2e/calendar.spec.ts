@@ -484,6 +484,10 @@ test.describe("Todo", () => {
   const marks = (page: Page) => page.getByTestId("calendar-todo");
   const summary = (page: Page) => page.getByTestId("month-summary");
   const sheet = (page: Page) => page.getByRole("dialog");
+  const settled = (page: Page) =>
+    sheet(page).evaluate((element) =>
+      Promise.all(element.getAnimations().map(({ finished }) => finished)),
+    );
   const openDay = (page: Page, date: string) =>
     page
       .getByRole("cell")
@@ -591,9 +595,7 @@ test.describe("Todo", () => {
     await openDay(page, date);
     const box = page.getByRole("checkbox", { name: "書類を完了にする" });
     await expect(box).toBeVisible();
-    await sheet(page).evaluate((element) =>
-      Promise.all(element.getAnimations().map(({ finished }) => finished)),
-    );
+    await settled(page);
     const rows = () =>
       sheet(page)
         .getByRole("listitem")
@@ -618,7 +620,7 @@ test.describe("Todo", () => {
     // 途中の分は送らない。
     expect(sent).toEqual([true, true]);
     await expect(box).toBeChecked();
-    await expect(mark).toHaveCSS("opacity", "0.6");
+    await expect(mark).toHaveCSS("opacity", "0.8");
     await expect(summary(page)).toContainText("未完了のTodo1件");
     expect(await rows()).toEqual(rowsBefore);
     expect(await wholeLayout(page)).toEqual(first);
@@ -635,8 +637,108 @@ test.describe("Todo", () => {
     await page.keyboard.press("Escape");
     await expect(sheet(page)).toBeHidden();
     await page.reload();
-    await expect(mark).toHaveCSS("opacity", "0.6");
+    await expect(mark).toHaveCSS("opacity", "0.8");
     await expect(summary(page)).toContainText("未完了のTodo1件");
     expect(await wholeLayout(page)).toEqual(first);
+  });
+
+  test("押したTodoを相手が削除していても、ダブルクリックで次のTodoを押さない", async ({
+    page,
+  }) => {
+    const month = inYear("11");
+    const date = `${month}-12`;
+    await openCalendar(page, "2026-12-29T03:00:00Z", `/?month=${month}`);
+    cleanUp = [
+      await createTodos(page, [
+        { title: "1つめ", dueDate: date },
+        { title: "2つめ", dueDate: date },
+      ]),
+    ];
+    await page.reload();
+    await openDay(page, date);
+    const box = (title: string) =>
+      page.getByRole("checkbox", { name: `${title}を完了にする` });
+    await expect(box("2つめ")).toBeVisible();
+    await settled(page);
+    const { group } = await (await page.request.get("/api/me")).json();
+    const path = `/api/groups/${group.id}/todos`;
+    const { todos } = await (
+      await page.request.get(`${path}/due?from=${date}&to=${date}`)
+    ).json();
+    const first = todos.find(
+      ({ title }: { title: string }) => title === "1つめ",
+    );
+    await page.request.delete(`${path}/${first.id}`);
+    const at = await box("1つめ").boundingBox();
+    if (!at) throw new Error("チェック欄がありません");
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+
+    await page.mouse.click(x, y);
+    await expect(sheet(page).getByRole("listitem")).toHaveCount(1);
+    await page.mouse.click(x, y);
+
+    await expect(box("2つめ")).toBeVisible();
+    await expect(box("2つめ")).not.toBeChecked();
+    await expect(sheet(page).getByRole("alert")).toContainText(
+      "「1つめ」は削除されています",
+    );
+  });
+
+  test("保存できない理由を出しても消しても、行は動かず、最後の行まで見える", async ({
+    page,
+  }) => {
+    const month = inYear("02");
+    const date = `${month}-12`;
+    await openCalendar(page, "2026-12-29T03:00:00Z", `/?month=${month}`);
+    cleanUp = [
+      await createTodos(
+        page,
+        Array.from({ length: 5 }, (_, i) => ({
+          title: `用事${i}`,
+          dueDate: date,
+        })),
+      ),
+    ];
+    await page.route("**/completion", (route) => route.abort());
+    for (const size of [...SIZES, { width: 320, height: 568 }]) {
+      await page.setViewportSize(size);
+      await page.goto(`/?month=${month}&day=${date}`);
+      const rows = sheet(page).getByRole("listitem");
+      await expect(rows).toHaveCount(5);
+      await settled(page);
+      const positions = () =>
+        rows.evaluateAll((items) =>
+          items.map((item) => item.getBoundingClientRect().toJSON()),
+        );
+      const box = (index: number) =>
+        page.getByRole("checkbox", { name: `用事${index}を完了にする` });
+      const alert = sheet(page).getByRole("alert");
+      const before = await positions();
+
+      await box(0).click();
+      await expect(alert).toBeVisible();
+      // 中が隠れず、「この日に追加」にも重ならない。
+      await expect(alert).toBeInViewport({ ratio: 1 });
+      const notice = await alert.locator("xpath=..").boundingBox();
+      const add = await sheet(page)
+        .getByRole("link", { name: "この日に追加" })
+        .boundingBox();
+      if (!notice || !add) throw new Error("表示されていません");
+      expect(notice.y + notice.height).toBeLessThanOrEqual(add.y);
+      expect(await positions()).toEqual(before);
+
+      // 最後までスクロールすれば、最後の行は知らせより上に来る。
+      const last = async () => {
+        const bounds = await rows.last().boundingBox();
+        return (bounds?.y ?? 0) + (bounds?.height ?? 0);
+      };
+      await page.mouse.move(size.width / 2, notice.y - 20);
+      await page.mouse.wheel(0, 10_000);
+      await expect.poll(last).toBeLessThanOrEqual(notice.y);
+      const scrolled = await positions();
+      await sheet(page).getByRole("button", { name: "知らせを閉じる" }).click();
+      await expect(alert).toBeHidden();
+      expect(await positions()).toEqual(scrolled);
+    }
   });
 });

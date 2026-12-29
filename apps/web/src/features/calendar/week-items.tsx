@@ -30,10 +30,10 @@ function Box({ done }: { done: boolean }) {
 }
 
 function fadeClass({ checkbox }: CalendarItem, isOutside: boolean) {
-  if (!checkbox) return isOutside && "opacity-40";
-  // もとが灰色なので、両方を重ねても読める濃さにする。
-  if (checkbox === "done") return isOutside ? "opacity-45" : "opacity-60";
-  return isOutside && "opacity-60";
+  // 白い背景とのコントラスト比を、片方だけなら3以上、両方なら2.5以上にする。
+  if (!checkbox) return isOutside && "opacity-70";
+  if (checkbox === "done") return isOutside ? "opacity-65" : "opacity-80";
+  return isOutside && "opacity-80";
 }
 
 type Props = {
@@ -60,7 +60,7 @@ export function WeekItems({ month, dates, items, lanes, ref }: Props) {
             TEXT,
             "text-sub",
             className,
-            outside([date]) && "opacity-40",
+            outside([date]) && "opacity-80",
           )}
           style={{ gridRow: Math.max(lanes, 1), gridColumn: column + 1 }}
         >

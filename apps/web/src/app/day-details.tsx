@@ -23,6 +23,7 @@ type Props = {
   events: Loaded<Event>;
   /** 押して保存を待つ分も反映したもの。 */
   todos: Loaded<Todo>;
+  onTodoChange: (todo: Todo, completed: boolean) => void;
   /** 読み込めなかったものだけを、もう一度読む。 */
   onRetry: () => void;
 };
@@ -34,6 +35,7 @@ export function DayDetails({
   member,
   events,
   todos,
+  onTodoChange,
   onRetry,
 }: Props) {
   const eventItems =
@@ -63,7 +65,12 @@ export function DayDetails({
     <>
       {eventItems && <DayEvents items={eventItems} />}
       {todoItems && (
-        <DayTodos group={group} todos={todoItems} member={member} />
+        <DayTodos
+          members={group.members}
+          todos={todoItems}
+          member={member}
+          onChange={onTodoChange}
+        />
       )}
       {/* 変わったことを読み上げるために、文がないときも置いておく。 */}
       <p role="status" className="px-1 text-sm text-sub empty:hidden">

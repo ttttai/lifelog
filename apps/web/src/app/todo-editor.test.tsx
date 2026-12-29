@@ -922,8 +922,8 @@ test("予定の画面で完了にでき、完了したものは薄くして後�
     "荷造りをする1月21日(木)・全員",
     "宿を予約する1月10日(日)・たろう",
   ]);
-  expect(screen.getByText("宿を予約する")).toHaveClass("text-faint");
-  expect(screen.getByText("荷造りをする")).not.toHaveClass("text-faint");
+  expect(screen.getByText("宿を予約する")).toHaveClass("text-ink/70");
+  expect(screen.getByText("荷造りをする")).not.toHaveClass("text-ink/70");
 
   await user.click(checkbox("宿を予約する"));
   expect(checkbox("宿を予約する")).not.toBeChecked();
