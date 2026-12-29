@@ -6,9 +6,10 @@ import {
   LAST_DATE,
   type Recurrence,
 } from "@lifelog/contract";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
+import { CategoryLabel } from "../../components/category-label";
 import { Chevron } from "../../components/chevron";
-import { FormRow } from "../../components/form-row";
+import { errorId, FormRow } from "../../components/form-row";
 import { inputClass, pickerClass } from "../../components/input-class";
 import { NoteField } from "../../components/note-field";
 import { OwnerField } from "../../components/owner-field";
@@ -20,6 +21,7 @@ import {
   useDraftForm,
 } from "../../components/use-draft-form";
 import type { AddDraft } from "../../lib/add-draft";
+import type { CategoryChoice } from "../../lib/category-choice";
 import { cn } from "../../lib/cn";
 import type { ParsedDraft } from "../../lib/parse-draft";
 import {
@@ -32,12 +34,30 @@ import {
 } from "./event-form-values";
 import { recurrenceLabels } from "./recurrence-label";
 
+/** カテゴリを選ぶ画面。 */
+export type CategoryPickerSlot = {
+  isOpen: boolean;
+  open: () => void;
+  close: () => void;
+  /** 置いている間、開いている。 */
+  render: (props: {
+    selected: CategoryChoice | null;
+    /** 開いたときに付いていたもの。 */
+    saved: CategoryChoice | null;
+    /** nullはカテゴリなし。 */
+    onSelect: (category: CategoryChoice | null) => void;
+    onClose: () => void;
+    onReturnFocus: () => void;
+  }) => ReactNode;
+};
+
 type Props = {
   id: string;
   group: Group;
   initialValues: EventFormValues;
   /** 一番上に出すもの。 */
   header?: (draft: AddDraft) => ReactNode;
+  categoryPicker: CategoryPickerSlot;
   onSave: SaveDraft<EventDraft>;
 };
 
@@ -61,7 +81,14 @@ function parse(
 }
 
 /** 見出しは、読み込み中などの表示と入れ替わっても残るように、使う側で置く。 */
-export function EventForm({ id, group, initialValues, header, onSave }: Props) {
+export function EventForm({
+  id,
+  group,
+  initialValues,
+  header,
+  categoryPicker,
+  onSave,
+}: Props) {
   const {
     values,
     errors,
@@ -72,6 +99,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
     errorOf,
     ...form
   } = useDraftForm({ id, initialValues, parse, onSave });
+  const categoryButton = useRef<HTMLButtonElement>(null);
   const changePeriod = (
     update: (current: EventFormValues) => EventFormValues,
   ) =>
@@ -86,7 +114,11 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
 
   return (
     <>
-      {header?.({ title: values.title, memberId: values.memberId })}
+      {header?.({
+        title: values.title,
+        memberId: values.memberId,
+        category: values.category,
+      })}
       <form {...form.formProps}>
         {form.failure}
         <div className="mt-1.5">
@@ -202,6 +234,31 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
             change((v) => ({ ...v, memberId }), "memberId")
           }
         />
+        <FormRow label="カテゴリ" errors={errorOf("categoryId")}>
+          <button
+            ref={categoryButton}
+            type="button"
+            name="categoryId"
+            aria-label={`カテゴリ: ${values.category?.name ?? "なし"}`}
+            aria-haspopup="dialog"
+            aria-describedby={
+              errors.categoryId && errorId(fieldId("categoryId"))
+            }
+            data-invalid={errors.categoryId ? "" : undefined}
+            aria-disabled={readOnly || undefined}
+            onClick={() => {
+              if (!readOnly) categoryPicker.open();
+            }}
+            className={cn(
+              inputClass,
+              "flex flex-1 cursor-pointer items-center justify-end gap-2 py-2 pr-0.5",
+              errors.categoryId && "text-danger",
+            )}
+          >
+            <CategoryLabel category={values.category} />
+            <Chevron />
+          </button>
+        </FormRow>
         <FormRow
           label="繰り返し"
           htmlFor={fieldId("recurrence")}
@@ -287,6 +344,19 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
           onChange={(note) => change((v) => ({ ...v, note }), "note")}
         />
       </form>
+      {/* カテゴリを追加するフォームも入るので、このフォームの外に置く。
+          ポータルでも、中に置くと、送信がこのフォームまで届く。 */}
+      {categoryPicker.isOpen &&
+        categoryPicker.render({
+          selected: values.category,
+          saved: initialValues.category,
+          onSelect: (category) => {
+            change((v) => ({ ...v, category }), "categoryId");
+            categoryPicker.close();
+          },
+          onClose: categoryPicker.close,
+          onReturnFocus: () => categoryButton.current?.focus(),
+        })}
     </>
   );
 }

@@ -36,7 +36,8 @@ export function useLeave(home: "/" | "/todos" | "/settings/categories" = "/") {
   return (date?: LocalDate) => {
     if (left.current) return;
     left.current = true;
-    if (!router.history.location.state.pickingEvent) {
+    const sheet = router.history.location.state.formSheet;
+    if (!sheet) {
       leave(date);
       return;
     }
@@ -45,6 +46,6 @@ export function useLeave(home: "/" | "/todos" | "/settings/categories" = "/") {
       stop();
       leave(date);
     });
-    router.history.back();
+    router.history.go(-sheet.depth);
   };
 }

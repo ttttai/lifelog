@@ -10,12 +10,14 @@ import {
   type Recurrence,
 } from "@lifelog/contract";
 import type { AddDraft } from "../../lib/add-draft";
+import type { CategoryChoice } from "../../lib/category-choice";
 import { type ParsedDraft, parseDraft } from "../../lib/parse-draft";
 
 /** 入力欄の値。空の日付や時刻は空文字になる。 */
 export type EventFormValues = {
   title: string;
   memberId: string | null;
+  category: CategoryChoice | null;
   // 切り替えて戻しても時刻が残るように、時刻とは別に持つ。
   allDay: boolean;
   startDate: string;
@@ -68,7 +70,9 @@ export function newValues({
   hour: number;
 }): EventFormValues {
   return {
-    ...draft,
+    title: draft.title,
+    memberId: draft.memberId,
+    category: draft.category ?? null,
     allDay: hour === 23,
     startDate: day,
     endDate: day,
@@ -94,6 +98,10 @@ export function editValues(event: Event, hour: number): EventFormValues {
     allDay: startTime === null,
     title: event.title,
     memberId: event.memberId,
+    category:
+      event.categoryId && event.category
+        ? { id: event.categoryId, ...event.category }
+        : null,
     startDate: event.startDate,
     endDate: event.endDate,
     anchorDate: event.startDate,
@@ -155,10 +163,12 @@ export function checkValues({
   allDay,
   anchorDate: _anchorDate,
   duration: _duration,
+  category,
   ...values
 }: EventFormValues): ParsedDraft<EventDraft> {
   return parseDraft(eventDraftSchema, {
     ...values,
+    categoryId: category?.id ?? null,
     startTime: allDay ? null : values.startTime,
     endTime: allDay ? null : values.endTime,
     recurrenceUntil:

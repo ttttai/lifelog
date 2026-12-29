@@ -8,10 +8,8 @@ export type CalendarItem = {
   label: string;
   /** 同じ日に始まり、長さも同じものを並べる順。 */
   order: string;
-} & (
-  | { tone: "first" | "second" | "everyone"; checkbox?: undefined }
+} /** barClassは、帯の背景と文字の色のクラス名。 */ & (
+  | { barClass: string; checkbox?: undefined }
   /** 帯の代わりに、飾りのチェック欄と名前を灰色で描く。帯より後に並べる。 */
-  | { checkbox: "open" | "done"; tone?: undefined }
+  | { checkbox: "open" | "done"; barClass?: undefined }
 );
-
-export type BarTone = NonNullable<CalendarItem["tone"]>;

@@ -37,6 +37,7 @@ const createEvent = async (cookie = USER1, groupId = group.id) => {
     body: {
       title: "温泉旅行",
       memberId: null,
+      categoryId: null,
       startDate: "2027-01-10",
       endDate: "2027-01-10",
       startTime: null,

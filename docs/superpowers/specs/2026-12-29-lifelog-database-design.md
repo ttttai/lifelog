@@ -23,7 +23,7 @@
 | 固定費 | `fixed_cost_revisions` | 金額や分け方が、何月からどう変わったか |
 | 固定費 | `fixed_cost_shares` | その内容での、メンバーごとの負担額 |
 
-`users`、`groups`、`memberships`、`invitations`、`events`、`todos`、`categories` は作成済みです。定義は `apps/api/src/shared/infrastructure/schema.ts`、マイグレーションは `apps/api/migrations` にあります。
+`users`、`groups`、`memberships`、`invitations`、`events`、`todos`、`categories` は、予定のカテゴリを指す`events.category_id`も含めて作成済みです。定義は `apps/api/src/shared/infrastructure/schema.ts`、マイグレーションは `apps/api/migrations` にあります。
 
 ## 記録の例
 

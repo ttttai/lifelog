@@ -1,6 +1,6 @@
 import type { CategoryColor } from "@lifelog/contract";
 
-/** dotは一覧や選択欄の丸、barはカレンダーの帯の背景と文字。 */
+/** dotは丸と細い線、barはカレンダーの帯の背景と文字。 */
 export const categoryColors: Record<
   CategoryColor,
   { dot: string; bar: string }
@@ -56,5 +56,8 @@ export const categoryColors: Record<
   },
 };
 
-/** カテゴリのない予定の帯。 */
-export const noCategoryBar = "bg-category-none-soft text-category-none-ink";
+/** カテゴリのない予定。 */
+export const noCategoryColors = {
+  dot: "bg-category-none",
+  bar: "bg-category-none-soft text-category-none-ink",
+};

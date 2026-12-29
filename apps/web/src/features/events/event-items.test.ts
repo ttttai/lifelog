@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { categoryColors, noCategoryColors } from "../../lib/category-colors";
 import { sampleEvent, sampleGroup } from "../../test-api";
 import {
   countInMonth,
@@ -12,26 +13,34 @@ const items = (
   events: Parameters<typeof eventItems>[0],
   member?: string,
   month = "2027-01",
-) => eventItems(events, { month, members, member });
+) => eventItems(events, { month, member });
 const count = (event: Parameters<typeof sampleEvent>[0], month = "2027-01") =>
   countInMonth(items([sampleEvent(event)], undefined, month), month);
 
-test("予定を、担当の色と名前の付いた項目にする", () => {
+test("予定を、カテゴリの色と名前の付いた項目にする。誰の予定でも色は変わらない", () => {
   expect(
     items([
       sampleEvent({ title: "打合せ", memberId: "m1" }),
-      sampleEvent({ title: "ヨガ", memberId: "m2" }),
-      sampleEvent({ title: "旅行", endDate: "2027-01-14" }),
-    ]).map(({ label, tone, startDate, endDate }) => [
+      sampleEvent({
+        title: "ヨガ",
+        memberId: "m2",
+        category: { name: "習い事", color: "violet" },
+      }),
+      sampleEvent({
+        title: "旅行",
+        endDate: "2027-01-14",
+        category: { name: "遠出", color: "sky" },
+      }),
+    ]).map(({ label, barClass, startDate, endDate }) => [
       label,
-      tone,
+      barClass,
       startDate,
       endDate,
     ]),
   ).toEqual([
-    ["打合せ", "first", "2027-01-12", "2027-01-12"],
-    ["ヨガ", "second", "2027-01-12", "2027-01-12"],
-    ["旅行", "everyone", "2027-01-12", "2027-01-14"],
+    ["打合せ", noCategoryColors.bar, "2027-01-12", "2027-01-12"],
+    ["ヨガ", categoryColors.violet.bar, "2027-01-12", "2027-01-12"],
+    ["旅行", categoryColors.sky.bar, "2027-01-12", "2027-01-14"],
   ]);
 });
 
@@ -150,20 +159,28 @@ test("1日の予定は、終日が先、次に開始時刻、最後に予定名�
   ]);
 });
 
-test("1日の予定に、誰の予定かと色と期間を付ける", () => {
+test("1日の予定に、カテゴリの色と、期間、担当者、カテゴリの文字を付ける", () => {
   expect(
     onDay("2027-01-12", [
       sampleEvent({ title: "1", memberId: "m1" }),
-      sampleEvent({ title: "2", memberId: "m2" }),
-      sampleEvent({ title: "3", endDate: "2027-01-14" }),
+      sampleEvent({
+        title: "2",
+        memberId: "m2",
+        category: { name: "通院", color: "green" },
+      }),
+      sampleEvent({
+        title: "3",
+        endDate: "2027-01-14",
+        category: { name: "旅行", color: "sky" },
+      }),
       // 参加したばかりで、まだ読み直していない相手。
       sampleEvent({ title: "4", memberId: "m3" }),
-    ]).map(({ tone, owner, when }) => [tone, owner, when]),
+    ]).map(({ colorClass, details }) => [colorClass, details]),
   ).toEqual([
-    ["first", "たろう", "終日"],
-    ["second", "はなこ", "終日"],
-    ["everyone", "全員", "12日〜14日"],
-    ["everyone", undefined, "終日"],
+    [noCategoryColors.dot, "終日・たろう"],
+    [categoryColors.green.dot, "終日・はなこ・通院"],
+    [categoryColors.sky.dot, "12日〜14日・全員・旅行"],
+    [noCategoryColors.dot, "終日"],
   ]);
 });
 
@@ -189,8 +206,8 @@ test("複数日の繰り返しは、途中の日にも、その回の期間で�
     }),
   ];
 
-  expect(onDay("2027-01-01", events).map(({ when }) => when)).toEqual([
-    "2026年12月30日〜2027年1月2日",
+  expect(onDay("2027-01-01", events).map(({ details }) => details)).toEqual([
+    "2026年12月30日〜2027年1月2日・全員",
   ]);
   expect(onDay("2027-01-03", events)).toEqual([]);
 });
@@ -212,6 +229,7 @@ test("その月の予定を日付の順に並べ、繰り返しはその月の�
       startTime: "19:30",
       endTime: "20:30",
       recurrence: "weekly",
+      category: { name: "習い事", color: "violet" },
     }),
     sampleEvent({
       title: "年越し",
@@ -225,7 +243,7 @@ test("その月の予定を日付の順に並べ、繰り返しはその月の�
   expect(inMonth(events)).toEqual([
     "年越し 2026年12月31日(木)〜2027年1月1日(金)・終日・全員",
     "旅行 1月5日(火)・終日・全員",
-    "ヨガ 1月5日(火) 19:30〜20:30・はなこ・毎週",
+    "ヨガ 1月5日(火) 19:30〜20:30・はなこ・習い事・毎週",
   ]);
 });
 

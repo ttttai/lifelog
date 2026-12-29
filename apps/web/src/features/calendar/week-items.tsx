@@ -2,18 +2,11 @@ import { type LocalDate, toYearMonth, type YearMonth } from "@lifelog/contract";
 import type { Ref } from "react";
 import { CheckMark } from "../../components/ui/checkbox";
 import { cn } from "../../lib/cn";
-import type { BarTone, CalendarItem } from "./calendar-item";
+import type { CalendarItem } from "./calendar-item";
 import { layoutWeek } from "./week-lanes";
 
 const TEXT =
   "overflow-hidden whitespace-nowrap px-1 text-[10px]/[15px] font-medium md:text-xs/[18px]";
-
-// Tailwindが拾えるように、クラス名は組み立てずに書く。
-const toneClasses: Record<BarTone, string> = {
-  first: "bg-member-blue-soft text-member-blue",
-  second: "bg-member-rose-soft text-member-rose",
-  everyone: "bg-everyone-soft text-everyone",
-};
 
 // 押せない飾り。押すと、下のマスに届く。
 function Box({ done }: { done: boolean }) {
@@ -93,7 +86,7 @@ export function WeekItems({ month, dates, items, lanes, ref }: Props) {
                 "mx-[1.5px] md:mx-1",
                 item.checkbox
                   ? "flex items-center gap-[3px] pr-0 pl-0.5 text-sub"
-                  : ["rounded-[3px]", toneClasses[item.tone]],
+                  : ["rounded-[3px]", item.barClass],
                 // 続いている側は、端まで伸ばして丸めない。
                 continuesBefore && "ml-0 rounded-l-none md:ml-0",
                 continuesAfter && "mr-0 rounded-r-none md:mr-0",

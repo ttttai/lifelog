@@ -15,7 +15,7 @@ const item = (
   startDate: day(start),
   endDate: day(end),
   label: key,
-  tone: "everyone",
+  barClass: "",
   order,
 });
 const NONE = [0, 0, 0, 0, 0, 0, 0];
@@ -168,7 +168,7 @@ test("段を空けるために省略した予定が、ほかの日の最後の�
 
 const checkbox = (key: string, date: number): CalendarItem => ({
   ...item(key, date),
-  tone: undefined,
+  barClass: undefined,
   checkbox: "open",
 });
 

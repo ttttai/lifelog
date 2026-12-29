@@ -1,6 +1,6 @@
 import type { Group, Todo } from "@lifelog/contract";
 import { useId, useState } from "react";
-import { isShownFor, ownerOf } from "../../lib/member-owner";
+import { isShownFor, ownerName } from "../../lib/member-owner";
 import { TodoCards } from "./todo-cards";
 import { createTodoFocus } from "./todo-focus";
 
@@ -34,9 +34,8 @@ export function DayTodos({ members, todos, member, onChange }: Props) {
       </h3>
       <TodoCards
         todos={shown}
-        members={members}
         details={({ memberId, eventTitle }) => [
-          ownerOf(memberId, members).name,
+          ownerName(memberId, members),
           eventTitle && `${eventTitle}に紐づけ`,
         ]}
         focus={focus}

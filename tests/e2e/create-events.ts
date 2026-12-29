@@ -29,6 +29,7 @@ export async function createEvents(
         startDate,
         endDate,
         memberId: mine ? group.myMemberId : null,
+        categoryId: null,
         startTime,
         endTime,
         location: null,
