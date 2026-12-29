@@ -226,7 +226,7 @@ test("1件もなければ、何に使うかを伝え、そこから追加でき�
   await openList();
   expect(names()).toEqual(["旅行"]);
   expect(sent("POST")).toEqual([{ kind: "event", name: "旅行", color: "sky" }]);
-  expect(screen.getByText("保存しました")).toBeInTheDocument();
+  expect(said()).toContain("保存しました");
 });
 
 test("追加では、まだ使っていない一番前の色を選んでおき、12色の名前を読み上げる", async () => {

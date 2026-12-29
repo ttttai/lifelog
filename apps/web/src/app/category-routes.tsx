@@ -1,11 +1,11 @@
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { useShowSavedNotice } from "../components/saved-notice";
 import { useReloadAccountBook } from "../features/account-book/use-transaction-mutations";
 import { AddCategoryScreen } from "../features/categories/add-category-screen";
 import { categorySearch } from "../features/categories/category-kinds";
 import { CategoryListScreen } from "../features/categories/category-list-screen";
 import { EditCategoryScreen } from "../features/categories/edit-category-screen";
 import { useReloadEvents } from "../features/events/use-event-mutations";
-import { useShowSavedNotice } from "../features/groups/saved-notice";
 import { useLeave } from "./use-leave";
 import { withGroup } from "./with-group";
 

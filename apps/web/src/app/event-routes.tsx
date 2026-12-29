@@ -10,6 +10,7 @@ import { useToday } from "../lib/use-today";
 import { AddKindSwitch, useAddDraft, useAddIds } from "./add-kind-switch";
 import { useCategoryPicker } from "./use-category-picker";
 import { useLeave } from "./use-leave";
+import { useNotifySaved } from "./use-notify-saved";
 import { withGroup } from "./with-group";
 
 export const AddEvent = withGroup(function AddEvent({ group }) {
@@ -19,6 +20,7 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
   const { ids, dropDraft } = useAddIds();
   const categoryPicker = useCategoryPicker(group);
   const leave = useLeave();
+  const notifySaved = useNotifySaved(group);
   return (
     <AddEventScreen
       group={group}
@@ -31,7 +33,9 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
       recordId={ids.event}
       onCreated={dropDraft}
       onCancel={leave}
-      onSaved={leave}
+      onSaved={(event) =>
+        leave(event.startDate, () => notifySaved({ kind: "event", event }))
+      }
     />
   );
 });
@@ -61,6 +65,7 @@ export const EditEvent = withGroup(function EditEvent({ group }) {
   const categoryPicker = useCategoryPicker(group);
   const reloadTodos = useReloadTodos(group.id);
   const leave = useLeave();
+  const notifySaved = useNotifySaved(group);
   return (
     <EditEventScreen
       key={eventId}
@@ -69,6 +74,9 @@ export const EditEvent = withGroup(function EditEvent({ group }) {
       categoryPicker={categoryPicker}
       onChange={reloadTodos}
       onClose={leave}
+      onSaved={(event) =>
+        leave(event.startDate, () => notifySaved({ kind: "event", event }))
+      }
     />
   );
 });

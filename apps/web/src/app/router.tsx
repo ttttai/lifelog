@@ -5,6 +5,7 @@ import {
   retainSearchParams,
 } from "@tanstack/react-router";
 import { Loading } from "../components/loading";
+import { SavedNoticeProvider } from "../components/saved-notice";
 import { InvitePartnerProvider } from "../features/groups/invite-partner";
 import { InvitePartnerScreen } from "../features/groups/invite-partner-screen";
 import { AccountBook } from "./account-book-page";
@@ -50,7 +51,9 @@ const rootRoute = createRootRoute({
   },
   component: () => (
     <InvitePartnerProvider>
-      <AppShell />
+      <SavedNoticeProvider>
+        <AppShell />
+      </SavedNoticeProvider>
     </InvitePartnerProvider>
   ),
 });

@@ -1,4 +1,9 @@
-import { type Group, hourInJapan, type LocalDate } from "@lifelog/contract";
+import {
+  type Event,
+  type Group,
+  hourInJapan,
+  type LocalDate,
+} from "@lifelog/contract";
 import { useId, useState } from "react";
 import { CancelButton, SaveButton } from "../../components/form-header";
 import { Screen } from "../../components/screen";
@@ -22,7 +27,7 @@ type Props = {
   /** 保存できたときに、この画面を離れていても呼ぶ。 */
   onCreated: () => void;
   onCancel: () => void;
-  onSaved: (startDate: LocalDate) => void;
+  onSaved: (event: Event) => void;
 };
 
 export function AddEventScreen({
@@ -64,7 +69,7 @@ export function AddEventScreen({
           create.mutate(
             { ...draft, id: recordId },
             {
-              onSuccess: ({ startDate }) => onSaved(startDate),
+              onSuccess: (event) => onSaved(event),
               onError,
             },
           )

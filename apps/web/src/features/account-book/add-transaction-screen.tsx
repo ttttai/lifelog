@@ -1,4 +1,9 @@
-import type { Group, LocalDate, TransactionKind } from "@lifelog/contract";
+import type {
+  Group,
+  LocalDate,
+  Transaction,
+  TransactionKind,
+} from "@lifelog/contract";
 import { useId, useState } from "react";
 import { CancelButton, SaveButton } from "../../components/form-header";
 import { Screen } from "../../components/screen";
@@ -23,7 +28,7 @@ type Props = {
   /** 保存できたときに、この画面を離れていても呼ぶ。 */
   onCreated: () => void;
   onCancel: () => void;
-  onSaved: (date: LocalDate) => void;
+  onSaved: (transaction: Transaction) => void;
 };
 
 export function AddTransactionScreen({
@@ -63,7 +68,7 @@ export function AddTransactionScreen({
           create.mutate(
             { ...draft, id: recordId },
             {
-              onSuccess: ({ date }) => onSaved(date),
+              onSuccess: (transaction) => onSaved(transaction),
               onError,
             },
           )

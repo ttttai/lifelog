@@ -1,6 +1,7 @@
 import { type Group, isCalendarDate, toYearMonth } from "@lifelog/contract";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LoadErrorNotice } from "../components/load-error";
+import { NoticeStack } from "../components/saved-notice";
 import { buttonVariants } from "../components/ui/button";
 import { DayTotalLabel } from "../features/account-book/day-total-label";
 import { dayTotals, monthTotals } from "../features/account-book/day-totals";
@@ -91,7 +92,7 @@ export function CalendarPage({ group }: { group: Group }) {
         dayTotals={totals}
         monthTotals={entries && monthTotals(entries, month, member)}
         notice={
-          <div className="absolute inset-x-3 bottom-3 mx-auto flex max-w-[380px] flex-col gap-2">
+          <NoticeStack className="absolute inset-x-3 bottom-3 mx-auto max-w-[380px]">
             {failures.length > 0 && (
               <LoadErrorNotice
                 retrying={failures.some(({ isFetching }) => isFetching)}
@@ -100,7 +101,7 @@ export function CalendarPage({ group }: { group: Group }) {
               />
             )}
             {!search.day && completionNotice}
-          </div>
+          </NoticeStack>
         }
         onMonthChange={(update) =>
           change((current) => ({ month: update(current.month) }))
@@ -115,7 +116,7 @@ export function CalendarPage({ group }: { group: Group }) {
           date={search.day}
           onClose={daySheet.close}
           aside={dayTotal && <DayTotalLabel total={dayTotal} />}
-          notice={completionNotice}
+          notice={<NoticeStack>{completionNotice}</NoticeStack>}
           footer={
             // 端の月の表には、予定に使えない日付も出る。
             isCalendarDate(search.day) && (

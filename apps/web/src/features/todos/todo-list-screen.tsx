@@ -3,6 +3,7 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 import { LoadErrorNotice } from "../../components/load-error";
 import { MemberSwitch } from "../../components/member-switch";
+import { NoticeStack } from "../../components/saved-notice";
 import { Button } from "../../components/ui/button";
 import { SegmentedControl } from "../../components/ui/segmented-control";
 import { cn } from "../../lib/cn";
@@ -263,9 +264,9 @@ export function TodoListScreen({
       </div>
       {/* 高さを持たせずに、下のメニューのすぐ上に重ねる。 */}
       <div className="sticky bottom-(--bottom-menu,0px) z-10 mt-auto h-0">
-        <div
+        <NoticeStack
           ref={measureNotices}
-          className="absolute inset-x-3 bottom-[calc(12px+max(0px,env(safe-area-inset-bottom)-var(--bottom-menu,0px)))] mx-auto flex max-w-[380px] flex-col gap-2"
+          className="absolute inset-x-3 bottom-[calc(12px+max(0px,env(safe-area-inset-bottom)-var(--bottom-menu,0px)))] mx-auto max-w-[380px]"
         >
           {failed && (
             <LoadErrorNotice
@@ -289,7 +290,7 @@ export function TodoListScreen({
             onUndo={undo}
             onDismiss={() => setNotice(undefined)}
           />
-        </div>
+        </NoticeStack>
       </div>
     </main>
   );

@@ -1,4 +1,4 @@
-import type { Group, LocalDate } from "@lifelog/contract";
+import type { Group, LocalDate, Transaction } from "@lifelog/contract";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useRef } from "react";
 import { ConflictDialog } from "../../components/conflict-dialog";
@@ -31,6 +31,7 @@ type Props = {
   backLabel: string;
   /** 日付がわかっていれば渡す。 */
   onClose: (date?: LocalDate) => void;
+  onSaved: (transaction: Transaction) => void;
 };
 
 export function EditTransactionScreen({
@@ -39,6 +40,7 @@ export function EditTransactionScreen({
   categoryPicker,
   backLabel,
   onClose,
+  onSaved,
 }: Props) {
   const formId = useId();
   const query = useQuery(transactionQuery(group.id, transactionId));
@@ -100,7 +102,7 @@ export function EditTransactionScreen({
               update.mutate(
                 { ...draft, version: opened.version },
                 {
-                  onSuccess: ({ date }) => onClose(date),
+                  onSuccess: (transaction) => onSaved(transaction),
                   onError: (error) => handleSaveError(error, onError),
                 },
               )
