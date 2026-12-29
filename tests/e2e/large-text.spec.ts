@@ -130,3 +130,49 @@ test("文字を200%にしても、切り替えのつまみが枠に収まる", a
     expect((await gaps()).slice(0, 3)).toEqual([gap, gap, gap]);
   }
 });
+
+test("文字を200%にしても、つながらないことの知らせが読めて、横にはみ出さない", async ({
+  page,
+}) => {
+  await openCalendar(page, NOW);
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "ログアウト" })).toBeVisible();
+  // 切れる前に始まった読み込みが残っていると、戻っても読み直さない。
+  await page.waitForLoadState("networkidle");
+  await page.route("**/api/me", (route) => route.abort());
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+  const message = page.getByRole("alert");
+  const retry = page.getByRole("button", { name: "もう一度試す" });
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+  const lines = () =>
+    message.evaluate(
+      (element) =>
+        element.getBoundingClientRect().height /
+        Number.parseFloat(getComputedStyle(element).lineHeight),
+    );
+  const boxes = async () => {
+    const [text, pressed] = await Promise.all([
+      message.boundingBox(),
+      retry.boundingBox(),
+    ]);
+    if (!text || !pressed) throw new Error("表示されていません");
+    return { text, pressed };
+  };
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await page.addStyleTag({ content: "html { font-size: 100% }" });
+    // いつもの大きさでは、文の右にボタンが並ぶ。
+    const usual = await boxes();
+    expect(usual.pressed.x).toBeGreaterThanOrEqual(
+      usual.text.x + usual.text.width,
+    );
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    expect(await lines()).toBeLessThan(2.5);
+    const { pressed } = await boxes();
+    expect(pressed.x).toBeGreaterThanOrEqual(0);
+    expect(pressed.x + pressed.width).toBeLessThanOrEqual(size.width);
+    expect(await overflow(page)).toBe(0);
+  }
+});
