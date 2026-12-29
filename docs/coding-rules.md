@@ -33,6 +33,8 @@ pnpm lint:layers  # Biomeで表せないルール（scripts/）
 | `presentation` | Drizzle、`infrastructure` | DBの操作は`application`を経由する | `application`の関数を呼ぶ |
 | `infrastructure` | `presentation` | 依存が逆向きになる | 共有する型は`application`に置く |
 | `apps/api/src`のその他の場所 | `infrastructure` | 実装の組み立てを1か所にまとめる | `index.ts`で組み立てて渡す |
+| `apps/web` | `apps/api`のファイル | 画面とAPIを別々に変えられるようにする | HTTPで呼び、型は`packages/contract`に置く |
+| `apps/api`の外 | `apps/api/src`の`infrastructure` | 実装はAPIの中だけで使う | 共有する形は`packages/contract`に置く |
 | `apps/api/src/modules/<機能>` | ほかの機能のフォルダ | 機能を独立して変えられるようにする | 業務ルールは`packages/domain`へ移す。組み合わせは`app.ts`や`index.ts`で行う |
 | `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` | 同上 | 共通の部品は`lib/`へ移す。組み合わせは`app/`で行う |
 
@@ -40,6 +42,7 @@ pnpm lint:layers  # Biomeで表せないルール（scripts/）
 
 - `apps/api/src/index.ts` は `infrastructure` を読み込めます。
 - `packages/domain` のテスト（`*.test.ts`）は `vitest` を読み込めます。
+- `apps/api/test` のテストは `apps/api/src` を読み込めます。
 
 Workersの型を新しく使い始めるときは、`biome.json`の`deniedGlobals`にあるか確認し、なければ追加します。
 
@@ -54,7 +57,7 @@ Workersの型を新しく使い始めるときは、`biome.json`の`deniedGlobal
 
 ファイルの先頭の `import type` か、`import("./file")` に書き換えます。
 
-`packages/domain` では `/// <reference ...>` も使えません。
+`packages/domain` と `application` では `/// <reference ...>` も使えません。型の定義を読み込んで、外部やWorkersに依存できてしまうためです。必要な型はinterfaceとして定義します。
 
 ### `useEffect`
 
@@ -87,4 +90,5 @@ lintでは判断できないので、レビューで確認します。
 - `apps/web/src/lib/effects/` のフックが本当に必要で、理由がコメントにあること
 - lintを無効化する理由が妥当であること
 - 別のファイルの再エクスポートを経由して、依存の向きのルールをすり抜けていないこと
+- Workersに新しく増えたグローバル（型や`caches`のような値）を`application`で使っていないこと。見つけたら`biome.json`の`deniedGlobals`に追加する
 - 機能名とファイル名が「構成」の決まりに合っていること

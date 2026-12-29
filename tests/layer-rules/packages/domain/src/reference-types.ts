@@ -1,3 +1,3 @@
-// @expect layer-rules/domain-reference
+// @expect layer-rules/reference-directive
 /// <reference types="node" />
 export const a = 1;

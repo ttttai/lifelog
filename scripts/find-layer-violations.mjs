@@ -103,10 +103,12 @@ export function findLayerViolations(root, file) {
     },
   }).visit(program);
 
-  if (file.startsWith("packages/domain/")) {
+  const forbidsReference =
+    file.startsWith("packages/domain/") || API_APPLICATION.test(file);
+  if (forbidsReference) {
     for (const comment of comments) {
       if (/^\/\s*<reference\s/.test(comment.value)) {
-        report(comment, "domain-reference");
+        report(comment, "reference-directive");
       }
     }
   }
@@ -118,6 +120,14 @@ export function findLayerViolations(root, file) {
 function boundaryRule(file, source) {
   const target = resolveSource(file, source);
   if (!target) return;
+
+  // 画面はHTTPとpackages/contractだけを通してAPIを使う。
+  if (file.startsWith("apps/web/") && isInside(target, "apps/api")) {
+    return "web-imports-api";
+  }
+  if (!file.startsWith("apps/api/") && API_INFRASTRUCTURE.test(target)) {
+    return "api-infrastructure";
+  }
 
   if (file.startsWith("packages/domain/") && !isInside(target, DOMAIN)) {
     return "domain-boundary";
@@ -137,14 +147,19 @@ function boundaryRule(file, source) {
   }
 }
 
-const DOMAIN = "packages/domain/src";
+const DOMAIN = "packages/domain";
+const API_APPLICATION = /^apps\/api\/src\/(.*\/)?application\//;
+const API_INFRASTRUCTURE = /^apps\/api\/src\/(.*\/)?infrastructure(\/|$)/;
 const FEATURE_FOLDERS = ["apps/api/src/modules", "apps/web/src/features"];
 
 const isInside = (path, folder) =>
   path === folder || path.startsWith(`${folder}/`);
 
-// パッケージ名の読み込みはbiome.jsonで調べるので、ここでは扱わない。
+// パッケージ名の読み込みはbiome.jsonで調べる。ここではAPIだけを扱う。
 function resolveSource(file, source) {
+  if (source.startsWith("@lifelog/api/")) {
+    return source.replace("@lifelog/api", "apps/api");
+  }
   if (source.startsWith(".")) {
     return posix.join(posix.dirname(file), source).replace(/\/$/, "");
   }
