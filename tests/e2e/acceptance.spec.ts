@@ -445,15 +445,33 @@ test.describe("仕様書の受け入れ条件", () => {
     const theirs = await apiOf(stranger);
     const mine = await apiOf(page);
 
-    /** 予定、Todo、支出、固定費を1つずつ作る。 */
+    /** 予定のカテゴリ、予定、それに紐づくTodo、完了したTodo、支出、固定費を1つずつ作る。 */
     const seed = async ({ send, me, categoryId }: typeof mine) => {
       const category = await categoryId("expense", "食費");
       const owned = { memberId: me, categoryId: category };
+      const { id: eventCategory } = await send("post", "/categories", {
+        kind: "event",
+        name: "通院",
+        color: "green",
+      });
+      const event = await send(
+        "post",
+        "/events",
+        newEvent({ title: "秘密", categoryId: eventCategory }),
+      );
+      const done = await send("post", "/todos", newTodo({ title: "済み" }));
+      await send("put", `/todos/${done.id}/completion`, { completed: true });
       return {
         category,
+        eventCategory,
         member: me,
-        event: await send("post", "/events", newEvent({ title: "秘密" })),
-        todo: await send("post", "/todos", newTodo({ title: "秘密" })),
+        event,
+        done,
+        todo: await send(
+          "post",
+          "/todos",
+          newTodo({ title: "秘密", eventId: event.id }),
+        ),
         expense: await send("post", "/transactions", newExpense(owned)),
         cost: await send("post", "/fixed-costs", newFixedCost(owned)),
       };
@@ -470,14 +488,17 @@ test.describe("仕様書の受け入れ条件", () => {
       `/todos/due?${range}`,
       `/account-book?${range}`,
       "/fixed-costs",
+      "/categories?kind=event",
       "/categories?kind=expense",
+      "/categories?kind=income",
     ];
-    const items = [
-      `/events/${secret.event.id}`,
-      `/events/${secret.event.id}/todos`,
-      `/todos/${secret.todo.id}`,
-      `/transactions/${secret.expense.id}`,
+    const itemsOf = ({ event, todo, expense }: typeof secret) => [
+      `/events/${event.id}`,
+      `/events/${event.id}/todos`,
+      `/todos/${todo.id}`,
+      `/transactions/${expense.id}`,
     ];
+    const items = itemsOf(secret);
     const {
       startMonth,
       id: _,
@@ -542,7 +563,29 @@ test.describe("仕様書の受け入れ条件", () => {
       return found;
     };
     const theirBefore = await read(theirs, [...lists, ...items]);
-    const myBefore = await read(mine, lists);
+    const myPaths = [...lists, ...itemsOf(own)];
+    const myBefore = await read(mine, myPaths);
+    // 前後を比べるだけでは、初めから混ざっているものを見つけられない。
+    const idsIn = (value: unknown): string[] =>
+      JSON.stringify(value).match(
+        /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g,
+      ) ?? [];
+    expect(idsIn(theirBefore)).toEqual(
+      expect.arrayContaining([
+        secret.member,
+        secret.category,
+        secret.eventCategory,
+        ...[secret.event, secret.todo, secret.done].map(({ id }) => id),
+        ...[secret.expense, secret.cost].map(({ id }) => id),
+      ]),
+    );
+    for (const [index, path] of myPaths.entries()) {
+      const theirIds = idsIn(theirBefore[index]);
+      const mixed = idsIn(myBefore[index]).filter((id) =>
+        theirIds.includes(id),
+      );
+      expect(mixed, path).toEqual([]);
+    }
     const statusOf = async (method: string, path: string, data?: object) =>
       (await page.request.fetch(path, { method, data })).status();
 
@@ -554,42 +597,78 @@ test.describe("仕様書の受け入れ条件", () => {
       expect(await statusOf(method, theirs.root + path, data), path).toBe(404);
     }
     // 自分のグループの中から、相手のものを指定する。
-    for (const path of items.filter((path) => !path.endsWith("/todos"))) {
+    const owned = { memberId: own.member, categoryId: own.category };
+    for (const path of items) {
       expect(await statusOf("get", mine.root + path), path).toBe(404);
     }
     for (const [method, path, data] of writes) {
       const [, , id] = path.split("/");
       if (!id || id === "me" || id === "order") continue;
-      // 担当者やカテゴリは自分のものにして、指定した記録だけを相手のものにする。
-      const replaced = {
+      // ほかの項目は自分のものにして、指定した記録だけを相手のものにする。
+      const replaced = data && {
         ...data,
-        ...(data && "memberId" in data && data.memberId
-          ? {
-              memberId: own.member,
-              categoryId: own.category,
-              split: { method: "half" },
-            }
-          : {}),
+        ...("split" in data && { ...owned, split: { method: "half" } }),
+        ...("eventId" in data && { eventId: own.event.id }),
+        ...("version" in data && { version: 1 }),
       };
       expect(await statusOf(method, mine.root + path, replaced), path).toBe(
         404,
       );
     }
-    // 自分の記録に、相手のものを付ける。
+    const theirOrder = {
+      kind: "expense",
+      categoryIds: categories.map(({ id }: { id: string }) => id),
+    };
+    expect(
+      await statusOf("put", `${mine.root}/categories/order`, theirOrder),
+    ).toBe(409);
+    // 相手の記録と同じidで作る。
     for (const [path, data] of [
-      ["/events", newEvent({ memberId: secret.member })],
-      ["/events", newEvent({ categoryId: secret.category })],
-      ["/todos", newTodo({ memberId: secret.member })],
-      ["/todos", newTodo({ eventId: secret.event.id })],
-      ...["/transactions", "/fixed-costs"].flatMap((path) => {
-        const create = path === "/transactions" ? newExpense : newFixedCost;
-        return [
-          [path, create({ memberId: secret.member, categoryId: own.category })],
-          [path, create({ memberId: own.member, categoryId: secret.category })],
-        ] as [string, object][];
-      }),
-    ] as [string, object][]) {
-      expect(await statusOf("post", mine.root + path, data), path).toBe(400);
+      ["/events", newEvent({ id: secret.event.id })],
+      ["/todos", newTodo({ id: secret.todo.id })],
+      ["/transactions", { ...newExpense(owned), id: secret.expense.id }],
+      ["/fixed-costs", { ...newFixedCost(owned), id: secret.cost.id }],
+    ] as const) {
+      expect(await statusOf("post", mine.root + path, data), path).toBe(409);
+    }
+    // 新しい記録にも、前からある記録にも、相手のものを付けられない。
+    const { startMonth: effectiveMonth, ...myCost } = newFixedCost(owned);
+    for (const [path, created, saved, theirThings] of [
+      [
+        "/events",
+        newEvent({}),
+        own.event,
+        { memberId: secret.member, categoryId: secret.eventCategory },
+      ],
+      [
+        "/todos",
+        newTodo({}),
+        own.todo,
+        { memberId: secret.member, eventId: secret.event.id },
+      ],
+      [
+        "/transactions",
+        newExpense(owned),
+        own.expense,
+        { memberId: secret.member, categoryId: secret.category },
+      ],
+      [
+        "/fixed-costs",
+        newFixedCost(owned),
+        { ...myCost, id: own.cost.id, effectiveMonth, version: 1 },
+        { memberId: secret.member, categoryId: secret.category },
+      ],
+    ] as const) {
+      for (const [key, id] of Object.entries(theirThings)) {
+        const answers = [
+          await statusOf("post", mine.root + path, { ...created, [key]: id }),
+          await statusOf("put", `${mine.root}${path}/${saved.id}`, {
+            ...saved,
+            [key]: id,
+          }),
+        ];
+        expect(answers, `${path} ${key}`).toEqual([400, 400]);
+      }
     }
     for (const path of ["events", "todos", "transactions", "fixed-costs"]) {
       const key = { events: "event", todos: "todo", transactions: "expense" }[
@@ -601,11 +680,13 @@ test.describe("仕様書の受け入れ条件", () => {
     }
 
     expect(await read(theirs, [...lists, ...items])).toEqual(theirBefore);
-    expect(await read(mine, lists)).toEqual(myBefore);
+    expect(await read(mine, myPaths)).toEqual(myBefore);
     // 同じ指定でも、グループの本人なら書ける。断られたのは、内容の誤りのためではない。
     for (const [method, path, data] of writes) {
       await theirs.send(method, path, data);
     }
+    // 本人が書いても、ほかのグループは変わらない。
+    expect(await read(mine, myPaths)).toEqual(myBefore);
   });
 });
 
