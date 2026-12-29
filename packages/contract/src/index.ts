@@ -1,7 +1,9 @@
 // 画面はdomainを直接読まないので、ここから渡す。
 export {
+  addDays,
   addMonths,
   checkEvent,
+  daysBetween,
   type EventDraft,
   type EventError,
   type EventProblem,
@@ -11,6 +13,8 @@ export {
   MAX_GROUP_MEMBERS,
   monthGrid,
   msUntilNextDayInJapan,
+  type Occurrence,
+  occurrencesBetween,
   parseYearMonth,
   type Recurrence,
   todayInJapan,
