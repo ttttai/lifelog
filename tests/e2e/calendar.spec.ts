@@ -303,7 +303,7 @@ test.describe("予定", () => {
     await expect(summary(page)).toContainText("予定11件");
 
     const boxOf = async (locator: Locator) => {
-      const box = await locator.boundingBox();
+      const box = await locator.boundingBox({ timeout: 1_000 });
       if (!box) throw new Error("表示されていません");
       const { x, y, width, height } = box;
       return { left: x, right: x + width, top: y, bottom: y + height };
@@ -316,45 +316,50 @@ test.describe("予定", () => {
       expect(await wholeLayout(page)).toEqual(before[index]);
 
       // 帯も件数も、その日のマスからはみ出さない。
-      const shown = { 15: 0, 20: 0 };
-      for (const day of [15, 20] as const) {
-        const date = page.locator(`time[datetime="${month}-${day}"]`);
-        const cell = await boxOf(page.getByRole("cell").filter({ has: date }));
-        for (const item of await bars(page).or(more).all()) {
-          const box = await boxOf(item);
-          const center = {
-            x: (box.left + box.right) / 2,
-            y: (box.top + box.bottom) / 2,
-          };
-          if (
-            center.x < cell.left ||
-            center.x > cell.right ||
-            center.y < cell.top ||
-            center.y > cell.bottom
-          ) {
-            continue;
-          }
-          expect(box.left).toBeGreaterThanOrEqual(cell.left - 1);
-          expect(box.right).toBeLessThanOrEqual(cell.right + 1);
-          expect(box.top).toBeGreaterThanOrEqual(cell.top);
-          expect(box.bottom).toBeLessThanOrEqual(cell.bottom + 1);
-          const text = (await item.textContent()) ?? "";
-          if (!text.startsWith("+")) {
-            shown[day] += 1;
-            continue;
-          }
-          shown[day] += Number(text);
-          // 件数は切れず、日付にも重ならない。
-          expect(
-            await item.evaluate((e) => e.scrollWidth - e.clientWidth),
-          ).toBe(0);
-          const number = await boxOf(date);
-          expect(box.left >= number.right || box.top >= number.bottom - 1).toBe(
-            true,
+      // 大きさを変えた後、段の数が決まるまでは、測っている間に帯が増えたり減ったりする。
+      await expect(async () => {
+        const shown = { 15: 0, 20: 0 };
+        for (const day of [15, 20] as const) {
+          const date = page.locator(`time[datetime="${month}-${day}"]`);
+          const cell = await boxOf(
+            page.getByRole("cell").filter({ has: date }),
           );
+          for (const item of await bars(page).or(more).all()) {
+            const box = await boxOf(item);
+            const center = {
+              x: (box.left + box.right) / 2,
+              y: (box.top + box.bottom) / 2,
+            };
+            if (
+              center.x < cell.left ||
+              center.x > cell.right ||
+              center.y < cell.top ||
+              center.y > cell.bottom
+            ) {
+              continue;
+            }
+            expect(box.left).toBeGreaterThanOrEqual(cell.left - 1);
+            expect(box.right).toBeLessThanOrEqual(cell.right + 1);
+            expect(box.top).toBeGreaterThanOrEqual(cell.top);
+            expect(box.bottom).toBeLessThanOrEqual(cell.bottom + 1);
+            const text = (await item.textContent()) ?? "";
+            if (!text.startsWith("+")) {
+              shown[day] += 1;
+              continue;
+            }
+            shown[day] += Number(text);
+            // 件数は切れず、日付にも重ならない。
+            expect(
+              await item.evaluate((e) => e.scrollWidth - e.clientWidth),
+            ).toBe(0);
+            const number = await boxOf(date);
+            expect(
+              box.left >= number.right || box.top >= number.bottom - 1,
+            ).toBe(true);
+          }
         }
-      }
-      expect(shown).toEqual({ 15: 10, 20: 1 });
+        expect(shown).toEqual({ 15: 10, 20: 1 });
+      }).toPass({ timeout: 10_000 });
       if (noLanes) {
         await expect(bars(page)).toHaveCount(0);
         await expect(more).toHaveText(["+10", "+1"]);
