@@ -77,13 +77,20 @@ test("同じ日の予定は、開始時刻を動かすと終了時刻も同じ�
   expect(changeStartTime(values(), "09:05").endTime).toBe("10:05");
 });
 
-test("終了時刻が23:59を過ぎるときは動かさず、戻すと間隔も戻る", () => {
+test("終了時刻は23:59で止め、開始時刻を戻すと間隔も戻る", () => {
   const late = changeStartTime(values(), "23:30");
-  expect(late.endTime).toBe("13:00");
+  expect(late.endTime).toBe("23:59");
   expect(changeStartTime(late, "22:59").endTime).toBe("23:59");
+  expect(changeStartTime(late, "09:00").endTime).toBe("10:00");
 
   const ended = changeEndTime(late, "23:45");
   expect(changeStartTime(ended, "20:00").endTime).toBe("20:15");
+});
+
+test("開始時刻が23:59なら、終了時刻の誤りとして伝える", () => {
+  expect(checkValues(changeStartTime(values(), "23:59"))).toEqual({
+    errors: { endTime: "終了時刻は開始時刻より後にしてください" },
+  });
 });
 
 test("日をまたぐ予定では、開始時刻を動かしても終了時刻は変わらない", () => {

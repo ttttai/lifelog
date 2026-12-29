@@ -1,5 +1,7 @@
 import {
+  FIRST_DATE,
   isLocalDate,
+  LAST_DATE,
   type LocalDate,
   monthGrid,
   parseYearMonth,
@@ -32,8 +34,8 @@ export const validateCalendarSearch = (
 });
 
 // 表示できる最初と最後の月。その表に出る前後の月の日付も開ける。
-const FIRST_MONTH: YearMonth = "2000-01";
-const LAST_MONTH: YearMonth = "2099-12";
+const FIRST_MONTH = toYearMonth(FIRST_DATE);
+const LAST_MONTH = toYearMonth(LAST_DATE);
 const FIRST_DAY = monthGrid(FIRST_MONTH)[0] as LocalDate;
 const LAST_DAY = monthGrid(LAST_MONTH).at(-1) as LocalDate;
 

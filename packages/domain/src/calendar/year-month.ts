@@ -1,10 +1,16 @@
-import type { LocalDate, YearMonth } from "./month-grid";
+import { type LocalDate, YEAR_MONTH, type YearMonth } from "./month-grid";
 
-// 画面で表示できる月は2000-01から2099-12まで。
-const DISPLAYABLE_YEAR_MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
+/** カレンダーで表示できる最初と最後の日。予定も、この範囲の日付だけにする。 */
+export const FIRST_DATE: LocalDate = "2000-01-01";
+export const LAST_DATE: LocalDate = "2099-12-31";
 
+/** 表示できる月だけを返す。 */
 export function parseYearMonth(value: string): YearMonth | undefined {
-  return DISPLAYABLE_YEAR_MONTH.test(value) ? value : undefined;
+  return YEAR_MONTH.test(value) &&
+    value >= toYearMonth(FIRST_DATE) &&
+    value <= toYearMonth(LAST_DATE)
+    ? value
+    : undefined;
 }
 
 export function toYearMonth(date: LocalDate): YearMonth {

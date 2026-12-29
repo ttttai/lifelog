@@ -4,15 +4,11 @@ import {
   type Event,
   type EventDraft,
   eventDraftSchema,
-  eventProblemMessage,
-  isLocalDate,
+  isEventDate,
+  LAST_DATE,
   type LocalDate,
   type Recurrence,
 } from "@lifelog/contract";
-
-// カレンダーで表示できる範囲。
-export const MIN_DATE: LocalDate = "2000-01-01";
-export const MAX_DATE: LocalDate = "2099-12-31";
 
 /** 入力欄の値。空の日付や時刻は空文字になる。 */
 export type EventFormValues = {
@@ -28,9 +24,11 @@ export type EventFormValues = {
   note: string;
   recurrence: Recurrence;
   recurrenceUntil: string;
-  /** 終了との間隔を数える、開始の日付と時刻。空なら、開始を変えても終了は動かさない。 */
+  /** 終了日との間隔を数える開始日。空なら、開始日を変えても終了日は動かさない。 */
   anchorDate: string;
-  anchorTime: string;
+  /** 開始時刻から終了時刻までの分。0なら、開始時刻を変えても終了時刻は動かさない。
+      終了時刻を23:59で止めても、元の間隔を覚えておく。 */
+  duration: number;
 };
 
 export type EventFormErrors = Partial<Record<keyof EventDraft, string>>;
@@ -44,22 +42,22 @@ const toTime = (minutes: number) =>
     .map((value) => String(value).padStart(2, "0"))
     .join(":");
 
-// 年を打っている途中は「0002-01-24」のような値になる。
-const isUsableDate = (date: string) =>
-  isLocalDate(date) && date >= MIN_DATE && date <= MAX_DATE;
+const durationOf = (startTime: string, endTime: string) =>
+  startTime && endTime > startTime
+    ? toMinutes(endTime) - toMinutes(startTime)
+    : 0;
+// その日のうちに収める。
+const endOf = (startTime: string, duration: number) =>
+  toTime(Math.min(toMinutes(startTime) + duration, LAST_MINUTE));
 
-// 次の正時から1時間。その日のうちに収める。
+// 次の正時から1時間。
 function defaultTimes(hour: number) {
-  const start = Math.min(hour + 1, 23) * 60;
-  const startTime = toTime(start);
-  return {
-    startTime,
-    endTime: toTime(Math.min(start + 60, LAST_MINUTE)),
-    anchorTime: startTime,
-  };
+  const startTime = toTime(Math.min(hour + 1, 23) * 60);
+  const duration = 60;
+  return { startTime, endTime: endOf(startTime, duration), duration };
 }
 
-/** hourは、開いたときの端末の時刻の「時」。 */
+/** hourは、開いたときの日本の時刻の「時」。 */
 export function newValues({
   day,
   memberId,
@@ -88,7 +86,12 @@ export function editValues(event: Event, hour: number): EventFormValues {
   const { startTime, endTime } = event;
   return {
     ...defaultTimes(hour),
-    ...(startTime && endTime && { startTime, endTime, anchorTime: startTime }),
+    ...(startTime &&
+      endTime && {
+        startTime,
+        endTime,
+        duration: durationOf(startTime, endTime),
+      }),
     allDay: startTime === null,
     title: event.title,
     memberId: event.memberId,
@@ -106,14 +109,15 @@ export function changeStartDate(
   values: EventFormValues,
   startDate: string,
 ): EventFormValues {
-  if (!isUsableDate(startDate)) return { ...values, startDate };
+  // 年を打っている途中は「0002-01-24」のような値になる。
+  if (!isEventDate(startDate)) return { ...values, startDate };
   const { anchorDate, endDate } = values;
-  if (!anchorDate || !isUsableDate(endDate) || endDate < anchorDate) {
+  if (!anchorDate || !isEventDate(endDate) || endDate < anchorDate) {
     return { ...values, startDate, anchorDate: startDate };
   }
   const moved = addDays(startDate, daysBetween(anchorDate, endDate));
   // 動かせないときは間隔を覚えたままにし、理由は保存のときに伝える。
-  if (moved > MAX_DATE) return { ...values, startDate };
+  if (moved > LAST_DATE) return { ...values, startDate };
   return { ...values, startDate, endDate: moved, anchorDate: startDate };
 }
 
@@ -123,7 +127,7 @@ export const changeEndDate = (
 ): EventFormValues => ({
   ...values,
   endDate,
-  anchorDate: isUsableDate(values.startDate) ? values.startDate : "",
+  anchorDate: isEventDate(values.startDate) ? values.startDate : "",
 });
 
 export function changeStartTime(
@@ -131,36 +135,27 @@ export function changeStartTime(
   startTime: string,
 ): EventFormValues {
   if (!startTime) return { ...values, startTime };
-  const { anchorTime, endTime, startDate, endDate } = values;
-  if (
-    startDate !== endDate ||
-    !anchorTime ||
-    !endTime ||
-    endTime <= anchorTime
-  ) {
-    return { ...values, startTime, anchorTime: startTime };
+  const { startDate, endDate, endTime, duration } = values;
+  if (startDate !== endDate || !duration) {
+    return { ...values, startTime, duration: durationOf(startTime, endTime) };
   }
-  const moved =
-    toMinutes(startTime) + toMinutes(endTime) - toMinutes(anchorTime);
-  if (moved > LAST_MINUTE) return { ...values, startTime };
-  return {
-    ...values,
-    startTime,
-    endTime: toTime(moved),
-    anchorTime: startTime,
-  };
+  return { ...values, startTime, endTime: endOf(startTime, duration) };
 }
 
 export const changeEndTime = (
   values: EventFormValues,
   endTime: string,
-): EventFormValues => ({ ...values, endTime, anchorTime: values.startTime });
+): EventFormValues => ({
+  ...values,
+  endTime,
+  duration: durationOf(values.startTime, endTime),
+});
 
 /** APIと同じ規則で確かめる。 */
 export function checkValues({
   allDay,
   anchorDate: _anchorDate,
-  anchorTime: _anchorTime,
+  duration: _duration,
   ...values
 }: EventFormValues):
   | { draft: EventDraft; errors?: undefined }
@@ -176,15 +171,5 @@ export function checkValues({
   for (const { path, message } of parsed.error?.issues ?? []) {
     errors[path[0] as keyof EventDraft] ??= message;
   }
-  // 年の打ち間違いのまま保存すると、カレンダーに出せず、見つけられなくなる。
-  for (const path of ["startDate", "endDate", "recurrenceUntil"] as const) {
-    const date =
-      path === "recurrenceUntil" ? parsed.data?.[path] : values[path];
-    if (date && !isUsableDate(date)) {
-      errors[path] ??= eventProblemMessage(path, "invalid_date");
-    }
-  }
-  return parsed.success && Object.keys(errors).length === 0
-    ? { draft: parsed.data }
-    : { errors };
+  return parsed.success ? { draft: parsed.data } : { errors };
 }

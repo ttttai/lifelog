@@ -58,8 +58,10 @@ test("時刻のある予定を、その日の詳細から追加し、編集し�
   await expect(heading(page, "予定")).toBeFocused();
   await expect(page.getByText("予約済み\n2名")).toBeVisible();
   await page.getByRole("link", { name: "編集" }).click();
+  await expect(field(page, "予定名")).toHaveValue("友人とランチ");
+  await expect(heading(page, "予定を編集")).toBeFocused();
   await field(page, "予定名").fill("ディナー");
-  await press(page, "保存");
+  await field(page, "予定名").press("Enter");
   await expect(
     page.getByRole("heading", { level: 2, name: "ディナー" }),
   ).toBeVisible();
@@ -218,6 +220,27 @@ test("ほかのブラウザで先に変更されていたら、上書きしな�
 
   await removeEvents();
   await context.close();
+});
+
+test("メニューは、見た目と同じ順にTabで移れる", async ({ page }) => {
+  await openCalendar(page, NOW);
+  const links = page.getByRole("navigation").getByRole("link");
+  const names =
+    test.info().project.name === "mobile"
+      ? ["カレンダー", "追加", "設定"]
+      : ["追加", "カレンダー", "設定"];
+  await expect(links).toHaveText(names);
+
+  await links.first().focus();
+  const positions = [];
+  for (const name of names) {
+    const link = links.filter({ hasText: name });
+    await expect(link).toBeFocused();
+    const box = await link.boundingBox();
+    positions.push((box?.x ?? 0) + (box?.y ?? 0));
+    await page.keyboard.press("Tab");
+  }
+  expect(positions).toEqual(positions.toSorted((a, b) => a - b));
 });
 
 test("幅320pxでも、入力欄が重ならず、はみ出さない", async ({ page }) => {

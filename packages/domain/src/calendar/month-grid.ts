@@ -4,7 +4,7 @@ export type YearMonth = string;
 /** `YYYY-MM-DD` */
 export type LocalDate = string;
 
-const YEAR_MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+export const YEAR_MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const GRID_DAYS = 6 * 7;
 
 // Date.UTCは0〜99年を1900〜1999年と読む。グレゴリオ暦は400年で繰り返すので、
