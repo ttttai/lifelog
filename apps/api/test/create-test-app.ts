@@ -39,6 +39,13 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
       delete: unused,
       findMissingReferences: unused,
     },
+    categories: {
+      list: unused,
+      create: unused,
+      update: unused,
+      setHidden: unused,
+      reorder: unused,
+    },
     clock: { now: () => new Date() },
     localLoginEnabled: false,
     ...overrides,

@@ -25,6 +25,18 @@ export {
   toYearMonth,
 } from "./calendar/year-month";
 export {
+  CATEGORY_COLORS,
+  CATEGORY_KINDS,
+  CATEGORY_MAX_COUNT,
+  CATEGORY_NAME_MAX_LENGTH,
+  type CategoryColor,
+  type CategoryDraft,
+  type CategoryError,
+  type CategoryKind,
+  type CategoryProblem,
+  checkCategory,
+} from "./categories/category-rules";
+export {
   checkEvent,
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_MAX_DAYS,
