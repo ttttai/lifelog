@@ -131,16 +131,15 @@ test("長い名前は、幅320pxで文字を200%にしても折り返し、ほ�
   await page.setViewportSize({ width: 320, height: 640 });
   await open(page, "/todos");
   // 相手のいるグループは、ほかのテストと取り合うので、応答だけを変える。
-  await page.route("**/api/me", async (route) => {
-    const response = await route.fetch();
-    const me = await response.json();
-    me.group.members = [
-      ...me.group.members.slice(0, 1),
-      { id: "partner", displayName: longName, color: "rose" },
-    ];
-    me.group.myMemberId = me.group.members[0].id;
-    await route.fulfill({ response, json: me });
-  });
+  // 画面を移る間に読み直しても失敗しないように、先に読んでおく。
+  const me = await (await page.request.get("/api/me")).json();
+  const { group } = me;
+  group.members = [
+    ...group.members.slice(0, 1),
+    { id: "partner", displayName: longName, color: "rose" },
+  ];
+  group.myMemberId = group.members[0].id;
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
   const sample = {
     dueDate: null,
     memberId: null,
@@ -169,7 +168,6 @@ test("長い名前は、幅320pxで文字を200%にしても折り返し、ほ�
       json: { ...milk, completedAt: "2027-01-14T00:00:00Z" },
     });
   });
-  const { group } = await (await page.request.get("/api/me")).json();
   await page.goto(`/todos?todoMember=${group.members[0].id}`);
   await hold(page, "html { font-size: 200% }");
   await page.getByRole("link", { name: "追加", exact: true }).click();
