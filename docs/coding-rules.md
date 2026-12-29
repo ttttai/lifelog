@@ -40,8 +40,11 @@ pnpm lint:layers  # Biomeで表せないルール（scripts/）
 | `apps/api/src/modules/<機能>` | ほかの機能のフォルダ | 機能を独立して変えられるようにする | 業務ルールは`packages/domain`へ移す。組み合わせは`app.ts`や`index.ts`で行う |
 | `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` | 同上 | 共通の部品は`lib/`へ移す。組み合わせは`app/`で行う |
 
+<<<<<<< HEAD
 `apps/api/src/modules/` のファイルは、`<機能>/presentation`、`<機能>/application`、`<機能>/infrastructure` のどれかに置きます。ほかの場所にはどの層のルールもかからないため、エラーにします。
 
+=======
+>>>>>>> chore/layer-rules
 例外は次の3つです。
 
 - `apps/api/src/index.ts` は `infrastructure` を読み込めます。
@@ -73,7 +76,7 @@ Workersの型を新しく使い始めるときは、`biome.json`の`deniedGlobal
 
 外部との同期などで必要な場合は、`apps/web/src/lib/effects/` に共通フックを作り、理由をコメントで残します。このフォルダは必要になるまで作りません。
 
-`react` は `import { useState } from "react"` のように名前を指定して読み込みます。`import * as React` や `import React` では これらのフックの使用を追えないためエラーにします。型だけを使う `import type` は使えます。
+`react` は `import { useState } from "react"` のように名前を指定して読み込みます。`import * as React` や `import React` では、これらのフックの使用を追えないためエラーにします。型だけを使う `import type` は使えます。
 
 ### そのほか
 
