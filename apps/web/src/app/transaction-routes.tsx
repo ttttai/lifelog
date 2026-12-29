@@ -28,7 +28,7 @@ function AddOfKind({ group, kind }: { group: Group; kind: TransactionKind }) {
     <AddTransactionScreen
       group={group}
       kind={kind}
-      day={day && isCalendarDate(day) ? day : today}
+      day={day && isCalendarDate(day) ? day : (draft.transactionDate ?? today)}
       draft={draft}
       kindSwitch={(current) => <AddKindSwitch kind={kind} {...current} />}
       categoryPicker={categoryPicker}

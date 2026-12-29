@@ -1,4 +1,8 @@
-import type { SplitMethod, TransactionKind } from "@lifelog/contract";
+import type {
+  LocalDate,
+  SplitMethod,
+  TransactionKind,
+} from "@lifelog/contract";
 import type { ReactNode } from "react";
 import type { CategoryChoice } from "./category-choice";
 
@@ -26,6 +30,8 @@ export type AddDraft = {
   memberId: string | null;
   /** 予定だけにある。Todoに切り替えても、予定に戻したときのために残す。 */
   category?: CategoryChoice | null;
+  /** 支出と収入に最初に入れておく日付。予定やTodoには使わない。 */
+  transactionDate?: LocalDate;
   /** 支出と収入だけにある。予定やTodoに切り替えても残す。 */
   transaction?: TransactionInput;
 };

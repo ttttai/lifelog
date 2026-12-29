@@ -25,7 +25,7 @@ export function MonthHeading({ month, onPrevious, onNext, onToday }: Props) {
       <button
         type="button"
         onClick={onToday}
-        className={`${monthButtonClass} ml-auto px-2 text-[13px] font-medium text-link lg:ml-2`}
+        className={`${monthButtonClass} ml-auto px-[8px] text-[13px] font-medium text-link lg:ml-2`}
       >
         今日
       </button>
