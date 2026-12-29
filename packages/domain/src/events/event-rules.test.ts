@@ -4,6 +4,7 @@ import { checkEvent, type EventDraft } from "./event-rules";
 const draft: EventDraft = {
   title: "温泉旅行",
   memberId: null,
+  categoryId: null,
   startDate: "2027-01-01",
   endDate: "2027-01-01",
   startTime: null,

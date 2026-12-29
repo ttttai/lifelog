@@ -164,7 +164,7 @@ function renderAt(
         ? json({ todos: list(({ eventId }) => eventId === id) })
         : apiError("not_found", 404);
     routes[`PUT ${EVENTS}/${id}`] = (body) => {
-      const event = { ...(body as Event), id, version: 2 };
+      const event = sampleEvent({ ...(body as Event), id, version: 2 });
       events.set(id, event);
       return json(event);
     };

@@ -7,7 +7,8 @@ import {
   toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { ChoiceRow } from "../../components/choice-row";
 import { RETRYING, RetryButton } from "../../components/load-error";
 import { MonthArrow } from "../../components/month-arrow";
 import { Sheet } from "../../components/ui/sheet";
@@ -16,7 +17,6 @@ import { monthLabel } from "../../lib/date-label";
 import { hasFailed } from "../../lib/query-client";
 import { retryWithFocus } from "../../lib/retry-with-focus";
 import { eventsInMonth } from "./event-items";
-import { barClasses } from "./tone-classes";
 import { useEvent, useMonthEvents } from "./use-events";
 
 type Choice = { id: string; title: string };
@@ -131,18 +131,21 @@ function MonthEvents({
       </div>
       <ul className="flex flex-col gap-1.5">
         <li>
-          <Row selected={selected === null} onClick={() => onSelect(null)}>
+          <ChoiceRow
+            selected={selected === null}
+            onClick={() => onSelect(null)}
+          >
             <span className="self-center text-sm font-medium">なし</span>
-          </Row>
+          </ChoiceRow>
         </li>
-        {events?.map(({ id, title, tone, details }) => (
+        {events?.map(({ id, title, colorClass, details }) => (
           <li key={id}>
-            <Row
+            <ChoiceRow
               selected={id === selected?.id}
               onClick={() => onSelect({ id, title })}
             >
               <span
-                className={cn("my-3 w-1 shrink-0 rounded-xs", barClasses[tone])}
+                className={cn("my-3 w-1 shrink-0 rounded-xs", colorClass)}
               />
               <span className="min-w-0 pt-1.5 pb-2">
                 <span className="block text-sm/5 font-medium wrap-anywhere">
@@ -152,7 +155,7 @@ function MonthEvents({
                   {details}
                 </span>
               </span>
-            </Row>
+            </ChoiceRow>
           </li>
         ))}
       </ul>
@@ -170,36 +173,5 @@ function MonthEvents({
         />
       )}
     </>
-  );
-}
-
-// 1日の詳細の予定と同じ見た目。選んであるものには印を付ける。
-function Row({
-  selected,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-current={selected || undefined}
-      onClick={onClick}
-      className="flex min-h-[52px] w-full cursor-pointer gap-2.5 rounded-[10px] bg-surface px-3.5 text-left focus-visible:outline-2 focus-visible:outline-link"
-    >
-      {children}
-      {selected && (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 14 10"
-          className="ml-auto h-2.5 w-3.5 shrink-0 self-center overflow-visible fill-none stroke-link stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"
-        >
-          <path d="M0 5L5 10L14 0" />
-        </svg>
-      )}
-    </button>
   );
 }

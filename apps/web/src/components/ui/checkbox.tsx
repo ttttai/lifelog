@@ -1,13 +1,5 @@
 import type { Ref } from "react";
 import { cn } from "../../lib/cn";
-import type { Tone } from "../../lib/member-owner";
-
-// Tailwindが拾えるように、クラス名は組み立てずに書く。
-const toneClasses: Record<Tone, string> = {
-  first: "border-member-blue peer-checked:bg-member-blue",
-  second: "border-member-rose peer-checked:bg-member-rose",
-  everyone: "border-everyone peer-checked:bg-everyone",
-};
 
 export function CheckMark({ className }: { className: string }) {
   return (
@@ -27,20 +19,12 @@ export function CheckMark({ className }: { className: string }) {
 type Props = {
   ref?: Ref<HTMLInputElement>;
   label: string;
-  tone: Tone;
   checked: boolean;
   onChange: (checked: boolean) => void;
   className?: string;
 };
 
-export function Checkbox({
-  ref,
-  label,
-  tone,
-  checked,
-  onChange,
-  className,
-}: Props) {
+export function Checkbox({ ref, label, checked, onChange, className }: Props) {
   return (
     <span className={cn("relative size-[18px] shrink-0", className)}>
       {/* 見た目より広い、44pxの範囲で押せるようにする。 */}
@@ -52,12 +36,7 @@ export function Checkbox({
         onChange={(event) => onChange(event.target.checked)}
         className="peer absolute -inset-[13px] cursor-pointer touch-manipulation appearance-none outline-none"
       />
-      <span
-        className={cn(
-          "pointer-events-none relative flex size-full items-center justify-center rounded-[4px] border-[1.5px] bg-white text-transparent outline-offset-2 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-link",
-          toneClasses[tone],
-        )}
-      >
+      <span className="pointer-events-none relative flex size-full items-center justify-center rounded-[4px] border-[1.5px] border-sub bg-white text-transparent outline-offset-2 peer-checked:bg-sub peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-link">
         <CheckMark className="h-[7px] w-2.5" />
       </span>
     </span>

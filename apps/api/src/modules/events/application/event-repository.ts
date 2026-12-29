@@ -8,10 +8,10 @@ export interface EventRepository {
     range: { from: LocalDate; to: LocalDate },
   ): Promise<Event[]>;
   find(access: GroupAccess, eventId: string): Promise<Event | undefined>;
-  // memberIdがグループのメンバーでなければ、何も作らずにundefinedを返す。
+  // メンバーがグループにいないか、カテゴリを選べなければ、何も作らずにundefinedを返す。
   create(access: GroupAccess, draft: EventDraft): Promise<Event | undefined>;
-  // versionが違うか、memberIdがグループのメンバーでなければ、
-  // 何も変えずにundefinedを返す。
+  // versionが違うか、メンバーがグループにいないか、カテゴリを選べなければ、
+  // 何も変えずにundefinedを返す。もともと付いているカテゴリは、非表示でも選べる。
   update(
     access: GroupAccess,
     eventId: string,
@@ -19,4 +19,9 @@ export interface EventRepository {
     draft: EventDraft,
   ): Promise<Event | undefined>;
   delete(access: GroupAccess, eventId: string): Promise<boolean>;
+  // グループにいないメンバーや、新しく選べないカテゴリを指定した項目をtrueにする。
+  findInvalidReferences(
+    access: GroupAccess,
+    references: Pick<EventDraft, "memberId" | "categoryId">,
+  ): Promise<{ member: boolean; category: boolean }>;
 }

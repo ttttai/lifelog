@@ -46,8 +46,7 @@ export function CalendarPage({ group }: { group: Group }) {
   );
   const todos = todosQuery.data?.todos.map(completion.withPress);
   const items =
-    events.data &&
-    eventItems(events.data.events, { month, members: group.members, member });
+    events.data && eventItems(events.data.events, { month, member });
   const showsEvents = search.view !== "account-book";
   const failures = [events, todosQuery].filter(hasFailed);
   const retrying = failures.some(({ isFetching }) => isFetching);

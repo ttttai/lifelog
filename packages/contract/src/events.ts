@@ -9,11 +9,13 @@ import {
   RECURRENCES,
 } from "@lifelog/domain";
 import { z } from "zod";
+import { categorySchema } from "./categories";
 import { checkDraft } from "./check-draft";
 
 const labels: Record<keyof EventDraft, string> = {
   title: "予定名",
   memberId: "メンバー",
+  categoryId: "カテゴリ",
   startDate: "開始日",
   endDate: "終了日",
   startTime: "開始時刻",
@@ -53,6 +55,8 @@ export function eventProblemMessage(
       return `予定の期間は${EVENT_MAX_DAYS}日以内にしてください`;
     case "not_member":
       return "グループのメンバーを選んでください";
+    case "category_unavailable":
+      return "このカテゴリは使えません。選び直してください";
   }
 }
 
@@ -63,6 +67,7 @@ const text = (path: keyof EventDraft, reason: EventProblem) =>
 const draftFields = z.object({
   title: text("title", "empty"),
   memberId: text("memberId", "not_member").nullable(),
+  categoryId: text("categoryId", "category_unavailable").nullable(),
   startDate: text("startDate", "invalid_date"),
   endDate: text("endDate", "invalid_date"),
   startTime: text("startTime", "invalid_time").nullable(),
@@ -84,6 +89,8 @@ export const updateEventRequestSchema = draftFields
 export const eventSchema = draftFields.extend({
   id: z.string(),
   version: z.int(),
+  // 今の名前と色。非表示のカテゴリでも付ける。
+  category: categorySchema.pick({ name: true, color: true }).nullable(),
 });
 
 export type Event = z.infer<typeof eventSchema>;

@@ -1,7 +1,7 @@
 import { CATEGORY_COLORS } from "@lifelog/contract";
 import { expect, test } from "vitest";
 import css from "../index.css?raw";
-import { categoryColors, noCategoryBar } from "./category-colors";
+import { categoryColors, noCategoryColors } from "./category-colors";
 
 /** クラス名が指すトークンの、赤、緑、青の値（0〜255）。 */
 function rgbOf(classes: string, prefix: "bg" | "text") {
@@ -38,7 +38,7 @@ const distance = (a: number[], b: number[]) =>
 
 const bars = [
   ...CATEGORY_COLORS.map((color) => [color, categoryColors[color].bar]),
-  ["none", noCategoryBar],
+  ["none", noCategoryColors.bar],
 ] as [string, string][];
 
 test("丸は、決めた12色で塗る", () => {

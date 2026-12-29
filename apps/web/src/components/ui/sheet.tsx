@@ -8,6 +8,8 @@ import { usePullDown } from "./use-pull-down";
 
 type Props = {
   title: string;
+  /** 題名の左に置く操作。 */
+  leading?: ReactNode;
   /** 閉じる操作が重なっても、1回だけ呼ぶ。 */
   onClose: () => void;
   /** 閉じた後に、開く前の場所へフォーカスを戻す。 */
@@ -24,6 +26,7 @@ type Props = {
 /** 置いている間、開いている。スマホは下から、768px以上は中央に出す。 */
 export function Sheet({
   title,
+  leading,
   onClose,
   onReturnFocus,
   children,
@@ -89,6 +92,8 @@ export function Sheet({
               data-pull-handle
               className="absolute top-2.5 left-1/2 h-1 w-10 -translate-x-1/2 rounded-xs bg-line md:hidden"
             />
+            {/* 押せる範囲は広いまま、題名の高さと間隔を変えない。 */}
+            {leading && <div className="-my-1.5 -mr-4">{leading}</div>}
             <Dialog.Title className="text-xl/8 font-bold">{title}</Dialog.Title>
             {/* スマホの見た目にはないが、読み上げとキーボードでは使えるようにする。 */}
             <Dialog.Close

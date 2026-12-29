@@ -8,6 +8,7 @@ import { useReloadTodos } from "../features/todos/todo-cache";
 import { useEventTodos } from "../features/todos/use-todos";
 import { useToday } from "../lib/use-today";
 import { AddKindSwitch, useAddDraft } from "./add-kind-switch";
+import { useCategoryPicker } from "./use-category-picker";
 import { useLeave } from "./use-leave";
 import { withGroup } from "./with-group";
 
@@ -15,6 +16,7 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
   const { day, member } = useSearch({ from: "/events/new" });
   const today = useToday();
   const draft = useAddDraft(group, member);
+  const categoryPicker = useCategoryPicker(group);
   const leave = useLeave();
   return (
     <AddEventScreen
@@ -22,6 +24,7 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
       day={day && isCalendarDate(day) ? day : today}
       draft={draft}
       kindSwitch={(current) => <AddKindSwitch kind="event" {...current} />}
+      categoryPicker={categoryPicker}
       onCancel={leave}
       onSaved={leave}
     />
@@ -50,6 +53,7 @@ export const EventDetail = withGroup(function EventDetail({ group }) {
 
 export const EditEvent = withGroup(function EditEvent({ group }) {
   const { eventId } = useParams({ from: "/events/$eventId/edit" });
+  const categoryPicker = useCategoryPicker(group);
   const reloadTodos = useReloadTodos(group.id);
   const leave = useLeave();
   return (
@@ -57,6 +61,7 @@ export const EditEvent = withGroup(function EditEvent({ group }) {
       key={eventId}
       group={group}
       eventId={eventId}
+      categoryPicker={categoryPicker}
       onChange={reloadTodos}
       onClose={leave}
     />

@@ -77,6 +77,8 @@ export const sampleEvent = (event: Partial<Event> = {}): Event => {
     id: event.title ?? "e1",
     title: "予定",
     memberId: null,
+    categoryId: null,
+    category: null,
     startDate,
     endDate: startDate,
     startTime: null,

@@ -68,7 +68,7 @@ function renderAt(path: string, initial: Event[] = [trip, yoga]) {
   const events = new Map(initial.map((event) => [event.id, event]));
   api.routes[`GET ${EVENTS}`] = () => json({ events: [...events.values()] });
   api.routes[`POST ${EVENTS}`] = (body) => {
-    const event = { ...(body as EventDraft), id: "new", version: 1 };
+    const event = sampleEvent({ ...(body as EventDraft), id: "new" });
     events.set(event.id, event);
     api.routes[`GET ${EVENTS}/new`] = () => json(event);
     return json(event, 201);
@@ -83,7 +83,7 @@ function renderAt(path: string, initial: Event[] = [trip, yoga]) {
       const version = current()?.version;
       if (version === undefined) return apiError("not_found", 404);
       if (version !== input.version) return apiError("version_conflict", 409);
-      const event = { ...input, id, version: version + 1 };
+      const event = sampleEvent({ ...input, id, version: version + 1 });
       events.set(id, event);
       return json(event);
     };
@@ -211,6 +211,7 @@ test("詳細を開いた日に追加し、保存すると同じ詳細に戻っ�
     {
       title: "友人とランチ",
       memberId: "m1",
+      categoryId: null,
       startDate: "2027-01-24",
       endDate: "2027-01-24",
       startTime: "12:00",
@@ -528,6 +529,7 @@ test("詳細から予定を開き、戻ると詳細に戻る", async () => {
     .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
   expect(rows).toEqual([
     ["誰の予定", "全員"],
+    ["カテゴリ", "なし"],
     ["繰り返し", "なし"],
     ["場所", "箱根"],
     ["メモ", "15時にチェックイン\n夕食は18時"],

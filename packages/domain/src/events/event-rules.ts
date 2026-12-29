@@ -21,6 +21,8 @@ export type EventDraft = {
   title: string;
   /** nullは全員の予定。 */
   memberId: string | null;
+  /** nullはカテゴリなし。 */
+  categoryId: string | null;
   startDate: LocalDate;
   endDate: LocalDate;
   /** `HH:MM`。両方nullなら終日。 */
@@ -43,7 +45,9 @@ export type EventProblem =
   | "not_after_start"
   | "period_too_long"
   // グループのメンバーかどうかは、保存するときに確かめる。
-  | "not_member";
+  | "not_member"
+  // グループの予定のカテゴリで、非表示でないかも、保存するときに確かめる。
+  | "category_unavailable";
 
 export type EventError = { path: keyof EventDraft; reason: EventProblem };
 

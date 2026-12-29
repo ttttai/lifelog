@@ -26,6 +26,7 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
       create: unused,
       update: unused,
       delete: unused,
+      findInvalidReferences: unused,
     },
     todos: {
       listOpen: unused,

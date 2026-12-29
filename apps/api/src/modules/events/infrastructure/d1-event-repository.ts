@@ -1,3 +1,4 @@
+import type { EventDraft } from "@lifelog/contract";
 import {
   and,
   asc,
@@ -8,12 +9,14 @@ import {
   lte,
   ne,
   or,
+  type SQL,
   sql,
 } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { IdGenerator } from "../../../shared/application/id-generator";
 import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
 import {
+  categories,
   events,
   memberships,
   todos,
@@ -35,6 +38,9 @@ const columns = {
   recurrence: events.recurrence,
   recurrenceUntil: events.recurrenceUntil,
   version: events.version,
+  categoryId: events.categoryId,
+  // batchの結果は列の名前で取り出す。予定には、nameもcolorもない。
+  category: { name: categories.name, color: categories.color },
 };
 
 export function createD1EventRepository(
@@ -45,91 +51,130 @@ export function createD1EventRepository(
   const byId = (groupId: string, eventId: string) =>
     and(eq(events.groupId, groupId), eq(events.id, eventId));
 
+  const select = (where: SQL | undefined) =>
+    orm
+      .select(columns)
+      .from(events)
+      .leftJoin(
+        categories,
+        and(
+          eq(categories.groupId, events.groupId),
+          eq(categories.id, events.categoryId),
+        ),
+      )
+      .where(where);
+  const member = (groupId: string, memberId: string) =>
+    orm
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(
+        and(eq(memberships.groupId, groupId), eq(memberships.id, memberId)),
+      );
+  const selectableCategory = (groupId: string, categoryId: string) =>
+    orm
+      .select({ id: categories.id })
+      .from(categories)
+      .where(
+        and(
+          eq(categories.groupId, groupId),
+          eq(categories.id, categoryId),
+          eq(categories.kind, "event"),
+          isNull(categories.hiddenAt),
+        ),
+      );
+  // 書き込みと同じ文に入れて、確認した後に消えたり、非表示になったりしないようにする。
+  const memberExists = (groupId: string, { memberId }: EventDraft) =>
+    memberId === null ? undefined : exists(member(groupId, memberId));
+  const categorySelectable = (groupId: string, { categoryId }: EventDraft) =>
+    categoryId === null
+      ? undefined
+      : exists(selectableCategory(groupId, categoryId));
+
   return {
     list: (access, { from, to }) =>
       withDbErrorLog(FAILED, () =>
-        orm
-          .select(columns)
-          .from(events)
-          .where(
-            and(
-              eq(events.groupId, access.groupId),
-              lte(events.startDate, to),
-              or(
-                and(eq(events.recurrence, "none"), gte(events.endDate, from)),
-                and(
-                  ne(events.recurrence, "none"),
-                  or(
-                    isNull(events.recurrenceUntil),
-                    // 最後の回は、繰り返しの終了日から予定の長さだけ先まで続く。
-                    sql`julianday(${events.recurrenceUntil}) + julianday(${events.endDate}) - julianday(${events.startDate}) >= julianday(${from})`,
-                  ),
+        select(
+          and(
+            eq(events.groupId, access.groupId),
+            lte(events.startDate, to),
+            or(
+              and(eq(events.recurrence, "none"), gte(events.endDate, from)),
+              and(
+                ne(events.recurrence, "none"),
+                or(
+                  isNull(events.recurrenceUntil),
+                  // 最後の回は、繰り返しの終了日から予定の長さだけ先まで続く。
+                  sql`julianday(${events.recurrenceUntil}) + julianday(${events.endDate}) - julianday(${events.startDate}) >= julianday(${from})`,
                 ),
               ),
             ),
-          )
-          .orderBy(asc(events.startDate), asc(events.id)),
+          ),
+        ).orderBy(asc(events.startDate), asc(events.id)),
       ),
     find: (access, eventId) =>
-      withDbErrorLog(FAILED, () =>
-        orm
-          .select(columns)
-          .from(events)
-          .where(byId(access.groupId, eventId))
-          .get(),
-      ),
+      withDbErrorLog(FAILED, () => select(byId(access.groupId, eventId)).get()),
     create: (access, draft) =>
       withDbErrorLog(FAILED, async () => {
         const id = deps.ids.next();
-        // メンバーの確認と追加を1つの文にして、間に変わらないようにする。
-        const { meta } = await db
-          .prepare(
-            "INSERT INTO events (id, group_id, member_id, title, start_date, end_date, start_time, end_time, location, note, recurrence, recurrence_until) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12 WHERE ?3 IS NULL OR EXISTS (SELECT 1 FROM memberships WHERE group_id = ?2 AND id = ?3)",
-          )
-          .bind(
-            id,
-            access.groupId,
-            draft.memberId,
-            draft.title,
-            draft.startDate,
-            draft.endDate,
-            draft.startTime,
-            draft.endTime,
-            draft.location,
-            draft.note,
-            draft.recurrence,
-            draft.recurrenceUntil,
-          )
-          .run();
-        return meta.changes === 0 ? undefined : { ...draft, id, version: 1 };
+        const [, created] = await orm.batch([
+          orm.insert(events).select(
+            orm
+              // 項目の順番がテーブルの定義と違うと、Drizzleがエラーにする。
+              .select({
+                id: sql`${id}`.as("id"),
+                groupId: sql`${access.groupId}`.as("group_id"),
+                memberId: sql`${draft.memberId}`.as("member_id"),
+                categoryId: sql`${draft.categoryId}`.as("category_id"),
+                categoryKind: sql`'event'`.as("category_kind"),
+                title: sql`${draft.title}`.as("title"),
+                startDate: sql`${draft.startDate}`.as("start_date"),
+                endDate: sql`${draft.endDate}`.as("end_date"),
+                startTime: sql`${draft.startTime}`.as("start_time"),
+                endTime: sql`${draft.endTime}`.as("end_time"),
+                location: sql`${draft.location}`.as("location"),
+                note: sql`${draft.note}`.as("note"),
+                recurrence: sql`${draft.recurrence}`.as("recurrence"),
+                recurrenceUntil: sql`${draft.recurrenceUntil}`.as(
+                  "recurrence_until",
+                ),
+                version: sql`1`.as("version"),
+              })
+              .from(sql`(SELECT 1)`)
+              .where(
+                and(
+                  memberExists(access.groupId, draft),
+                  categorySelectable(access.groupId, draft),
+                ),
+              ),
+          ),
+          select(byId(access.groupId, id)),
+        ]);
+        return created[0];
       }),
     update: (access, eventId, version, draft) =>
-      withDbErrorLog(FAILED, () =>
-        orm
-          .update(events)
-          .set({ ...draft, version: sql`${events.version} + 1` })
-          .where(
-            and(
-              byId(access.groupId, eventId),
-              eq(events.version, version),
-              draft.memberId === null
-                ? undefined
-                : exists(
-                    orm
-                      .select({ id: memberships.id })
-                      .from(memberships)
-                      .where(
-                        and(
-                          eq(memberships.groupId, access.groupId),
-                          eq(memberships.id, draft.memberId),
-                        ),
-                      ),
-                  ),
-            ),
-          )
-          .returning(columns)
-          .get(),
-      ),
+      withDbErrorLog(FAILED, async () => {
+        const [updated, current] = await orm.batch([
+          orm
+            .update(events)
+            .set({ ...draft, version: sql`${events.version} + 1` })
+            .where(
+              and(
+                byId(access.groupId, eventId),
+                eq(events.version, version),
+                memberExists(access.groupId, draft),
+                draft.categoryId === null
+                  ? undefined
+                  : or(
+                      eq(events.categoryId, draft.categoryId),
+                      categorySelectable(access.groupId, draft),
+                    ),
+              ),
+            )
+            .returning({ id: events.id }),
+          select(byId(access.groupId, eventId)),
+        ]);
+        return updated.length > 0 ? current[0] : undefined;
+      }),
     delete: (access, eventId) =>
       withDbErrorLog(FAILED, async () => {
         // Todoは残し、紐づけだけを外す。片方だけ終わらないように、1回にまとめる。
@@ -150,6 +195,15 @@ export function createD1EventRepository(
             .returning({ id: events.id }),
         ]);
         return deleted.length > 0;
+      }),
+    findInvalidReferences: (access, { memberId, categoryId }) =>
+      withDbErrorLog(FAILED, async () => {
+        const [foundMember, foundCategory] = await Promise.all([
+          memberId === null || member(access.groupId, memberId).get(),
+          categoryId === null ||
+            selectableCategory(access.groupId, categoryId).get(),
+        ]);
+        return { member: !foundMember, category: !foundCategory };
       }),
   };
 }

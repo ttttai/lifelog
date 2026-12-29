@@ -3,7 +3,7 @@ import { AppError } from "../../../shared/application/app-error";
 import type { GroupAccess } from "../../../shared/application/group-access";
 import type { EventRepository } from "./event-repository";
 import { getEvent } from "./get-event";
-import { unknownMember } from "./unknown-member";
+import { invalidReference } from "./invalid-reference";
 
 export async function updateEvent(
   deps: { events: EventRepository },
@@ -16,7 +16,14 @@ export async function updateEvent(
 
   // 変えられなかった理由を、読み直して調べる。予定がなければnot_foundになる。
   const current = await getEvent(deps, access, eventId);
-  // versionは増えるだけなので、同じままならメンバーが原因。
-  if (current.version === version) throw unknownMember();
+  // versionは増えるだけなので、同じままならメンバーかカテゴリが原因。
+  if (current.version === version) {
+    throw await invalidReference(deps, access, {
+      memberId: draft.memberId,
+      // もともと付いているカテゴリは、原因にならない。
+      categoryId:
+        draft.categoryId === current.categoryId ? null : draft.categoryId,
+    });
+  }
   throw new AppError("version_conflict");
 }

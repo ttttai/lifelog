@@ -1,4 +1,4 @@
-import type { Group, Todo } from "@lifelog/contract";
+import type { Todo } from "@lifelog/contract";
 import { Link } from "@tanstack/react-router";
 import { cn } from "../../lib/cn";
 import { useRepeatedTap } from "../../lib/use-repeated-tap";
@@ -7,7 +7,6 @@ import type { createTodoFocus } from "./todo-focus";
 
 type Props = {
   todos: Todo[];
-  members: Group["members"];
   /** 2行目に「・」でつないで出すもの。空のものは省く。 */
   details: (todo: Todo) => (string | null | undefined)[];
   focus: ReturnType<typeof createTodoFocus>;
@@ -18,7 +17,6 @@ type Props = {
 /** 予定の画面と1日の詳細に並べるTodo。題名を押すと編集に進む。 */
 export function TodoCards({
   todos,
-  members,
   details,
   focus,
   onChange,
@@ -45,7 +43,6 @@ export function TodoCards({
           <TodoCheckbox
             ref={focus.checkboxRef(todo.id)}
             todo={todo}
-            members={members}
             onChange={(completed) => press(todo, completed)}
           />
           <Link
