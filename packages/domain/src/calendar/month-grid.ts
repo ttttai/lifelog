@@ -7,11 +7,11 @@ export type LocalDate = string;
 const YEAR_MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const GRID_DAYS = 6 * 7;
 
-// Date.UTC reads years 0-99 as 1900-1999. The Gregorian calendar repeats every
-// 400 years, so compute in a shifted year and shift back when formatting.
+// Date.UTCは0〜99年を1900〜1999年と読む。グレゴリオ暦は400年で繰り返すので、
+// 年をずらして計算し、文字列にするときに戻す。
 const YEAR_SHIFT = 400;
 
-/** The 42 days (6 weeks, Sunday first) shown for a month. */
+/** 1か月の表示に使う42日（日曜始まりの6週）。 */
 export function monthGrid(month: YearMonth): LocalDate[] {
   const match = YEAR_MONTH.exec(month);
   if (!match) {
