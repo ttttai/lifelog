@@ -1,5 +1,10 @@
 import type { YearMonth } from "../calendar/month-grid";
-import { parseYearMonth } from "../calendar/year-month";
+import {
+  FIRST_DATE,
+  LAST_DATE,
+  parseYearMonth,
+  toYearMonth,
+} from "../calendar/year-month";
 import { parseName } from "../text/parse-text";
 import type { ShareProblem, Split } from "./split";
 import {
@@ -91,18 +96,31 @@ export function checkFixedCostEnd(draft: FixedCostEnd): Checked<FixedCostEnd> {
 
 type Revisions = { effectiveMonth: YearMonth }[];
 
-const isBeforeStart = (revisions: Revisions, month: YearMonth) =>
-  revisions[0] !== undefined && month < revisions[0].effectiveMonth;
+type MonthRange = { min: YearMonth; max: YearMonth };
+
+/** 保存済みの固定費を終われる、最初と最後の月。 */
+export const endableMonths = (cost: { revisions: Revisions }): MonthRange => ({
+  min: cost.revisions[0]?.effectiveMonth ?? toYearMonth(FIRST_DATE),
+  max: toYearMonth(LAST_DATE),
+});
+
+/** 保存済みの固定費を変えられる、最初と最後の月。 */
+export const changeableMonths = (cost: {
+  endMonth: YearMonth | null;
+  revisions: Revisions;
+}): MonthRange => {
+  const { min, max } = endableMonths(cost);
+  return { min, max: cost.endMonth ?? max };
+};
 
 /** 保存済みの固定費を、その月から変えられない理由。 */
 export function effectiveMonthProblem(
   cost: { endMonth: YearMonth | null; revisions: Revisions },
   effectiveMonth: YearMonth,
 ): "before_start" | "after_end" | undefined {
-  if (isBeforeStart(cost.revisions, effectiveMonth)) return "before_start";
-  return cost.endMonth !== null && effectiveMonth > cost.endMonth
-    ? "after_end"
-    : undefined;
+  const { min, max } = changeableMonths(cost);
+  if (effectiveMonth < min) return "before_start";
+  return effectiveMonth > max ? "after_end" : undefined;
 }
 
 /** 保存済みの固定費を、その月で終われない理由。 */
@@ -110,7 +128,7 @@ export function endMonthProblem(
   cost: { revisions: Revisions },
   endMonth: YearMonth | null,
 ): "before_start" | undefined {
-  return endMonth !== null && isBeforeStart(cost.revisions, endMonth)
+  return endMonth !== null && endMonth < endableMonths(cost).min
     ? "before_start"
     : undefined;
 }

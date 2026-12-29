@@ -1,4 +1,5 @@
 import {
+  changeableMonths,
   effectiveMonthProblem,
   type Group,
   type YearMonth,
@@ -23,11 +24,7 @@ import { hasFailed } from "../../lib/query-client";
 import { useEditing } from "../../lib/use-editing";
 import { EndFixedCost } from "./end-fixed-cost";
 import { FixedCostForm } from "./fixed-cost-form";
-import {
-  changeableMonths,
-  changeNotes,
-  contentAt,
-} from "./fixed-cost-form-values";
+import { changeNotes, contentAt } from "./fixed-cost-form-values";
 import { fixedCostsQuery } from "./fixed-cost-queries";
 import {
   useChangeFixedCost,

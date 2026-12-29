@@ -823,7 +823,44 @@ test("固定費の一覧とフォームは、幅320pxでも、文字を200%に�
   await page.addStyleTag({ content: "html { font-size: 200% }" });
   await expect(async () => expect(await measure()).toEqual(fits)).toPass();
 
+  await button(page, "この固定費を終了").click();
+  await expect(async () => expect(await measure()).toEqual(fits)).toPass();
+  // 確認の画面は、中身がはみ出すと横に動く。
+  expect(
+    await page
+      .getByRole("alertdialog")
+      .evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth),
+  ).toBe(0);
+
   await page.request.delete(`${path}/${id}`);
+});
+
+test("年、月、日付、カテゴリの欄は、キーボードで選んだときに枠が付く", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  const expectOutline = async (target: Locator) => {
+    await target.focus();
+    await expect(target).toBeFocused();
+    await expect(target).toHaveCSS("outline-style", "solid");
+    await expect(target).toHaveCSS("outline-width", "2px");
+  };
+  const category = page.getByRole("button", { name: /^カテゴリ: / });
+
+  await page.goto("/fixed-costs/new");
+  await expect(heading(page, "固定費を追加")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expectOutline(category);
+  await expectOutline(field(page, "毎月の日付"));
+  const months = page.getByRole("group", { name: "いつから", exact: true });
+  await expectOutline(months.getByLabel("年"));
+  await expectOutline(months.getByLabel("月"));
+
+  await page.goto(`${NEW}?kind=expense`);
+  await expect(field(page, "日付")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expectOutline(category);
+  await expectOutline(field(page, "日付"));
 });
 
 test("PCでは、家計簿の表示の切り替えの名前が省略されない", async ({ page }) => {

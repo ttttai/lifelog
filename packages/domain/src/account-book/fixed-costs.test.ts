@@ -9,6 +9,7 @@ import {
   fixedCostEntries,
   type RevisionContent,
   revisionAt,
+  revisionOf,
 } from "./fixed-costs";
 
 const revision = (
@@ -217,6 +218,21 @@ const contentOf = (
   effectiveMonth: string,
   { category, ...rest }: FixedCostRevision = revision(effectiveMonth),
 ): RevisionContent => ({ ...rest, categoryId: category.id, effectiveMonth });
+
+test("保存する内容の負担額は、今のメンバーで決め、使えない分け方は断る", () => {
+  const content = {
+    name: "家賃",
+    amount: 98_000,
+    categoryId: "c1",
+    memberId: "a",
+    split: { method: "half" } as const,
+    dayOfMonth: 27,
+  };
+  expect(revisionOf(content, "2027-04", ["a", "b"])).toEqual(
+    contentOf("2027-04"),
+  );
+  expect(revisionOf(content, "2027-04", ["a"])).toBeUndefined();
+});
 
 test("その月と同じ内容なら、後の変更や終わりがあっても、履歴を変えない", () => {
   const raised = cost({
