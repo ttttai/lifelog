@@ -15,7 +15,7 @@ LifeLogは、TimeTreeの予定、Notionのタスク、家計簿アプリに分�
 
 ## 画面
 
-画面の見た目は[Figmaの「決定版」](https://www.figma.com/design/Zlcz2wEHipsIpr4SM1T4Rh/?node-id=9-2)を基準にします。
+画面の見た目は[画面遷移](https://claude.ai/artifact/KghW8W67fuQiRBUYB9xKsX)を基準にします。[Figmaの「決定版」](https://www.figma.com/design/Zlcz2wEHipsIpr4SM1T4Rh/?node-id=9-2)と違うところは、画面遷移に合わせます。
 
 | 画面 | 内容 |
 | --- | --- |
@@ -137,6 +137,8 @@ PCでも、カレンダーを画面全体に表示します。横に「1日の�
 ### 守ること
 
 - アクセスできるのは、許可した3つのメールアドレスだけです。APIでもAccessの署名を検証し、利用者を特定します。
+- APIは、Cloudflare AccessのJWTを `@hono/cloudflare-access` で検証します。署名、発行者、期限、audienceを確かめます。
+- チーム名かaudienceが設定されていないときは、APIはすべてのリクエストを断ります。
 - 自分のグループ以外のデータは、読むことも変更することもできません。この確認はAPIの1か所にまとめ、テストします。
 - PWAはホーム画面に追加できます。ただし、画面本体とAPIの応答は端末に保存しません。ログインの期限が切れたときに入れなくなるのを防ぐためです。
 - 相手の変更は、アプリを開いたときと、画面に戻ったときに反映します。
@@ -163,7 +165,7 @@ PCでも、カレンダーを画面全体に表示します。横に「1日の�
 
 | 場所 | 役割 |
 | --- | --- |
-| `apps/web` | 画面。`calendar`、`events`、`todos`、`account-book`、`groups`の機能ごとに分ける |
+| `apps/web` | 画面。`auth`、`calendar`、`events`、`todos`、`account-book`、`groups`の機能ごとに分ける |
 | `apps/api` | API。機能ごとに`presentation`、`application`、`infrastructure`の3層に分ける |
 | `packages/domain` | 割り勘、繰り返し、集計のルール。ほかの何にも依存しない |
 | `packages/contract` | APIの入出力の形と入力チェック |
