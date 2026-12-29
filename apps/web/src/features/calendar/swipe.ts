@@ -1,4 +1,5 @@
-import { type TouchEvent, useRef, useSyncExternalStore } from "react";
+import { type TouchEvent, useRef } from "react";
+import { isZoomed, useZoomed } from "../../lib/use-zoomed";
 
 type Point = { x: number; y: number };
 type Direction = "previous" | "next";
@@ -21,14 +22,6 @@ export function swipeDirection(
   return x < 0 ? "next" : "previous";
 }
 
-// 拡大していなくても、倍率が1からわずかにずれることがある。
-const isZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
-
-function subscribeZoom(onChange: () => void) {
-  window.visualViewport?.addEventListener("resize", onChange);
-  return () => window.visualViewport?.removeEventListener("resize", onChange);
-}
-
 // Pointer Eventsと違い、画面に触れている指の本数がそのたびにわかる。マウスでは起きない。
 export function useSwipe(onSwipe: (direction: Direction) => void) {
   const start = useRef<Point & { id: number }>(undefined);
@@ -38,7 +31,7 @@ export function useSwipe(onSwipe: (direction: Direction) => void) {
     start.current = undefined;
   };
   // 拡大中は、1本の指で画面をどの向きにも動かせるようにする。
-  const zoomed = useSyncExternalStore(subscribeZoom, isZoomed);
+  const zoomed = useZoomed();
 
   const handlers = {
     onTouchStart({ touches }: TouchEvent) {

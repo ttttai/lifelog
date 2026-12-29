@@ -156,6 +156,41 @@ test("読み込み中と失敗のときは、予定がないとは伝えない",
   expect(screen.queryByText("予定はありません")).not.toBeInTheDocument();
 });
 
+test.each(["/?day=2027-01-12", "/?view=account-book&day=2027-01-12"])(
+  "読み込みに失敗したら、シートの中でもう一度試せる: %s",
+  async (path) => {
+    window.history.pushState(null, "", path);
+    const { routes } = stubSession("user1@example.com", sampleGroup);
+    routes[EVENTS] = offline;
+    render(<App />);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const dialog = await findSheet("1月12日(火)");
+    const status = within(dialog).getByRole("status");
+    const skipRetries = () => act(() => vi.advanceTimersByTimeAsync(10_000));
+    await skipRetries();
+    const retry = await within(dialog).findByRole("button", {
+      name: "もう一度試す",
+    });
+
+    // もう一度失敗しても、押したボタンは消えない。
+    await user.click(retry);
+    expect(status).toHaveTextContent("もう一度読み込んでいます");
+    expect(retry).toHaveAttribute("aria-disabled", "true");
+    await skipRetries();
+    await waitFor(() =>
+      expect(status).toHaveTextContent("予定を読み込めませんでした"),
+    );
+    expect(retry).toHaveFocus();
+
+    routes[EVENTS] = () => json({ events: [] });
+    await user.click(retry);
+    await waitFor(() => expect(status).toHaveTextContent("予定はありません"));
+    expect(retry).not.toBeInTheDocument();
+    // ボタンが消えても、フォーカスはシートの中に残る。
+    await waitFor(() => expect(dialog).toHaveFocus());
+  },
+);
+
 test.each([
   [
     "Escape",

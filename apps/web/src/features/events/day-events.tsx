@@ -1,5 +1,6 @@
 import type { Event, Group, LocalDate } from "@lifelog/contract";
 import { useId } from "react";
+import { RETRYING, RetryButton } from "../../components/load-error";
 import { cn } from "../../lib/cn";
 import { dayEvents, type Tone } from "./event-items";
 
@@ -16,20 +17,34 @@ type Props = {
   events?: Event[];
   /** 読み込めなかった。eventsがあれば、前に読んだものを出す。 */
   failed: boolean;
+  /** 失敗した後に、試し直している。 */
+  retrying: boolean;
+  onRetry: () => void;
   members: Group["members"];
   /** 省略すると全体。 */
   member?: string;
 };
 
 /** 1日の詳細に出す、その日の予定。 */
-export function DayEvents({ date, events, failed, members, member }: Props) {
+export function DayEvents({
+  date,
+  events,
+  failed,
+  retrying,
+  onRetry,
+  members,
+  member,
+}: Props) {
   const headingId = useId();
   const items = events && dayEvents(events, { date, members, member });
   const message = items
     ? items.length === 0 && "予定はありません"
-    : failed
-      ? "予定を読み込めませんでした"
-      : "読み込み中…";
+    : !failed
+      ? "読み込み中…"
+      : // 同じ文のままだと、もう一度失敗しても読み上げられない。
+        retrying
+        ? RETRYING
+        : "予定を読み込めませんでした";
 
   return (
     <section aria-labelledby={headingId}>
@@ -40,6 +55,13 @@ export function DayEvents({ date, events, failed, members, member }: Props) {
       <p role="status" className="px-1 pt-2 text-sm text-sub empty:hidden">
         {message}
       </p>
+      {!items && failed && (
+        <RetryButton
+          retrying={retrying}
+          onRetry={onRetry}
+          className="mx-1 mt-3 text-sm"
+        />
+      )}
       {items && items.length > 0 && (
         <ul className="flex flex-col gap-1.5 pt-2">
           {items.map(({ key, title, tone, when, owner }) => (

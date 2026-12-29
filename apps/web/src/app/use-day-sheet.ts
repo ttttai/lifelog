@@ -29,6 +29,8 @@ export function useDaySheet(month: YearMonth, today: LocalDate) {
     },
     close() {
       if (!isOpen()) return;
+      // ブラウザの「戻る」と重なると、popstateが届くまでは、もう戻り始めているかを
+      // 知る方法がない。その間に閉じる操作が続くと、2つ戻ることがある。
       if (router.history.location.state.openedFromCalendar) {
         router.history.back();
         return;
