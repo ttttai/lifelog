@@ -1,8 +1,8 @@
 import { onlineManager } from "@tanstack/react-query";
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { apiError, offline, stubSession } from "../test-api";
-import { renderWithQuery } from "../test-render";
 import { App } from "./app";
 
 beforeEach(() => {
@@ -13,19 +13,25 @@ afterEach(() => {
   onlineManager.setOnline(true);
 });
 
+// AppはSessionProviderを自分で持つ。
+function renderApp() {
+  render(<App />);
+  return { user: userEvent.setup() };
+}
+
 const findLoginButton = () =>
   screen.findByRole("button", { name: /user1@example\.com/ });
 
 test("ログインしていなければ、開発用の利用者を選ぶ画面が出る", async () => {
   stubSession();
-  renderWithQuery(<App />);
+  renderApp();
   expect(await findLoginButton()).toHaveTextContent("開発用1");
   expect(screen.getByText("開発用のログイン")).toBeVisible();
 });
 
 test("利用者を選ぶとログイン後の画面になる", async () => {
   stubSession();
-  const { user } = renderWithQuery(<App />);
+  const { user } = renderApp();
   await user.click(await findLoginButton());
   expect(await screen.findByText("user1@example.com")).toBeVisible();
   expect(screen.getByRole("button", { name: "ログアウト" })).toBeVisible();
@@ -34,7 +40,7 @@ test("利用者を選ぶとログイン後の画面になる", async () => {
 test("ログインしてもURLは変わらず、開いていた画面が出る", async () => {
   window.history.replaceState(null, "", "/todos");
   stubSession();
-  const { user } = renderWithQuery(<App />);
+  const { user } = renderApp();
   await user.click(await findLoginButton());
   expect(await screen.findByText("ページが見つかりません")).toBeVisible();
   expect(window.location.pathname).toBe("/todos");
@@ -43,7 +49,7 @@ test("ログインしてもURLは変わらず、開いていた画面が出る",
 test("知らないURLではカレンダーへ戻れる", async () => {
   window.history.replaceState(null, "", "/todos");
   stubSession("user1@example.com");
-  const { user } = renderWithQuery(<App />);
+  const { user } = renderApp();
   await user.click(
     await screen.findByRole("link", { name: "カレンダーへ戻る" }),
   );
@@ -51,23 +57,23 @@ test("知らないURLではカレンダーへ戻れる", async () => {
   expect(window.location.pathname).toBe("/");
 });
 
-test("ログアウトするとログイン画面に戻り、前の人のデータが残らない", async () => {
+test("ログアウトするとログイン画面に戻り、URLは変わらない", async () => {
+  window.history.replaceState(null, "", "/todos");
   stubSession("user1@example.com");
-  const { user, queryClient } = renderWithQuery(<App />);
-  const logout = await screen.findByRole("button", { name: "ログアウト" });
-  queryClient.setQueryData(["groups", "1"], { name: "前の人のグループ" });
-
-  await user.click(logout);
+  const { user } = renderApp();
+  await user.click(
+    await screen.findByRole("link", { name: "カレンダーへ戻る" }),
+  );
+  await user.click(await screen.findByRole("button", { name: "ログアウト" }));
 
   expect(await findLoginButton()).toBeVisible();
-  expect(queryClient.getQueryData(["groups", "1"])).toBeUndefined();
-  expect(queryClient.getQueryData(["me"])).toBeUndefined();
+  expect(window.location.pathname).toBe("/");
 });
 
 test("ログアウトできなければ、そのことを伝える", async () => {
   const { routes } = stubSession("user1@example.com");
   routes["DELETE /api/local-login"] = offline;
-  const { user } = renderWithQuery(<App />);
+  const { user } = renderApp();
 
   await user.click(await screen.findByRole("button", { name: "ログアウト" }));
 
@@ -81,7 +87,7 @@ test("つながらないときは理由と「もう一度試す」が出て、�
   const { routes } = stubSession("user1@example.com");
   const me = routes["GET /api/me"] ?? offline;
   routes["GET /api/me"] = offline;
-  const { user } = renderWithQuery(<App />);
+  const { user } = renderApp();
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "サーバーにつながりません",
   );
@@ -95,20 +101,20 @@ test("つながらないときは理由と「もう一度試す」が出て、�
 test("読み直している間は読み込み中と出る", async () => {
   const { routes } = stubSession();
   routes["GET /api/me"] = () => apiError("internal_error", 500);
-  const { user } = renderWithQuery(<App />);
+  const { user } = renderApp();
   const retry = await screen.findByRole("button", { name: "もう一度試す" });
 
   routes["GET /api/me"] = () => new Promise(() => {});
   await user.click(retry);
 
-  expect(await screen.findByText("読み込み中…")).toBeVisible();
+  expect(await screen.findByRole("status")).toHaveTextContent("読み込み中…");
 });
 
 test("端末がオフラインでも読み込み中のままにしない", async () => {
   onlineManager.setOnline(false);
   const { routes } = stubSession();
   routes["GET /api/me"] = offline;
-  renderWithQuery(<App />);
+  renderApp();
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "サーバーにつながりません",
   );

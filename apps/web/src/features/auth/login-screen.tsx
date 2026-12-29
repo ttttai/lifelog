@@ -2,16 +2,16 @@ import {
   localLoginUsersResponseSchema,
   meResponseSchema,
 } from "@lifelog/contract";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { LoadError } from "../../components/load-error";
 import { Loading } from "../../components/loading";
 import { Screen } from "../../components/screen";
 import { Button } from "../../components/ui/button";
 import { ApiError, requestJson } from "../../lib/api-client";
-import { restartSession } from "../../lib/query-client";
+import { useSession } from "../../lib/session";
 
 export function LoginScreen() {
-  const queryClient = useQueryClient();
+  const { renew } = useSession();
   const users = useQuery({
     queryKey: ["local-login-users"],
     queryFn: () =>
@@ -27,7 +27,7 @@ export function LoginScreen() {
         body: { email },
         schema: meResponseSchema,
       }),
-    onSuccess: () => restartSession(queryClient),
+    onSuccess: renew,
   });
 
   // 仮ログインが使えない場所では、一覧のAPIがない。

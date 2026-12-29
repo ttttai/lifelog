@@ -36,12 +36,3 @@ export function createQueryClient() {
   });
   return client;
 }
-
-// ログインする人が変わるときに呼ぶ。前の人のデータを消して、自分の情報を取り直す。
-export function restartSession(client: QueryClient) {
-  client.getMutationCache().clear();
-  client.removeQueries({
-    predicate: (query) => query.queryKey[0] !== ME_QUERY_KEY[0],
-  });
-  return client.resetQueries({ queryKey: ME_QUERY_KEY });
-}

@@ -1,16 +1,16 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { requestJson } from "../../lib/api-client";
-import { restartSession } from "../../lib/query-client";
+import { useSession } from "../../lib/session";
 
 export function useLogout() {
-  const queryClient = useQueryClient();
+  const { renew } = useSession();
   return useMutation({
     mutationFn: () =>
       requestJson("/api/local-login", {
         method: "DELETE",
         schema: z.undefined(),
       }),
-    onSuccess: () => restartSession(queryClient),
+    onSuccess: renew,
   });
 }

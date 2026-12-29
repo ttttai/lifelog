@@ -4,7 +4,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { requestJson } from "../lib/api-client";
 import { apiError, offline, stubSession } from "../test-api";
-import { renderWithQuery } from "../test-render";
+import { renderWithSession } from "../test-render";
 import { AuthGate } from "./auth-gate";
 
 afterEach(() => {
@@ -31,7 +31,7 @@ test("使っている途中で401が返ったら、ログイン画面に戻る",
     session.email = undefined;
     return apiError("unauthenticated", 401);
   };
-  renderWithQuery(
+  renderWithSession(
     <AuthGate>
       <GroupData />
     </AuthGate>,
@@ -51,7 +51,7 @@ test("切れた後に別の利用者でログインしても、前の人のデ�
           JSON.stringify({ user: { id: "g", email: "前の人のデータ" } }),
         )
       : apiError("unauthenticated", 401);
-  const { user, queryClient } = renderWithQuery(
+  const { user, current } = renderWithSession(
     <AuthGate>
       <GroupData />
     </AuthGate>,
@@ -59,7 +59,9 @@ test("切れた後に別の利用者でログインしても、前の人のデ�
   await screen.findByText("中身前の人のデータ");
 
   session.email = undefined;
-  await act(() => queryClient.invalidateQueries({ queryKey: ["group"] }));
+  await act(async () => {
+    await current.client?.invalidateQueries({ queryKey: ["group"] });
+  });
   routes["GET /api/group"] = () => new Promise(() => {});
   await user.click(
     await screen.findByRole("button", { name: /user2@example\.com/ }),
@@ -70,13 +72,13 @@ test("切れた後に別の利用者でログインしても、前の人のデ�
 
 test("ログイン後の読み直しに失敗しても、表示中の画面は消さない", async () => {
   const { routes } = stubSession("user1@example.com");
-  const { queryClient } = renderWithQuery(<AuthGate>中身</AuthGate>);
+  const { current } = renderWithSession(<AuthGate>中身</AuthGate>);
   await screen.findByText("中身");
 
   routes["GET /api/me"] = offline;
   await refocus();
   await waitFor(() =>
-    expect(queryClient.getQueryState(["me"])?.status).toBe("error"),
+    expect(current.client?.getQueryState(["me"])?.status).toBe("error"),
   );
 
   expect(screen.getByText("中身")).toBeVisible();
@@ -84,7 +86,7 @@ test("ログイン後の読み直しに失敗しても、表示中の画面は�
 
 test("ログイン画面のままウィンドウに戻っても、読み込み中にしない", async () => {
   const { fetch } = stubSession();
-  renderWithQuery(<AuthGate>中身</AuthGate>);
+  renderWithSession(<AuthGate>中身</AuthGate>);
   await screen.findByRole("button", { name: /user1@example\.com/ });
   const meCalls = () =>
     fetch.mock.calls.filter(([path]) => path === "/api/me").length;

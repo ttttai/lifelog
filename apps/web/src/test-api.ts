@@ -29,7 +29,8 @@ export function stubApi(routes: Record<string, Handler>) {
 // 仮ログインのAPIを、ログインしている人を覚える形で真似る。
 export function stubSession(email?: string) {
   const session = { email };
-  const me = () => json({ user: { id: "id", email: session.email } });
+  const me = () =>
+    json({ user: { id: `id-${session.email}`, email: session.email } });
   const routes: Record<string, Handler> = {
     "GET /api/me": () =>
       session.email ? me() : apiError("unauthenticated", 401),
