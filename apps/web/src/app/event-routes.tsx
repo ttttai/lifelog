@@ -23,7 +23,9 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
       group={group}
       day={day && isCalendarDate(day) ? day : today}
       draft={draft}
-      kindSwitch={(current) => <AddKindSwitch kind="event" {...current} />}
+      kindSwitch={(current) => (
+        <AddKindSwitch group={group} kind="event" {...current} />
+      )}
       categoryPicker={categoryPicker}
       onCancel={leave}
       onSaved={leave}
