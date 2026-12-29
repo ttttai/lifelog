@@ -147,7 +147,7 @@ test("つながらないことを表示する", async () => {
 ```
 
 - [ ] **Step 2: 失敗を確認する。** Run: `pnpm --filter @lifelog/web test` Expected: `HealthStatus`がないためFAIL
-- [ ] **Step 3: 実装する。** `App`は見出し「LifeLog」と`HealthStatus`だけを表示する。`<html lang="ja">`にする。
+- [ ] **Step 3: 実装する。** `useEffect`は使わず（Task 4でlintのエラーにする）、`load`の結果は`Suspense`と`use`で読む。`App`は見出し「LifeLog」と`HealthStatus`だけを表示する。`<html lang="ja">`にする。
 - [ ] **Step 4: 1つのWorkerで配信する設定を加える。** `apps/api/wrangler.jsonc`の`assets`を次の値にする。
 
 ```jsonc
@@ -171,7 +171,7 @@ test("つながらないことを表示する", async () => {
 **Interfaces:**
 - Produces: `pnpm lint:layers`。違反用のファイルでlintが失敗することを確かめるスクリプト。
 
-守るルールは次の5つ。Biomeの`noRestrictedImports`を、場所ごとの`overrides`で設定する。
+依存の向きのルールは次の5つ。Biomeの`noRestrictedImports`を、場所ごとの`overrides`で設定する。どれも警告ではなくエラーにし、CIでも`pnpm lint`と`pnpm lint:layers`を必ず実行する。
 
 | 場所 | 読み込めないもの |
 | --- | --- |
@@ -181,7 +181,9 @@ test("つながらないことを表示する", async () => {
 | `apps/api/src/modules/<機能>` | ほかの機能のフォルダ |
 | `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` |
 
-- [ ] **Step 1: 上の表の各行に違反ファイルを1つずつ置き、5つともlintが失敗することを期待する`check-layer-rules.mjs`を書く。** 1つでも通れば、そのファイル名を出して終了コード1で終わる。
+加えて、`apps/web`での`useEffect`の直接の使用をエラーにする。`import { useEffect } from "react"`、`React.useEffect`、名前空間や別名での読み込みのどれも対象にする。外部との同期などで必要な場合は、`apps/web/src/lib/effects/`の共通フックだけで使い、理由をコメントで残す。この場所は、必要になるまで作らない。
+
+- [ ] **Step 1: 上の表の各行と`useEffect`の各書き方に違反ファイルを1つずつ置き、すべてでlintが失敗することを期待する`check-layer-rules.mjs`を書く。** 1つでも通れば、そのファイル名を出して終了コード1で終わる。
 - [ ] **Step 2: 失敗を確認する。** Run: `pnpm lint:layers` Expected: 違反がまだ検出されないためFAIL
 - [ ] **Step 3: `biome.json`にルールを加える。** Biomeの設定で表せない行があれば、その行だけ`check-layer-rules.mjs`で読み込み先を調べる。
 - [ ] **Step 4: 成功を確認する。** Run: `pnpm lint && pnpm lint:layers` Expected: どちらもPASS
@@ -218,7 +220,7 @@ for (const path of ["/", "/todos"]) {
   - 作業はissueから始める。親issueの下にsub issueを作り、1つのsub issueを1つのPRにする。
   - PRの本文は「背景」「変更内容」「受け入れ条件」「確認したこと」の4つにし、yomiyasuで推敲する。
   - 画面を変えたPRには画像を、画面の移り変わりがあるPRにはGIFを本文に付ける。画像は`pr-assets`ブランチに置き、本文から参照する。
-  - コードの層と依存の向き（Task 4の表）を守る。
+  - コードの層と依存の向き（Task 4の表）を守る。`apps/web`で`useEffect`を直接使わない。それぞれの理由も書く。
   - レビューは、superpowersのレビュー、PR、Codexのレビュー、指摘への対応の順に進める。Codexとの往復は2回までとし、意見が割れたら利用者が判断する。マージは利用者が行う。
 - [ ] **Step 5: PRのテンプレートに、4つの見出しをこの順で置く。**
 - [ ] **Step 6: 全体を確認する。** Run: `pnpm lint && pnpm lint:layers && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e` Expected: すべてPASS。PRのCIも3つのジョブがすべて成功する。
