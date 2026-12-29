@@ -42,12 +42,18 @@ issueは、それだけ読めば何を作るかが決まる詳しさで書く。
 
 PRでCodexのレビューを受け、指摘に対応する。Codexとの往復は2回までとする。意見が割れたら利用者が判断する。
 
+## コメントの言語
+
+コードのコメントと、issueやPRに書くコメントは日本語にする。
+
 ## 設計
 
 構成とコーディングルールは [docs/coding-rules.md](docs/coding-rules.md) を参照してください。
 
 ## Code Review Rules
 
+- レビューの指摘と要約は日本語で書く。
+- コードのコメントは日本語で書く。
 - `application` と `packages/domain` はHonoやD1に依存させない。
 - `presentation` から `infrastructure` を直接呼び出さず、`application` を経由する。
 - 業務ルールは `packages/domain` に置き、`presentation` と `infrastructure` には書かない。
