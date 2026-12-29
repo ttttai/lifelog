@@ -7,6 +7,7 @@ import {
 } from "@lifelog/domain";
 import { z } from "zod";
 import { checkDraft } from "./check-draft";
+import { newRecordFields } from "./new-record";
 
 const labels: Record<keyof TodoDraft, string> = {
   title: "タイトル",
@@ -56,6 +57,10 @@ const draftFields = z.object({
 const check = checkDraft(checkTodo, todoProblemMessage);
 
 export const todoDraftSchema = draftFields.transform(check);
+
+export const createTodoRequestSchema = draftFields
+  .extend(newRecordFields)
+  .transform(check);
 
 export const updateTodoRequestSchema = draftFields
   .extend({ version: z.int({ error: "読み込み直してください" }) })

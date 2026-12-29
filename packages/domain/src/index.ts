@@ -20,12 +20,15 @@ export {
   type FixedCost,
   type FixedCostRevision,
   fixedCostEntries,
+  isAlreadyChanged,
+  isAsCreated,
   type RevisionContent,
   revisionAt,
   revisionOf,
   sortByDate,
 } from "./account-book/fixed-costs";
 export {
+  hasSameSplit,
   remainingShare,
   type Share,
   SPLIT_METHODS,

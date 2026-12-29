@@ -7,7 +7,7 @@ import { EventTodos } from "../features/todos/event-todos";
 import { useReloadTodos } from "../features/todos/todo-cache";
 import { useEventTodos } from "../features/todos/use-todos";
 import { useToday } from "../lib/use-today";
-import { AddKindSwitch, useAddDraft } from "./add-kind-switch";
+import { AddKindSwitch, useAddDraft, useAddIds } from "./add-kind-switch";
 import { useCategoryPicker } from "./use-category-picker";
 import { useLeave } from "./use-leave";
 import { withGroup } from "./with-group";
@@ -16,6 +16,7 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
   const { day, member } = useSearch({ from: "/events/new" });
   const today = useToday();
   const draft = useAddDraft(group, member);
+  const { ids, takeId } = useAddIds("event");
   const categoryPicker = useCategoryPicker(group);
   const leave = useLeave();
   return (
@@ -23,8 +24,11 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
       group={group}
       day={day && isCalendarDate(day) ? day : today}
       draft={draft}
-      kindSwitch={(current) => <AddKindSwitch kind="event" {...current} />}
+      kindSwitch={(current) => (
+        <AddKindSwitch kind="event" ids={ids} {...current} />
+      )}
       categoryPicker={categoryPicker}
+      takeId={takeId}
       onCancel={leave}
       onSaved={leave}
     />

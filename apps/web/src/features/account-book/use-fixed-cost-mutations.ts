@@ -5,6 +5,7 @@ import {
   type FixedCostEnd,
   type FixedCostsResponse,
   fixedCostSchema,
+  type NewRecord,
 } from "@lifelog/contract";
 import {
   type QueryClient,
@@ -63,14 +64,18 @@ function useFixedCostCache(groupId: string, fixedCostId: string) {
 export function useCreateFixedCost(groupId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (draft: FixedCostDraft) =>
+    mutationFn: (body: NewRecord<FixedCostDraft>) =>
       requestJson(fixedCostsPath(groupId), {
         method: "POST",
-        body: draft,
+        body,
         schema: fixedCostSchema,
       }),
     onSuccess: (created) =>
-      updateFixedCosts(client, groupId, (costs) => [...costs, created]),
+      updateFixedCosts(client, groupId, (costs) => [
+        // 応答が届かなかった保存のやり直しなら、読み直した一覧にもうある。
+        ...costs.filter(({ id }) => id !== created.id),
+        created,
+      ]),
     onError: (error) => {
       if (isNotFound(error)) checkGroup(client);
     },

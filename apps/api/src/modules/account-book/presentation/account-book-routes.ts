@@ -1,6 +1,6 @@
 import {
+  createTransactionRequestSchema,
   dateRangeQuerySchema,
-  transactionDraftSchema,
   updateTransactionRequestSchema,
 } from "@lifelog/contract";
 import { Hono } from "hono";
@@ -31,10 +31,15 @@ export function accountBookRoutes(deps: {
     )
     .post(
       "/:groupId/transactions",
-      validateJson(transactionDraftSchema),
+      validateJson(createTransactionRequestSchema),
       async (c) => {
-        const draft = c.req.valid("json");
-        return c.json(await createTransaction(deps, c.var.access, draft), 201);
+        const input = c.req.valid("json");
+        const { saved, isNew } = await createTransaction(
+          deps,
+          c.var.access,
+          input,
+        );
+        return c.json(saved, isNew ? 201 : 200);
       },
     )
     .get("/:groupId/transactions/:transactionId", async (c) => {

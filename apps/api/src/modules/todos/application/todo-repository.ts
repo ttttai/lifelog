@@ -21,8 +21,15 @@ export interface TodoRepository {
     eventId: string,
   ): Promise<Todo[] | undefined>;
   find(access: GroupAccess, todoId: string): Promise<Todo | undefined>;
-  // メンバーか予定がグループになければ、何も作らずにundefinedを返す。
-  create(access: GroupAccess, draft: TodoDraft): Promise<Todo | undefined>;
+  // idが使われているか、メンバーか予定がグループになければ、
+  // 何も作らずにundefinedを返す。
+  create(
+    access: GroupAccess,
+    todoId: string,
+    draft: TodoDraft,
+  ): Promise<Todo | undefined>;
+  // ほかのグループが、このidを使っているか。
+  isIdTaken(access: GroupAccess, todoId: string): Promise<boolean>;
   // versionが違うか、メンバーか予定がグループになければ、
   // 何も変えずにundefinedを返す。
   update(

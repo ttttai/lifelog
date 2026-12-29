@@ -1,8 +1,8 @@
 import {
   type CompletedTodosResponse,
+  createTodoRequestSchema,
   dateRangeQuerySchema,
   todoCompletionSchema,
-  todoDraftSchema,
   updateTodoRequestSchema,
 } from "@lifelog/contract";
 import { Hono } from "hono";
@@ -63,10 +63,15 @@ export function todoRoutes(deps: { todos: TodoRepository }) {
           await listEventTodos(deps, c.var.access, c.req.param("eventId")),
         ),
       )
-      .post("/:groupId/todos", validateJson(todoDraftSchema), async (c) => {
-        const draft = c.req.valid("json");
-        return c.json(await createTodo(deps, c.var.access, draft), 201);
-      })
+      .post(
+        "/:groupId/todos",
+        validateJson(createTodoRequestSchema),
+        async (c) => {
+          const input = c.req.valid("json");
+          const { saved, isNew } = await createTodo(deps, c.var.access, input);
+          return c.json(saved, isNew ? 201 : 200);
+        },
+      )
       .get("/:groupId/todos/:todoId", async (c) =>
         c.json(await getTodo(deps, c.var.access, c.req.param("todoId"))),
       )

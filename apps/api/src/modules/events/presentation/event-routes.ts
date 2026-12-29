@@ -1,6 +1,6 @@
 import {
+  createEventRequestSchema,
   dateRangeQuerySchema,
-  eventDraftSchema,
   updateEventRequestSchema,
 } from "@lifelog/contract";
 import { Hono } from "hono";
@@ -22,10 +22,15 @@ export function eventRoutes(deps: { events: EventRepository }) {
     .get("/:groupId/events", validateQuery(dateRangeQuerySchema), async (c) =>
       c.json(await listEvents(deps, c.var.access, c.req.valid("query"))),
     )
-    .post("/:groupId/events", validateJson(eventDraftSchema), async (c) => {
-      const draft = c.req.valid("json");
-      return c.json(await createEvent(deps, c.var.access, draft), 201);
-    })
+    .post(
+      "/:groupId/events",
+      validateJson(createEventRequestSchema),
+      async (c) => {
+        const input = c.req.valid("json");
+        const { saved, isNew } = await createEvent(deps, c.var.access, input);
+        return c.json(saved, isNew ? 201 : 200);
+      },
+    )
     .get("/:groupId/events/:eventId", async (c) =>
       c.json(await getEvent(deps, c.var.access, c.req.param("eventId"))),
     )

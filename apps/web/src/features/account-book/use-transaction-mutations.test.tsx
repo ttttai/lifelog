@@ -27,7 +27,10 @@ function Probe() {
   const remove = useDeleteTransaction("g1", "pay");
   return (
     <>
-      <button type="button" onClick={() => create.mutate(draft)}>
+      <button
+        type="button"
+        onClick={() => create.mutate({ ...draft, id: "pay" })}
+      >
         追加
       </button>
       <button

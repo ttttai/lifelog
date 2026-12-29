@@ -17,6 +17,8 @@ type Props = {
   draft: AddDraft;
   kindSwitch: KindSwitch;
   categoryPicker: CategoryPickerSlot;
+  /** 保存する記録の番号。画面を開いている間は変わらない。 */
+  takeId: () => string;
   onCancel: () => void;
   onSaved: (startDate: LocalDate) => void;
 };
@@ -27,6 +29,7 @@ export function AddEventScreen({
   draft,
   kindSwitch,
   categoryPicker,
+  takeId,
   onCancel,
   onSaved,
 }: Props) {
@@ -55,10 +58,13 @@ export function AddEventScreen({
         categoryPicker={categoryPicker}
         header={(draft) => kindSwitch({ draft, saving })}
         onSave={(draft, onError) =>
-          create.mutate(draft, {
-            onSuccess: ({ startDate }) => onSaved(startDate),
-            onError,
-          })
+          create.mutate(
+            { ...draft, id: takeId() },
+            {
+              onSuccess: ({ startDate }) => onSaved(startDate),
+              onError,
+            },
+          )
         }
       />
     </Screen>

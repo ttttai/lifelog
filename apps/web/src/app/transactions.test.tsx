@@ -233,6 +233,7 @@ test("金額とカテゴリだけで、今日の自分の支出を保存でき�
   await findHome();
   expect(sent("POST")).toEqual([
     {
+      id: expect.any(String),
       kind: "expense",
       amount: 850,
       date: "2027-01-14",
@@ -259,6 +260,7 @@ test("収入には、受け取った人だけがあり、分け方はない", as
   await findHome();
   expect(sent("POST")).toEqual([
     {
+      id: expect.any(String),
       kind: "income",
       amount: 260_000,
       date: "2027-01-25",
@@ -288,6 +290,7 @@ test("支出を保存すると開く前の画面に戻り、直接開いてい�
   expect(window.history.length).toBeLessThanOrEqual(length + 1);
   expect(sent("POST")).toEqual([
     {
+      id: expect.any(String),
       kind: "expense",
       amount: 5000,
       date: "2027-03-31",

@@ -65,6 +65,8 @@ export function useFormSheet({ myMemberId }: Group) {
         search: true,
         state: (state) => ({
           ...state,
+          // 下のフォームが覚えている。履歴に残すと、保存した後に「進む」で使ってしまう。
+          addIds: undefined,
           formSheet: { name: next, depth, openerId: myMemberId },
         }),
       });

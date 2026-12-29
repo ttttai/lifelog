@@ -1,9 +1,12 @@
 import type { Group } from "@lifelog/contract";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { SegmentedControl } from "../components/ui/segmented-control";
 import type { AddDraft } from "../lib/add-draft";
 import { useSession } from "../lib/session";
+
+/** 種類ごとの、追加する記録の番号。 */
+type AddIds = Partial<Record<AddKind, string>>;
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -11,6 +14,8 @@ declare module "@tanstack/react-router" {
     addDraft?: Partial<Pick<AddDraft, "memberId" | "transactionDate">>;
     /** 切り替える前に入力したものの、セッションのaddDraftsでのキー。 */
     draftKey?: string;
+    /** 種類を切り替える前に決めた、記録の番号。 */
+    addIds?: AddIds;
     /** 切り替えて開いた。フォーカスを、見出しではなく切り替えに置く。 */
     switchedKind?: true;
   }
@@ -23,15 +28,18 @@ const KINDS = [
   { value: "income", label: "収入", to: "/transactions/new" },
 ] as const;
 
+type AddKind = (typeof KINDS)[number]["value"];
+
 type Props = {
-  kind: (typeof KINDS)[number]["value"];
+  kind: AddKind;
+  ids: AddIds;
   /** 今の種類にある入力だけ。 */
   draft: Partial<AddDraft>;
   saving: boolean;
 };
 
 /** 追加するものの切り替え。戻るボタンで切り替えをたどらないように、履歴は置き換える。 */
-export function AddKindSwitch({ kind, draft, saving }: Props) {
+export function AddKindSwitch({ kind, ids, draft, saving }: Props) {
   const navigate = useNavigate();
   const { addDrafts } = useSession();
   const draftKey = useLocation({ select: ({ state }) => state.draftKey });
@@ -74,6 +82,7 @@ export function AddKindSwitch({ kind, draft, saving }: Props) {
             state: ({ addDraft }) => ({
               addDraft,
               draftKey: nextKey,
+              addIds: ids,
               switchedKind: true,
             }),
             replace: true,
@@ -102,5 +111,28 @@ export function useAddDraft(group: Group, member?: string): AddDraft {
     transactionDate,
     // 知らないメンバーは、カレンダーと同じく全体として扱う。
     memberId: group.members.find(({ id }) => id === memberId)?.id ?? null,
+  };
+}
+
+/**
+ * 追加する記録の番号。応答が届かずに保存し直しても重複しないように、画面を
+ * 開いている間は変えない。ほかの種類から戻っても、前にその種類で使ったものになる。
+ */
+export function useAddIds(kind: AddKind) {
+  const { history } = useRouter();
+  const handed = useLocation({ select: ({ state }) => state.addIds });
+  const [id] = useState(() => handed?.[kind] ?? crypto.randomUUID());
+  const [ids] = useState((): AddIds => ({ ...handed, [kind]: id }));
+  return {
+    ids,
+    /** 保存を始めるときに呼ぶ。 */
+    takeId() {
+      // 保存した後に「進む」で開き直したとき、同じ番号で上書きしないように、履歴からは外す。
+      const { href, state } = history.location;
+      if (state.addIds) {
+        history.replace(href, { ...state, addIds: undefined });
+      }
+      return id;
+    },
   };
 }

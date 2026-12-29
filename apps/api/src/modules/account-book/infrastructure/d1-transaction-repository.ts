@@ -6,15 +6,28 @@ import {
   type TransactionDraft,
   type TransactionKind,
 } from "@lifelog/contract";
-import { and, asc, between, eq, exists, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  between,
+  eq,
+  exists,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { Clock } from "../../../shared/application/clock";
-import type { IdGenerator } from "../../../shared/application/id-generator";
 import {
   memberInGroup,
   selectableCategory,
 } from "../../../shared/infrastructure/group-references";
 import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
+import {
+  isIdInOtherGroup,
+  recordWithId,
+} from "../../../shared/infrastructure/record-id";
 import {
   categories,
   memberships,
@@ -68,7 +81,7 @@ function toTransactions(rows: Row[], shareRows: ShareRow[]): Transaction[] {
 
 export function createD1TransactionRepository(
   db: D1Database,
-  deps: { clock: Clock; ids: IdGenerator },
+  deps: { clock: Clock },
 ): TransactionRepository {
   const orm = drizzle(db);
   const byId = (groupId: string, transactionId: string) =>
@@ -173,51 +186,71 @@ export function createD1TransactionRepository(
           .orderBy(asc(memberships.createdAt), asc(memberships.id));
         return rows.map(({ id }) => id);
       }),
-    create: (access, draft, shares) =>
+    create: (access, transactionId, draft, shares) =>
       withDbErrorLog(FAILED, async () => {
         const { groupId } = access;
-        const id = deps.ids.next();
-        const created = byId(groupId, id);
-        const [, , rows, shareRows] = await orm.batch([
-          orm.insert(transactions).select(
+        const target = byId(groupId, transactionId);
+        // 前からある支出には必ず負担額があるので、いま作ったものだけに足せる。
+        const justCreated = and(
+          target,
+          eq(transactions.kind, draft.kind),
+          notExists(
             orm
-              .select({
-                id: sql`${id}`.as("id"),
-                groupId: sql`${groupId}`.as("group_id"),
-                kind: sql`${draft.kind}`.as("kind"),
-                memberId: sql`${receiverOf(draft)}`.as("member_id"),
-                categoryId: sql`${draft.categoryId}`.as("category_id"),
-                amount: sql`${draft.amount}`.as("amount"),
-                date: sql`${draft.date}`.as("date"),
-                splitMethod: sql`${splitMethodOf(draft)}`.as("split_method"),
-                note: sql`${draft.note}`.as("note"),
-                createdAt: sql`${deps.clock.now().toISOString()}`.as(
-                  "created_at",
-                ),
-                version: sql`1`.as("version"),
-              })
-              .from(sql`(SELECT 1)`)
-              // 書き込みと同じ文に入れて、確認した後に変わらないようにする。
-              .where(
-                and(
-                  receiverInGroup(groupId, draft),
-                  exists(
-                    selectableCategory(
-                      orm,
-                      groupId,
-                      draft.kind,
-                      draft.categoryId,
+              .select()
+              .from(transactionShares)
+              .where(eq(transactionShares.transactionId, transactionId)),
+          ),
+        );
+        const [inserted, , rows, shareRows] = await orm.batch([
+          orm
+            .insert(transactions)
+            .select(
+              orm
+                .select({
+                  id: sql`${transactionId}`.as("id"),
+                  groupId: sql`${groupId}`.as("group_id"),
+                  kind: sql`${draft.kind}`.as("kind"),
+                  memberId: sql`${receiverOf(draft)}`.as("member_id"),
+                  categoryId: sql`${draft.categoryId}`.as("category_id"),
+                  amount: sql`${draft.amount}`.as("amount"),
+                  date: sql`${draft.date}`.as("date"),
+                  splitMethod: sql`${splitMethodOf(draft)}`.as("split_method"),
+                  note: sql`${draft.note}`.as("note"),
+                  createdAt: sql`${deps.clock.now().toISOString()}`.as(
+                    "created_at",
+                  ),
+                  version: sql`1`.as("version"),
+                })
+                .from(sql`(SELECT 1)`)
+                // 書き込みと同じ文に入れて、確認した後に変わらないようにする。
+                .where(
+                  and(
+                    notExists(recordWithId(orm, transactions, transactionId)),
+                    receiverInGroup(groupId, draft),
+                    exists(
+                      selectableCategory(
+                        orm,
+                        groupId,
+                        draft.kind,
+                        draft.categoryId,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ),
-          insertShares(groupId, id, shares, created),
-          select(created),
-          selectShares(created),
+            )
+            .returning({ id: transactions.id }),
+          insertShares(groupId, transactionId, shares, justCreated),
+          select(target),
+          selectShares(target),
         ]);
-        return toTransactions(rows, shareRows)[0];
+        return inserted.length > 0
+          ? toTransactions(rows, shareRows)[0]
+          : undefined;
       }),
+    isIdTaken: (access, transactionId) =>
+      withDbErrorLog(FAILED, () =>
+        isIdInOtherGroup(orm, transactions, transactionId, access.groupId),
+      ),
     update: (access, transactionId, version, draft, shares) =>
       withDbErrorLog(FAILED, async () => {
         const { groupId } = access;
