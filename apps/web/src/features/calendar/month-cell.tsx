@@ -7,9 +7,11 @@ type Props = {
   weekday: number;
   inMonth: boolean;
   isToday: boolean;
+  /** この日にあるものの名前。読み上げに使う。 */
+  labels: string[];
 };
 
-export function MonthCell({ date, weekday, inMonth, isToday }: Props) {
+export function MonthCell({ date, weekday, inMonth, isToday, labels }: Props) {
   const holiday = holidayName(date);
 
   return (
@@ -31,6 +33,9 @@ export function MonthCell({ date, weekday, inMonth, isToday }: Props) {
           {Number(date.slice(8))}
         </time>
         {holiday && <span className="sr-only">{holiday}</span>}
+        {labels.length > 0 && (
+          <span className="sr-only">{labels.join("、")}</span>
+        )}
       </div>
     </td>
   );

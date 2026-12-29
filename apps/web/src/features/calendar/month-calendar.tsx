@@ -4,23 +4,33 @@ import {
   toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
+import { useState } from "react";
 import { cn } from "../../lib/cn";
+import type { CalendarItem } from "./calendar-item";
 import { MonthCell } from "./month-cell";
 import { monthLabel } from "./month-heading";
+import { observeLanes } from "./observe-lanes";
+import { WeekItems } from "./week-items";
+import { compareItems } from "./week-lanes";
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
 type Props = {
   month: YearMonth;
   today: LocalDate;
+  items: CalendarItem[];
 };
 
 // 置かれた場所の高さいっぱいに広がり、6週で等分する。
-export function MonthCalendar({ month, today }: Props) {
+export function MonthCalendar({ month, today, items }: Props) {
+  const [lanes, setLanes] = useState(0);
+  // 描くたびに測り直さないように、同じ関数を渡し続ける。
+  const [measure] = useState(() => observeLanes(setLanes));
   const dates = monthGrid(month);
   const weeks = Array.from({ length: 6 }, (_, week) =>
     dates.slice(week * 7, (week + 1) * 7),
   );
+  const sorted = [...items].sort(compareItems);
 
   return (
     <div className="relative min-h-0 flex-1 [--weekday-row:1.25rem] [container-type:size] md:[--weekday-row:1.5rem]">
@@ -58,12 +68,37 @@ export function MonthCalendar({ month, today }: Props) {
                   weekday={weekday}
                   inMonth={toYearMonth(date) === month}
                   isToday={date === today}
+                  labels={sorted
+                    .filter(
+                      ({ startDate, endDate }) =>
+                        startDate <= date && endDate >= date,
+                    )
+                    .map(({ label }) => label)}
                 />
               ))}
             </tr>
           ))}
         </tbody>
       </table>
+      {/* マスの大きさに関わらないように、表の外に重ねる。名前の読み上げはマスで行い、
+          スワイプとタップは下の表に届ける。 */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-(--weekday-row) bottom-0 grid grid-rows-6 overflow-hidden"
+      >
+        {weeks.map((week, index) => (
+          <WeekItems
+            // 月が変わっても要素を使い回し、測り直しを減らす。
+            // biome-ignore lint/suspicious/noArrayIndexKey: 週はいつも6つで、並べ替えない
+            key={index}
+            ref={index === 0 ? measure : undefined}
+            month={month}
+            dates={week}
+            items={items}
+            lanes={lanes}
+          />
+        ))}
+      </div>
     </div>
   );
 }
