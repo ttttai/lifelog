@@ -16,6 +16,7 @@ import { verifyGroupAccess } from "../src/shared/application/group-access";
 import { createD1MembershipLookup } from "../src/shared/infrastructure/d1-group-access";
 import { randomIdGenerator } from "../src/shared/infrastructure/random-id-generator";
 import { systemClock } from "../src/shared/infrastructure/system-clock";
+import { interruptBefore } from "./interrupt-before";
 import { send } from "./send";
 
 const USER1 = "lifelog_local_user=user1%40example.com";
@@ -148,32 +149,6 @@ const memberRefused = {
 const splitRefused = {
   path: "split",
   message: "この分け方は使えません。選び直してください",
-};
-
-/** startで始まる文を含む書き込みの直前に、ほかの操作を割り込ませる。 */
-const interruptBefore = (start: string, run: () => unknown) => {
-  let armed = false;
-  return new Proxy(env.DB, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (sql: string) => {
-          if (sql.startsWith(start)) armed = true;
-          return target.prepare(sql);
-        };
-      }
-      if (key === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          if (armed) {
-            armed = false;
-            await run();
-          }
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
 };
 
 /** 支出を読む最初の問い合わせの直後に、ほかの操作を割り込ませる。 */

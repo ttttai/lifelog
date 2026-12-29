@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { createD1FixedCostRepository } from "./modules/account-book/infrastructure/d1-fixed-cost-repository";
 import { createD1TransactionRepository } from "./modules/account-book/infrastructure/d1-transaction-repository";
 import { createD1UserRepository } from "./modules/auth/infrastructure/d1-user-repository";
 import { createD1CategoryRepository } from "./modules/categories/infrastructure/d1-category-repository";
@@ -44,6 +45,9 @@ export default {
       }),
       transactions: createD1TransactionRepository(env.DB, {
         clock: systemClock,
+        ids: randomIdGenerator,
+      }),
+      fixedCosts: createD1FixedCostRepository(env.DB, {
         ids: randomIdGenerator,
       }),
       clock: systemClock,

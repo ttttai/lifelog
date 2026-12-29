@@ -13,11 +13,14 @@ export const fieldError = (
   reason: TransactionProblem,
 ) => ({ path, message: transactionProblemMessage(path, reason) });
 
-/** 保存できなかったときに、どの項目が原因かを読み直して調べる。 */
+/**
+ * 保存できなかったときに、どの項目が原因かを読み直して調べる。
+ * カテゴリ、払う人、分け方の決まりは同じなので、固定費でも使う。
+ */
 export async function transactionRefusal(
   deps: { transactions: TransactionRepository },
   access: GroupAccess,
-  draft: TransactionDraft,
+  draft: Pick<TransactionDraft, "kind" | "memberId" | "categoryId">,
   known: {
     splitRefused: boolean;
     /** もともと付いているカテゴリは、原因にならない。 */

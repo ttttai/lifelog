@@ -254,3 +254,93 @@ export const transactionShares = sqliteTable(
     }),
   ],
 );
+
+export const fixedCosts = sqliteTable(
+  "fixed_costs",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id),
+    name: text("name").notNull(),
+    // 最後の月。nullは終わりなし。月は`YYYY-MM`で持つ。
+    endMonth: text("end_month"),
+    version: integer("version").notNull().default(1),
+  },
+  // 変更の履歴が、グループの番号と組で固定費を参照する。
+  (table) => [unique().on(table.groupId, table.id)],
+);
+
+// 固定費の内容が、何月からどう変わったか。最初の行が、始まる月になる。
+export const fixedCostRevisions = sqliteTable(
+  "fixed_cost_revisions",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id").notNull(),
+    fixedCostId: text("fixed_cost_id").notNull(),
+    effectiveMonth: text("effective_month").notNull(),
+    amount: integer("amount").notNull(),
+    categoryId: text("category_id").notNull(),
+    // いつもexpense。支出のカテゴリだけを指せるように、参照する組に入れる。
+    categoryKind: text("category_kind", { enum: ["expense"] })
+      .notNull()
+      .default("expense"),
+    // 払う人。
+    memberId: text("member_id").notNull(),
+    splitMethod: text("split_method", { enum: SPLIT_METHODS }).notNull(),
+    dayOfMonth: integer("day_of_month").notNull(),
+  },
+  (table) => [
+    check("fixed_cost_revisions_amount", sql`${table.amount} > 0`),
+    check(
+      "fixed_cost_revisions_category_kind",
+      sql`${table.categoryKind} = 'expense'`,
+    ),
+    check(
+      "fixed_cost_revisions_split_method",
+      sql`${table.splitMethod} IN ('single', 'half', 'custom')`,
+    ),
+    check(
+      "fixed_cost_revisions_day_of_month",
+      sql`${table.dayOfMonth} BETWEEN 1 AND 31`,
+    ),
+    unique().on(table.fixedCostId, table.effectiveMonth),
+    // 負担額が、グループの番号と組で変更の履歴を参照する。
+    unique().on(table.groupId, table.id),
+    foreignKey({
+      columns: [table.groupId, table.fixedCostId],
+      foreignColumns: [fixedCosts.groupId, fixedCosts.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.groupId, table.categoryId, table.categoryKind],
+      foreignColumns: [categories.groupId, categories.id, categories.kind],
+    }),
+    foreignKey({
+      columns: [table.groupId, table.memberId],
+      foreignColumns: [memberships.groupId, memberships.id],
+    }),
+  ],
+);
+
+// その内容のときに、誰がいくら負担するか。
+export const fixedCostShares = sqliteTable(
+  "fixed_cost_shares",
+  {
+    groupId: text("group_id").notNull(),
+    revisionId: text("revision_id").notNull(),
+    memberId: text("member_id").notNull(),
+    amount: integer("amount").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.revisionId, table.memberId] }),
+    check("fixed_cost_shares_amount", sql`${table.amount} >= 0`),
+    foreignKey({
+      columns: [table.groupId, table.revisionId],
+      foreignColumns: [fixedCostRevisions.groupId, fixedCostRevisions.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.groupId, table.memberId],
+      foreignColumns: [memberships.groupId, memberships.id],
+    }),
+  ],
+);
