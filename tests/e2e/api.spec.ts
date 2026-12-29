@@ -8,3 +8,15 @@ for (const path of ["/api", "/api/unknown"]) {
     expect(await response?.json()).toEqual({ error: { code: "not_found" } });
   });
 }
+
+test("ローカルでは仮ログインすると自分の情報が返る", async ({ request }) => {
+  const loggedIn = await request.post("/api/local-login", {
+    data: { email: "user1@example.com" },
+  });
+  expect(loggedIn.status()).toBe(200);
+
+  const me = await request.get("/api/me");
+  expect(await me.json()).toMatchObject({
+    user: { email: "user1@example.com" },
+  });
+});

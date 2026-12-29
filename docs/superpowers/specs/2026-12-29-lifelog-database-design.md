@@ -12,8 +12,8 @@
 | --- | --- | --- |
 | 利用者 | `users` | ログインした人。メールアドレスで見分ける |
 | 利用者 | `groups` | 記録を共有する単位 |
-| 利用者 | `memberships` | 誰がどのグループに入っているか。表示名もここに持つ |
-| 利用者 | `invitations` | 招待リンク。期限と、使ったかどうかを持つ |
+| 利用者 | `memberships` | 誰がどのグループに入っているか。表示名と、参加した日時もここに持つ |
+| 利用者 | `invitations` | 招待リンク。作った日時、期限、使った日時、作り直して無効にした日時を持つ |
 | 予定 | `events` | 予定。繰り返しは決まりだけを1件で持つ |
 | 予定 | `todos` | Todo。予定への紐づけは任意 |
 | 家計簿 | `categories` | 支出と収入のカテゴリ |
@@ -22,6 +22,8 @@
 | 固定費 | `fixed_costs` | 「家賃」などの固定費そのもの |
 | 固定費 | `fixed_cost_revisions` | 金額や分け方が、何月からどう変わったか |
 | 固定費 | `fixed_cost_shares` | その内容での、メンバーごとの負担額 |
+
+`users`、`groups`、`memberships`、`invitations` は作成済みです。定義は `apps/api/src/shared/infrastructure/schema.ts`、マイグレーションは `apps/api/migrations` にあります。
 
 ## 記録の例
 

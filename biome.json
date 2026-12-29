@@ -6,7 +6,13 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/*.md", "!**/*.sql", "!tests/layer-rules"]
+    "includes": [
+      "**",
+      "!**/*.md",
+      "!**/*.sql",
+      "!tests/layer-rules",
+      "!apps/api/migrations"
+    ]
   },
   "formatter": {
     "indentStyle": "space"
