@@ -6,8 +6,22 @@ test.use({ timezoneId: "Asia/Tokyo", hasTouch: true });
 
 const NOW = "2027-01-14T03:00:00Z";
 // 同じDBを使うほかのテストの月に出ないように、幅ごとに別の年を使う。
-const inYear = (monthAndDay: string) =>
-  `${test.info().project.name === "mobile" ? 2087 : 2088}-${monthAndDay}`;
+const years: Record<string, number> = {
+  mobile: 2087,
+  desktop: 2088,
+  webkit: 2089,
+};
+const inYear = (monthAndDay: string) => {
+  const year = years[test.info().project.name];
+  if (!year) throw new Error("このプロジェクトで使う年がありません");
+  return `${year}-${monthAndDay}`;
+};
+
+let cleanUp: (() => Promise<void>) | undefined;
+test.afterEach(async () => {
+  await cleanUp?.();
+  cleanUp = undefined;
+});
 
 type Point = { x: number; y: number };
 type Tap = (at: Point) => Promise<void>;
@@ -187,7 +201,7 @@ test("「紐づく予定」をダブルタップしても、開くだけで何�
   page,
 }) => {
   await openCalendar(page, NOW);
-  const removeEvents = await createEvents(
+  cleanUp = await createEvents(
     page,
     Array.from({ length: 8 }, (_, index) => ({
       title: `練習${index}`,
@@ -213,7 +227,6 @@ test("「紐づく予定」をダブルタップしても、開くだけで何�
       await page.waitForTimeout(500);
     });
   }
-  await removeEvents();
 });
 
 test("日付をダブルタップしても、1日の詳細を開くだけになる", async ({
@@ -223,7 +236,7 @@ test("日付をダブルタップしても、1日の詳細を開くだけにな�
   await openCalendar(page, NOW, `/?month=${month}`);
   // 予定が多い日は、シートが高くなり、日付の上に行が重なる。
   const busy = [`${month}-21`, `${month}-28`];
-  const removeEvents = await createEvents(
+  cleanUp = await createEvents(
     page,
     busy.flatMap((startDate) =>
       Array.from({ length: 10 }, (_, index) => ({
@@ -268,7 +281,6 @@ test("日付をダブルタップしても、1日の詳細を開くだけにな�
   // 行の上も、外側も、確かめられている。
   expect(rows).toBeGreaterThan(0);
   expect(backdrops).toBeGreaterThan(0);
-  await removeEvents();
 });
 
 test("開いてすぐでも、離れた場所とキーボードの操作は受け付ける", async ({

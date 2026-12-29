@@ -13,7 +13,7 @@ const chromium = (width: number, height: number) => ({
   viewport: { width, height },
 });
 
-// iPhoneと同じWebKitで、カレンダーの大きさを確かめる。手元ではブラウザの追加が要るので、CIだけで動かす。
+// iPhoneと同じWebKitで、カレンダーの大きさ、ダブルタップ、日付の欄を確かめる。手元ではブラウザの追加が要るので、CIだけで動かす。
 const webkit = (
   name: string,
   testMatch: string | string[],
@@ -37,6 +37,8 @@ const webkitCalendar = webkit("webkit", [
   "**/day-sheet.spec.ts",
   "**/calendar-keyboard.spec.ts",
   "**/segmented-control.spec.ts",
+  "**/double-tap.spec.ts",
+  "**/large-text.spec.ts",
 ]);
 const webkitSwitches = webkit("webkit-switches", SWITCHES, ["switches"]);
 

@@ -22,7 +22,12 @@ const clipped = (page: Page) =>
             "flex: none; width: max-content; max-width: none";
           const needed = field.getBoundingClientRect().width;
           field.style.cssText = cssText;
-          return width < needed - 0.5 || field.scrollWidth > field.clientWidth;
+          // 日付の欄がないブラウザでは、ふつうの文字の欄になり、scrollWidthだけでわかる。
+          const isPlainText = field.type === "text";
+          return (
+            (!isPlainText && width < needed - 0.5) ||
+            field.scrollWidth > field.clientWidth
+          );
         })
         .map(({ name, ariaLabel }) => name || ariaLabel),
     );
