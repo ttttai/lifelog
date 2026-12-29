@@ -40,7 +40,7 @@ const notice = () => screen.queryByText("保存しました");
 
 async function saveGroupName() {
   const view = renderAt("/settings");
-  view.routes["PATCH /api/groups/g1"] = () => json(renamed);
+  view.routes["PATCH /api/groups/g1"] = saveRenamed(view.session);
   await heading("設定");
   await view.user.click(screen.getByRole("link", { name: /メンバーと招待/ }));
   await view.user.click(
@@ -61,6 +61,13 @@ const renamed: Group = {
     { id: "m2", displayName: "はなこ", color: "rose" },
   ],
 };
+
+// 保存した内容を、読み直したときにも返す。
+const saveRenamed =
+  (session: ReturnType<typeof stubSession>["session"]) => () => {
+    session.group = renamed;
+    return json(renamed);
+  };
 
 test("メニューはカレンダーと設定で、今の画面に印が付く", async () => {
   const { user } = renderAt("/");
@@ -179,8 +186,8 @@ test("表示名を保存すると設定に戻って伝え、どの画面も新�
 });
 
 test("保存した後にほかの画面へ移ると、「保存しました」は残らない", async () => {
-  const { routes, user } = renderAt("/settings/display-name");
-  routes["PATCH /api/groups/g1/members/me"] = () => json(renamed);
+  const { session, routes, user } = renderAt("/settings/display-name");
+  routes["PATCH /api/groups/g1/members/me"] = saveRenamed(session);
   await heading("表示名");
   await user.click(save());
   await heading("設定");
@@ -327,7 +334,7 @@ test("送っている間は、2回押しても1回しか送らない", async () 
 });
 
 test("送っている間に戻ったら、後で届いても画面を移さず、名前は反映する", async () => {
-  const { routes, user } = renderAt("/settings/display-name");
+  const { session, routes, user } = renderAt("/settings/display-name");
   let respond: (response: Response) => void = () => {};
   routes["PATCH /api/groups/g1/members/me"] = () =>
     new Promise((resolve) => {
@@ -339,6 +346,7 @@ test("送っている間に戻ったら、後で届いても画面を移さず�
   await user.click(await screen.findByRole("link", { name: /メンバーと招待/ }));
   await heading("メンバーと招待");
 
+  session.group = renamed;
   respond(json(renamed));
 
   expect(await screen.findByText("たろすけ")).toBeVisible();
@@ -384,8 +392,8 @@ test("メニューで離れて戻っても、「保存しました」は出な�
 });
 
 test("知らせる枠は入力の画面からあり、中身だけが変わる", async () => {
-  const { routes, user } = renderAt("/settings/display-name");
-  routes["PATCH /api/groups/g1/members/me"] = () => json(renamed);
+  const { session, routes, user } = renderAt("/settings/display-name");
+  routes["PATCH /api/groups/g1/members/me"] = saveRenamed(session);
   await heading("表示名");
   const region = screen.getByRole("status");
   expect(region).toBeEmptyDOMElement();
@@ -398,8 +406,8 @@ test("知らせる枠は入力の画面からあり、中身だけが変わる",
 });
 
 test("保存した後に戻っても、入力の画面は開かない", async () => {
-  const { routes, user } = renderAt("/");
-  routes["PATCH /api/groups/g1/members/me"] = () => json(renamed);
+  const { session, routes, user } = renderAt("/");
+  routes["PATCH /api/groups/g1/members/me"] = saveRenamed(session);
   await heading("ふたりの家");
   await user.click(menuLink("設定"));
   await user.click(await screen.findByRole("link", { name: /表示名/ }));
@@ -413,7 +421,7 @@ test("保存した後に戻っても、入力の画面は開かない", async ()
   ).not.toBeInTheDocument();
   await travel(-1);
 
-  expect(await heading("ふたりの家")).toBeVisible();
+  expect(await heading("新しい家")).toBeVisible();
 });
 
 test.each([
@@ -428,8 +436,8 @@ test.each([
 });
 
 test("画面を移ると、新しい画面の見出しに移る", async () => {
-  const { routes, user } = renderAt("/");
-  routes["PATCH /api/groups/g1/members/me"] = () => json(renamed);
+  const { session, routes, user } = renderAt("/");
+  routes["PATCH /api/groups/g1/members/me"] = saveRenamed(session);
   await heading("ふたりの家");
   const focused = async (name: string) => {
     const target = await heading(name);
@@ -458,4 +466,42 @@ test("見つからない画面からの移動でも、見出しに移る", async
 
   const target = await heading("ふたりの家");
   await waitFor(() => expect(target).toHaveFocus());
+});
+
+test("先に送った保存の応答が後から届いても、変えた名前は元に戻らない", async () => {
+  const { session, routes, user } = renderAt("/settings/display-name");
+  let answerFirst = (_: Response) => {};
+  await heading("表示名");
+  routes["PATCH /api/groups/g1/members/me"] = () => {
+    session.group = { ...sampleGroup, members: renamed.members };
+    return new Promise((resolve) => {
+      answerFirst = resolve;
+    });
+  };
+  await user.click(save());
+  const staleGroup = session.group;
+  await user.click(screen.getByRole("link", { name: "戻る" }));
+  await user.click(await screen.findByRole("link", { name: /メンバーと招待/ }));
+  await user.click(await screen.findByRole("link", { name: /グループ名/ }));
+  await heading("グループ名");
+  routes["PATCH /api/groups/g1"] = () => {
+    // DBには両方とも保存できている。
+    session.group = renamed;
+    return json(renamed);
+  };
+  await user.click(save());
+  await heading("メンバーと招待");
+
+  await act(async () => {
+    answerFirst(json(staleGroup));
+    // 古い内容がキャッシュに入るところまで進める。
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  await waitFor(() =>
+    expect(screen.getByRole("link", { name: /グループ名/ })).toHaveTextContent(
+      "新しい家",
+    ),
+  );
+  expect(screen.getByText("たろすけ")).toBeVisible();
 });
