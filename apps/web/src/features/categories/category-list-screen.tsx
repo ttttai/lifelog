@@ -1,0 +1,202 @@
+import type { Category, CategoryKind, Group } from "@lifelog/contract";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useId, useState } from "react";
+import { flushSync } from "react-dom";
+import { ItemLoading } from "../../components/item-placeholders";
+import { LoadErrorNotice } from "../../components/load-error";
+import { Screen } from "../../components/screen";
+import {
+  BackLink,
+  headerActionClass,
+  SubHeader,
+} from "../../components/sub-header";
+import { buttonVariants } from "../../components/ui/button";
+import { hasFailed } from "../../lib/query-client";
+import { useRepeatedTap } from "../../lib/use-repeated-tap";
+import { moveShown } from "./category-list";
+import { categoriesQuery } from "./category-queries";
+import { CategoryRow } from "./category-row";
+import { createRowFocus } from "./row-focus";
+import { useCategoryChanges } from "./use-category-changes";
+import { useRowDrag } from "./use-row-drag";
+
+const ADD = "カテゴリを追加";
+
+export function CategoryListScreen({
+  group,
+  kind,
+}: {
+  group: Group;
+  kind: CategoryKind;
+}) {
+  const query = useQuery(categoriesQuery(group.id, kind));
+  const changes = useCategoryChanges(group.id, kind, query.data?.categories);
+  // 動かした結果などの読み上げ。
+  const [message, setMessage] = useState("");
+  const [focus] = useState(createRowFocus);
+  const repeatedTap = useRepeatedTap();
+  const helpId = useId();
+
+  const move = (categories: Category[], from: number, to: number) => {
+    const shown = categories.filter(({ hidden }) => !hidden);
+    const moved = shown[from];
+    if (!moved || to < 0 || to >= shown.length) return;
+    const categoryIds = moveShown(categories, from, to).map(({ id }) => id);
+    changes.change({ type: "order", categoryIds }, () => setMessage(""));
+    // すぐに描き直し、続けて押した分は動かした後の並びから数える。
+    flushSync(() =>
+      setMessage(`${moved.name}を${shown.length}件中${to + 1}番目に移しました`),
+    );
+    focus.showRow(`handle:${moved.id}`);
+  };
+  const toggle = ({ id, name, hidden }: Category) => {
+    if (repeatedTap.isRepeated(id)) return;
+    repeatedTap.remember(id);
+    changes.change(
+      { type: "visibility", categoryId: id, hidden: !hidden },
+      () => setMessage(""),
+    );
+    flushSync(() =>
+      setMessage(`${name}を${hidden ? "表示" : "非表示に"}しました`),
+    );
+  };
+
+  const drag = useRowDrag<Category>({
+    onDrop: move,
+    onCancel: () => setMessage("並び替えをやめました"),
+  });
+  const categories = drag.current?.rows ?? changes.categories;
+  const shown = categories?.filter(({ hidden }) => !hidden) ?? [];
+  const hidden = categories?.filter(({ hidden }) => hidden) ?? [];
+  const isEmpty = categories?.length === 0;
+  const loadFailed = hasFailed(query);
+
+  const rowProps = (category: Category) => ({
+    category,
+    linkRef: focus.ref(`link:${category.id}`),
+    toggleRef: focus.ref(`toggle:${category.id}`),
+    onToggle: () => toggle(category),
+  });
+
+  return (
+    <Screen
+      ref={focus.screenRef}
+      className="px-5 pt-1"
+      onClickCapture={repeatedTap.onClickCapture}
+    >
+      <SubHeader
+        title="カテゴリ"
+        leading={<BackLink to="/settings" />}
+        action={
+          // 1件もなければ、下のボタンだけにする。
+          !isEmpty && (
+            <Link
+              to="/settings/categories/new"
+              aria-label={ADD}
+              className={headerActionClass}
+            >
+              追加
+            </Link>
+          )
+        }
+      />
+      <p role="status" className="sr-only">
+        {message}
+      </p>
+      {!categories && (
+        <ItemLoading
+          failureMessage="カテゴリを読み込めませんでした"
+          failed={loadFailed}
+          retrying={query.isFetching}
+          onRetry={() => query.refetch()}
+        />
+      )}
+      {isEmpty && (
+        <div className="flex flex-1 flex-col items-center justify-center gap-5">
+          <p className="text-center text-sm text-balance text-sub">
+            予定に付けるカテゴリを作ると、カレンダーを色で見分けられます
+          </p>
+          <Link
+            ref={focus.ref("add")}
+            to="/settings/categories/new"
+            className={buttonVariants()}
+          >
+            {ADD}
+          </Link>
+        </div>
+      )}
+      {categories && !isEmpty && (
+        <>
+          <p id={helpId} hidden>
+            上下の矢印キーでも動かせます
+          </p>
+          {shown.length > 0 && (
+            <ul className="mt-2">
+              {shown.map((category, index) => (
+                <CategoryRow
+                  key={category.id}
+                  {...rowProps(category)}
+                  handle={{
+                    ref: focus.ref(
+                      `handle:${category.id}`,
+                      `toggle:${category.id}`,
+                    ),
+                    descriptionId: helpId,
+                    onPointerDown: (event) =>
+                      drag.start(event, categories, index),
+                    onMove: (by) => {
+                      if (!drag.current) move(categories, index, index + by);
+                    },
+                  }}
+                  dragging={
+                    drag.current &&
+                    (drag.current.from === index ? "self" : "other")
+                  }
+                  style={drag.styleOf(index)}
+                />
+              ))}
+            </ul>
+          )}
+          {hidden.length > 0 && (
+            <section aria-labelledby={`${helpId}-hidden`}>
+              <h2
+                id={`${helpId}-hidden`}
+                className="mt-6 text-xs font-bold text-sub"
+              >
+                非表示のカテゴリ
+              </h2>
+              <ul>
+                {hidden.map((category) => (
+                  <CategoryRow key={category.id} {...rowProps(category)} />
+                ))}
+              </ul>
+            </section>
+          )}
+          <p className="my-4 text-xs/[17px] text-pretty text-sub">
+            左の印を持って動かすと並び替え、名前をタップすると名前と色を変えられます。非表示にしても、付けてある予定は残ります。
+          </p>
+          {/* 長い一覧の途中でも見え、最後までスクロールすれば行に重ならない。 */}
+          <div className="sticky bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 mt-auto flex flex-col gap-2">
+            {loadFailed && (
+              <LoadErrorNotice
+                retrying={query.isFetching}
+                onRetry={() => query.refetch()}
+                buttonRef={focus.ref("retry")}
+                className="static w-full"
+              />
+            )}
+            {changes.failure && (
+              <p
+                role="alert"
+                className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-danger shadow-lg"
+              >
+                {changes.failure}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+    </Screen>
+  );
+}

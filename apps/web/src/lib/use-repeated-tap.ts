@@ -46,7 +46,7 @@ export function ignoreRepeatedTap(event: MouseEvent) {
  */
 export function useRepeatedTap() {
   const current = useRef<Tap>(undefined);
-  const removed = useRef<Tap & { todoId: string }>(undefined);
+  const removed = useRef<Tap & { id: string }>(undefined);
 
   return {
     /** 一覧に付ける。チェックが変わる前に、押した場所を覚える。 */
@@ -54,11 +54,11 @@ export function useRepeatedTap() {
       current.current = tapOf(event);
     },
     /** 行が消えるか移る操作をしたら呼ぶ。 */
-    remember: (todoId: string) => {
-      removed.current = current.current && { ...current.current, todoId };
+    remember: (id: string) => {
+      removed.current = current.current && { ...current.current, id };
     },
-    isRepeated: (todoId: string) =>
-      removed.current?.todoId !== todoId &&
+    isRepeated: (id: string) =>
+      removed.current?.id !== id &&
       isSamePlace(current.current, removed.current),
   };
 }

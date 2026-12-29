@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const BASE_URL = "http://localhost:8787";
 const SETTINGS = "**/settings.spec.ts";
+const CATEGORIES = "**/categories.spec.ts";
 const INVITATION = "**/invitation.spec.ts";
 const SWITCHES = "**/calendar-switches.spec.ts";
 
@@ -46,12 +47,12 @@ export default defineConfig({
   projects: [
     {
       name: "mobile",
-      testIgnore: [SETTINGS, INVITATION, SWITCHES],
+      testIgnore: [SETTINGS, CATEGORIES, INVITATION, SWITCHES],
       use: chromium(375, 812),
     },
     {
       name: "desktop",
-      testIgnore: [SETTINGS, INVITATION, SWITCHES],
+      testIgnore: [SETTINGS, CATEGORIES, INVITATION, SWITCHES],
       use: chromium(1280, 800),
     },
     ...webkitCalendar,
@@ -67,6 +68,18 @@ export default defineConfig({
       dependencies: ["mobile-settings"],
       use: chromium(1280, 800),
     },
+    // 並び替えは、その間に同じグループにカテゴリが増えると断られるので、幅ごとに順番に実行する。
+    {
+      name: "mobile-categories",
+      testMatch: CATEGORIES,
+      use: chromium(375, 812),
+    },
+    {
+      name: "desktop-categories",
+      testMatch: CATEGORIES,
+      dependencies: ["mobile-categories"],
+      use: chromium(1280, 800),
+    },
     // 招待のテストはグループを消すので、ほかのテストがすべて終わってから動かす。
     {
       name: "mobile-invitation",
@@ -75,6 +88,7 @@ export default defineConfig({
         "mobile",
         "desktop",
         "desktop-settings",
+        "desktop-categories",
         ...webkitCalendar.map(({ name }) => name),
       ],
       use: chromium(375, 812),

@@ -1,7 +1,7 @@
 import type { Todo } from "@lifelog/contract";
 import { type Ref, useId } from "react";
 import { cn } from "../../lib/cn";
-import { ignoreRepeatedTap } from "./use-repeated-tap";
+import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
 import type { CompletionFailure } from "./use-todo-completion";
 
 // 長いタイトルは1行で省略する。読み上げでは全体を読む。
