@@ -223,6 +223,7 @@ export function TodoListScreen({
                     <TodoRow
                       key={todo.id}
                       checkboxRef={focus.checkboxRef(todo.id)}
+                      linkRef={focus.buttonRef}
                       todo={todo}
                       members={group.members}
                       today={today}

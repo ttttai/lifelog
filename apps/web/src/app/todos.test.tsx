@@ -434,6 +434,25 @@ test("読み直しでフォーカスのある行が消えたら、近い行に�
   expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
 });
 
+test.each([
+  ["削除", null],
+  ["完了に", { ...rent, completedAt: DONE }],
+])(
+  "題名の行にフォーカスがあるときに相手が%sしても、見出しに移る",
+  async (_, changed) => {
+    const { server } = renderAt("/todos");
+    await findCheckbox("家賃を振り込む");
+    screen.getByRole("link", { name: /家賃を振り込む/ }).focus();
+
+    if (changed) server.set("rent", changed);
+    else server.delete("rent");
+    await comeBack();
+    await waitFor(() => expect(rows()).toHaveLength(2));
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  },
+);
+
 test("描き直すだけでは、ほかの所にあるフォーカスは動かない", async () => {
   const { server } = renderAt("/todos");
   await findCheckbox("家賃を振り込む");
