@@ -9,7 +9,7 @@ import { fixedCostsQuery } from "../features/account-book/fixed-cost-queries";
 import { useMonthEntries } from "../features/account-book/use-account-book";
 import { categoriesQuery } from "../features/categories/category-queries";
 import { knownMember } from "../lib/member-owner";
-import { hasFailed } from "../lib/query-client";
+import { hasFailed, refetchAll } from "../lib/query-client";
 import { useToday } from "../lib/use-today";
 import { dayToAdd, shownMonth } from "./calendar-search";
 import { useAccountBookSearch } from "./use-account-book-search";
@@ -86,12 +86,7 @@ export const AccountBook = withGroup(function AccountBook({ group }) {
         failures.length > 0
           ? {
               retrying: failures.some(({ isFetching }) => isFetching),
-              onRetry: async () => {
-                const results = await Promise.all(
-                  failures.map(({ refetch }) => refetch()),
-                );
-                return { isError: results.some(({ isError }) => isError) };
-              },
+              onRetry: () => refetchAll(failures),
             }
           : undefined
       }

@@ -105,7 +105,6 @@ export function CalendarPage({ group }: { group: Group }) {
               <LoadErrorNotice
                 retrying={failures.some(({ isFetching }) => isFetching)}
                 onRetry={() => retry(failures)}
-                className="static w-full"
               />
             )}
             {!search.day && completionNotice}
@@ -130,7 +129,6 @@ export function CalendarPage({ group }: { group: Group }) {
                 <LoadErrorNotice
                   retrying={dayFailures.some(({ isFetching }) => isFetching)}
                   onRetry={() => retry(dayFailures)}
-                  className="static w-full"
                 />
               )}
               {completionNotice}

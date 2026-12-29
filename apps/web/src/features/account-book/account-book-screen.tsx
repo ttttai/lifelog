@@ -199,7 +199,6 @@ export function AccountBookScreen({
             <LoadErrorNotice
               retrying={failure.retrying}
               onRetry={() => retryWithFocus(failure.onRetry, focusHeading)}
-              className="static w-full"
             />
           )}
         </NoticeStack>
