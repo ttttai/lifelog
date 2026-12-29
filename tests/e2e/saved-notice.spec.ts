@@ -201,3 +201,50 @@ test("戻った先を読み込めないことの知らせとも重ならない",
   await expectStacked(card(page), retry);
   await remove();
 });
+
+test("設定から追加しても、下のメニューの上に知らせる", async ({ page }) => {
+  await open(page, "/settings");
+  await hold(page);
+  await page.getByRole("link", { name: "追加", exact: true }).click();
+  await page.getByLabel("予定名").fill("美容院");
+  await page.getByLabel("開始日").fill(`${year()}-10-20`);
+  const remove = await save(page, "/events");
+
+  await expect(card(page)).toHaveText(
+    `カレンダーの${year()}年10月20日に保存しました`,
+  );
+  await expectFits(page);
+  if (test.info().project.name === "mobile") {
+    await expectStacked(card(page), page.getByRole("navigation"));
+  }
+  await remove();
+});
+
+test("知らせが出ている間に1日の詳細を閉じても、ほかの知らせとメニューの上に残る", async ({
+  page,
+}) => {
+  await open(page, `/?month=${year()}-10&day=${year()}-10-14`);
+  await hold(page);
+  await page.getByRole("link", { name: "＋ この日に追加" }).click();
+  await page.getByLabel("予定名").fill("美容院");
+  await page.getByLabel("開始日").fill(`${year()}-10-20`);
+  await page.route(/\/events\?|\/todos\/due\?/, (route) => route.abort());
+  const remove = await save(page, "/events");
+  await expect(
+    page.getByRole("dialog").locator(".animate-notice"),
+  ).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(card(page)).toBeVisible();
+  const retry = button(page, /もう一度試す/);
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+  const isMobile = test.info().project.name === "mobile";
+  await expectStacked(
+    card(page),
+    retry,
+    ...(isMobile ? [page.getByRole("navigation")] : []),
+  );
+  await expectFits(page);
+  await remove();
+});

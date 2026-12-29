@@ -1,7 +1,6 @@
 import {
-  addDays,
-  addMonths,
   amountFor,
+  dateInMonth,
   type Event,
   type FixedCost,
   fixedCostEntries,
@@ -10,15 +9,16 @@ import {
   occurrencesBetween,
   type Todo,
   type Transaction,
-  toYearMonth,
+  type YearMonth,
 } from "@lifelog/contract";
 import { fixedCostSections } from "../features/account-book/fixed-cost-items";
 import { fullDateLabel } from "../lib/date-label";
-import { isShownFor, ownerName } from "../lib/member-owner";
+import { isShownFor, knownMember, ownerName } from "../lib/member-owner";
 import { gridRange } from "../lib/month-range";
 import { validateAccountBookSearch } from "./account-book-search";
 import {
   monthWithDay,
+  shownMonth,
   validateCalendarSearch,
   validateDaySearch,
 } from "./calendar-search";
@@ -30,6 +30,9 @@ export type SavedRecord =
   | { kind: "todo"; todo: Todo; isNew: boolean }
   | { kind: "transaction"; transaction: Transaction }
   | { kind: "fixedCost"; fixedCost: FixedCost };
+
+type SavedTodo = Extract<SavedRecord, { kind: "todo" }>;
+type SavedEntry = Extract<SavedRecord, { kind: "transaction" | "fixedCost" }>;
 
 type Screen = { pathname: string; search: Record<string, unknown> };
 type Context = { group: Group; today: LocalDate };
@@ -52,28 +55,14 @@ function message({ place, date, owned }: Hidden) {
     .join("、")}保存しました`;
 }
 
-const inTodoList = (isNew: boolean) =>
-  `Todoの一覧に${isNew ? "追加" : "保存"}しました`;
+/** Todoの一覧を案内する。一覧は、未完了のものを出して開く。 */
+const inTodoList = ({ todo, isNew }: SavedTodo) =>
+  todo.completedAt === null
+    ? `Todoの一覧に${isNew ? "追加" : "保存"}しました`
+    : message({ owned: "完了済みのTodo" });
 
 const isWithin = (date: LocalDate, { from, to }: Range) =>
   from <= date && date <= to;
-
-/** 何の画面でも通じる、記録がある場所。 */
-function elsewhere(record: SavedRecord) {
-  switch (record.kind) {
-    case "event":
-      return message({ place: "カレンダー", date: record.event.startDate });
-    case "todo":
-      return inTodoList(record.isNew);
-    case "transaction":
-      return message({ place: "家計簿", date: record.transaction.date });
-    case "fixedCost":
-      return message({ place: "家計簿の固定費" });
-  }
-}
-
-const findMember = ({ members }: Group, id?: string) =>
-  members.find((member) => member.id === id)?.id;
 
 // 参加したばかりの相手は、メンバーを読み直すまで名前がわからない。
 const nameOf = (name: string | undefined) => name || "ほかのメンバー";
@@ -86,6 +75,38 @@ const ownersIn = ({ members }: Group, isFor: (memberId: string) => boolean) =>
       .map(({ displayName }) => displayName)
       .join("と"),
   );
+
+/** 予定かTodoが、選んだメンバーに出なければ、誰のものか。 */
+const hiddenOwner = (
+  memberId: string | null,
+  { member, group }: { member?: string; group: Group },
+) =>
+  isShownFor(memberId, member)
+    ? undefined
+    : nameOf(ownerName(memberId, group.members));
+
+/** 家計簿の固定費の一覧で、選んだメンバーに出ない理由。 */
+function hiddenFixedCost(
+  fixedCost: FixedCost,
+  { month, member, group }: { month: YearMonth; member?: string; group: Group },
+): Hidden {
+  // これから始まるものと、終了したものも、分けて出ている。
+  const isListed = (id?: string) => {
+    const { current, upcoming, ended } = fixedCostSections([fixedCost], {
+      month,
+      members: group.members,
+      member: id,
+    });
+    return current.length + upcoming.length + ended.length > 0;
+  };
+  return isListed(member)
+    ? {}
+    : { owned: `${ownersIn(group, isListed)}の固定費` };
+}
+
+/** 誰の固定費かを伝えれば、一覧の名前は繰り返しになるので付けない。 */
+const withFixedCostPlace = (hidden: Hidden): Hidden =>
+  hidden.owned ? hidden : { place: "家計簿の固定費" };
 
 /** 固定費が、期間の明細に出る分。 */
 const entriesOf = (fixedCost: FixedCost, range: Range) =>
@@ -104,15 +125,33 @@ const entriesOf = (fixedCost: FixedCost, range: Range) =>
 
 const KIND_NAMES = { expense: "支出", income: "収入" };
 
+/** 選んだメンバーの分がどれも0円なら、誰の何か。 */
+function hiddenBearer(
+  entries: Parameters<typeof amountFor>[0][],
+  kindName: string,
+  { member, group }: { member?: string; group: Group },
+) {
+  const isFor = (id?: string) =>
+    entries.some((entry) => amountFor(entry, id) > 0);
+  return isFor(member) ? undefined : `${ownersIn(group, isFor)}の${kindName}`;
+}
+
 /** 支出、収入、固定費が、期間とメンバーとカテゴリで決まる明細に出ない理由。 */
 function hiddenEntry(
-  record: Extract<SavedRecord, { kind: "transaction" | "fixedCost" }>,
+  record: SavedEntry,
   {
     range,
+    month,
     member,
     category,
     group,
-  }: { range: Range; member?: string; category?: string; group: Group },
+  }: {
+    range: Range;
+    month: YearMonth;
+    member?: string;
+    category?: string;
+    group: Group;
+  },
 ): Hidden {
   const isFixedCost = record.kind === "fixedCost";
   const entries = isFixedCost
@@ -120,9 +159,12 @@ function hiddenEntry(
     : [record.transaction];
   // 期間に入らない固定費は、日付が1つに決まらないので、一覧を案内する。
   const [first] = entries;
-  if (!first) return { place: "家計簿の固定費" };
-  const isFor = (id?: string) =>
-    entries.some((entry) => amountFor(entry, id) > 0);
+  if (!first && isFixedCost) {
+    return withFixedCostPlace(
+      hiddenFixedCost(record.fixedCost, { month, member, group }),
+    );
+  }
+  if (!first) return {};
   return {
     place:
       category !== undefined &&
@@ -130,10 +172,54 @@ function hiddenEntry(
         ? `「${first.category.name}」`
         : undefined,
     date: isWithin(first.date, range) ? undefined : first.date,
-    owned: isFor(member)
-      ? undefined
-      : `${ownersIn(group, isFor)}の${isFixedCost ? "固定費" : KIND_NAMES[first.kind]}`,
+    owned: hiddenBearer(
+      entries,
+      isFixedCost ? "固定費" : KIND_NAMES[first.kind],
+      { member, group },
+    ),
   };
+}
+
+/** 記録が出る画面を案内する。月とメンバーの選択は、その画面に移っても残る。 */
+function elsewhere(
+  record: SavedRecord,
+  search: Screen["search"],
+  { group, today }: Context,
+) {
+  const calendar = validateCalendarSearch(search);
+  const member = knownMember(group, calendar.member);
+  switch (record.kind) {
+    case "event": {
+      const { startDate, memberId } = record.event;
+      const owner = hiddenOwner(memberId, { member, group });
+      return message({
+        place: "カレンダー",
+        date: startDate,
+        owned: owner && `${owner}の予定`,
+      });
+    }
+    case "todo":
+      return inTodoList(record);
+    case "transaction": {
+      const { transaction } = record;
+      return message({
+        place: "家計簿",
+        date: transaction.date,
+        owned: hiddenBearer([transaction], KIND_NAMES[transaction.kind], {
+          member,
+          group,
+        }),
+      });
+    }
+    case "fixedCost": {
+      const month = shownMonth(calendar, today);
+      return message(
+        withFixedCostPlace(
+          hiddenFixedCost(record.fixedCost, { month, member, group }),
+        ),
+      );
+    }
+  }
 }
 
 function hiddenOnCalendar(
@@ -143,39 +229,37 @@ function hiddenOnCalendar(
 ) {
   const calendar = validateCalendarSearch(search);
   const { day } = validateDaySearch(search);
-  const month = monthWithDay(calendar.month ?? toYearMonth(today), day);
+  const month = monthWithDay(shownMonth(calendar, today), day);
   // 詳細を開いていれば、見ているのはその日だけ。後ろの表は暗く、操作もできない。
   const range = day ? { from: day, to: day } : gridRange(month);
-  const member = findMember(group, calendar.member);
+  const member = knownMember(group, calendar.member);
   // 詳細には、どちらの表示でも、すべての種類が出る。
   const showsEvents = day !== undefined || calendar.view !== "account-book";
   const showsEntries = day !== undefined || calendar.view === "account-book";
-  const owned = (memberId: string | null, kind: string) =>
-    isShownFor(memberId, member)
-      ? undefined
-      : `${nameOf(ownerName(memberId, group.members))}の${kind}`;
-
   switch (record.kind) {
     case "event": {
       const { event } = record;
+      const owner = hiddenOwner(event.memberId, { member, group });
       const isInRange =
         occurrencesBetween(event, range.from, range.to).length > 0;
       return message({
-        place: showsEvents ? undefined : "予定",
+        // 「はなこの予定として」と続くなら、繰り返しになる。
+        place: showsEvents || owner ? undefined : "予定",
         date: isInRange ? undefined : event.startDate,
-        owned: owned(event.memberId, "予定"),
+        owned: owner && `${owner}の予定`,
       });
     }
     case "todo": {
       const { dueDate, memberId } = record.todo;
-      if (!dueDate || !showsEvents) return inTodoList(record.isNew);
+      if (!dueDate || !showsEvents) return inTodoList(record);
+      const owner = hiddenOwner(memberId, { member, group });
       return message({
         date: isWithin(dueDate, range) ? undefined : dueDate,
-        owned: owned(memberId, "Todo"),
+        owned: owner && `${owner}のTodo`,
       });
     }
     default: {
-      const hidden = hiddenEntry(record, { range, member, group });
+      const hidden = hiddenEntry(record, { range, month, member, group });
       return message({
         ...hidden,
         place: hidden.place ?? (showsEntries ? undefined : "家計簿"),
@@ -192,45 +276,34 @@ function hiddenInTodoList(
   const { todoMember, status } = validateTodoSearch(search);
   const isCompleted = completedAt !== null;
   const isShownStatus = isCompleted === (status === "completed");
-  const isShownMember = isShownFor(memberId, findMember(group, todoMember));
-  if (isShownStatus && isShownMember) return undefined;
-  const owner = isShownMember
-    ? ""
-    : `${nameOf(ownerName(memberId, group.members))}の`;
+  const owner = hiddenOwner(memberId, {
+    member: knownMember(group, todoMember),
+    group,
+  });
+  if (isShownStatus && !owner) return undefined;
   const statusName = isShownStatus
     ? ""
     : isCompleted
       ? "完了済みの"
       : "未完了の";
-  return message({ owned: `${owner}${statusName}Todo` });
+  return message({ owned: `${owner ? `${owner}の` : ""}${statusName}Todo` });
 }
 
 function hiddenInAccountBook(
-  record: Extract<SavedRecord, { kind: "transaction" | "fixedCost" }>,
+  record: SavedEntry,
   search: Screen["search"],
   { group, today }: Context,
 ) {
   const calendar = validateCalendarSearch(search);
   const { tab, category } = validateAccountBookSearch(search);
-  const month = calendar.month ?? toYearMonth(today);
-  const member = findMember(group, calendar.member);
+  const month = shownMonth(calendar, today);
+  const member = knownMember(group, calendar.member);
   if (tab === "fixed-costs" && record.kind === "fixedCost") {
-    // これから始まるものと、終了したものも、分けて出ている。
-    const isListed = (id?: string) => {
-      const { current, upcoming, ended } = fixedCostSections(
-        [record.fixedCost],
-        { month, members: group.members, member: id },
-      );
-      return current.length + upcoming.length + ended.length > 0;
-    };
-    if (isListed(member)) return undefined;
-    return message({ owned: `${ownersIn(group, isListed)}の固定費` });
+    return message(hiddenFixedCost(record.fixedCost, { month, member, group }));
   }
   const hidden = hiddenEntry(record, {
-    range: {
-      from: `${month}-01`,
-      to: addDays(`${addMonths(month, 1)}-01`, -1),
-    },
+    range: { from: `${month}-01`, to: dateInMonth(month, 31) },
+    month,
     member,
     category,
     group,
@@ -265,5 +338,5 @@ export function savedElsewhere(
         ? record.todo.eventId
         : null;
   if (shownEventId && pathname === `/events/${shownEventId}`) return undefined;
-  return elsewhere(record);
+  return elsewhere(record, search, context);
 }
