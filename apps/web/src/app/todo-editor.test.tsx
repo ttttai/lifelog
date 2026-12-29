@@ -1175,6 +1175,8 @@ test("予定の削除では、紐づくTodoが残ることを伝え、消すと�
     "紐づくTodo2件は残り、紐づけだけが外れます。",
   );
   await user.click(button("削除する"));
+  // 1日の詳細に戻ってから閉じる。
+  await screen.findByRole("dialog");
   await user.keyboard("{Escape}");
   await findHome();
   await user.click(await link("Todo"));

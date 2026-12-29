@@ -70,6 +70,7 @@ function Row({
         tab: "entries",
         category: category.id,
       })}
+      state={{ openedFromBreakdown: true }}
       // 同じ場所に明細の行が出るので、ダブルタップで編集まで開いてしまう。
       onClick={ignoreRepeatedTap}
       className="grid min-h-[57px] grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 gap-y-2 rounded-lg py-2 focus-visible:outline-2 focus-visible:outline-link"

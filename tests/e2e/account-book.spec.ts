@@ -596,3 +596,77 @@ test("幅320pxでも、大きな金額と5つのメニューが収まる", async
   await expect(async () => expect(await measure()).toEqual(fits)).toPass();
   await remove();
 });
+
+test("文字を200%にしても、横にはみ出さず、絞り込みの名前は1文字ずつ折り返さない", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  const month = inScreenYear("11");
+  const remove = await createTransactions(
+    page,
+    Array.from({ length: 12 }, (_, index) => ({
+      date: `${month}-${10 + index}`,
+      amount: 99_999_999,
+    })),
+  );
+  const main = page.getByRole("main");
+  const enlarge = () =>
+    page.addStyleTag({ content: "html { font-size: 200% }" });
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto(`/account-book?month=${month}`);
+    await enlarge();
+    await expect(main.getByRole("listitem")).toHaveCount(1);
+    await expect(async () => expect(await overflow()).toBe(0)).toPass();
+
+    await main.getByRole("link", { name: /食費/ }).click();
+    const chip = button(page, "食費の絞り込みを外す");
+    await expect(main.getByText("合計 ￥1,199,999,988")).toBeVisible();
+    await expect(async () => {
+      expect(await overflow()).toBe(0);
+      const name = await chip.getByText("食費").evaluate((element) => {
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        return text.getClientRects().length;
+      });
+      expect(name).toBe(1);
+    }).toPass();
+  }
+  await remove();
+});
+
+test("カテゴリを押して選び直すのを繰り返し、読み込み直しても、「戻る」1回で前の画面に戻る", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  const month = inScreenYear("12");
+  const remove = await createTransactions(page, [
+    { date: `${month}-10`, amount: 1000 },
+  ]);
+  const main = page.getByRole("main");
+  const path = `/account-book?month=${month}`;
+  await page.goto(`/?month=${month}`);
+  await page.getByRole("link", { name: "家計簿", exact: true }).click();
+  for (const reloads of [false, true, true]) {
+    // ダブルタップの2回目は、明細にも前の画面にも届かない。
+    await main.getByRole("link", { name: /食費/ }).dblclick();
+    await expect(main.getByText("合計 ￥1,000")).toBeVisible();
+    if (reloads) await page.reload();
+    // 見た目の中央を2回押す。
+    const box = await main.getByText("カテゴリ別").boundingBox();
+    if (!box) throw new Error("切り替えがありません");
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page).toHaveURL(path);
+    await chosenTab(page, "カテゴリ別");
+  }
+  // 「進む」で絞り込みに戻って外しても、同じ内容は並ばない。
+  await page.goForward();
+  await button(page, "食費の絞り込みを外す").click();
+  await expect(page).toHaveURL(`${path}&tab=entries`);
+  await chosenTab(page, "明細");
+  await page.goBack();
+  await expect(page).toHaveURL(`/?month=${month}`);
+  await remove();
+});

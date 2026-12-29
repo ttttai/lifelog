@@ -403,3 +403,124 @@ test("カテゴリをダブルタップしても、次に出る明細は開か�
   await waitForNextTap();
   expect(url()).toBe("/account-book?tab=entries&category=dining");
 });
+
+const back = () => act(() => window.history.back());
+const forward = () => act(() => window.history.forward());
+const pressDining = async (user: ReturnType<typeof renderAt>["user"]) => {
+  await waitForNextTap();
+  await user.click(await screen.findByRole("link", { name: /外食/ }));
+  await screen.findByText(/^合計/);
+  await waitForNextTap();
+};
+
+test("カテゴリを押してカテゴリ別を選び直すのを繰り返しても、「戻る」で前の画面に戻る", async () => {
+  const { user } = renderAt("/todos");
+  await user.click(await screen.findByRole("link", { name: "家計簿" }));
+  for (let round = 0; round < 3; round++) {
+    await pressDining(user);
+    // 続けて選んでも、2つ戻らない。
+    await user.dblClick(radio("カテゴリ別"));
+    await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+    expect(url()).toBe("/account-book");
+  }
+  back();
+  await screen.findByRole("heading", { level: 1, name: "Todo" });
+
+  // 「進む」で絞り込みに戻っても、同じ内容の履歴は並ばない。
+  forward();
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+  forward();
+  await screen.findByText(/^合計/);
+  await user.click(radio("カテゴリ別"));
+  await waitFor(() => expect(url()).toBe("/account-book"));
+  back();
+  await screen.findByRole("heading", { level: 1, name: "Todo" });
+});
+
+test("絞り込んだまま月とメンバーを変えてカテゴリ別を選ぶと、変えた月とメンバーで出る", async () => {
+  const { user } = renderAt("/todos");
+  await user.click(await screen.findByRole("link", { name: "家計簿" }));
+  await pressDining(user);
+  await user.click(button("前の月"));
+  await month("2026年12月");
+  await user.click(radio("たろう"));
+  await waitFor(() => expect(url()).toContain("member=m1"));
+  await user.click(radio("カテゴリ別"));
+
+  await waitFor(() =>
+    expect(url()).toBe("/account-book?month=2026-12&member=m1"),
+  );
+  expect(await month("2026年12月")).toBeInTheDocument();
+  expect(sections()).toEqual([["支出", "住居 ￥4,300"]]);
+  back();
+  await screen.findByRole("heading", { level: 1, name: "Todo" });
+});
+
+test("押したカテゴリの絞り込みを外しても、同じ内容の履歴は並ばない", async () => {
+  const { user } = renderAt("/todos");
+  await user.click(await screen.findByRole("link", { name: "家計簿" }));
+  await pressDining(user);
+  await user.dblClick(button("外食の絞り込みを外す"));
+  await waitFor(() => expect(url()).toBe("/account-book?tab=entries"));
+  await waitFor(() => expect(sections()).toHaveLength(3));
+  expect(await month("2027年1月")).toHaveFocus();
+
+  // 「進む」で絞り込みに戻り、もう一度外しても変わらない。
+  forward();
+  await screen.findByText(/^合計/);
+  await waitForNextTap();
+  await user.click(button("外食の絞り込みを外す"));
+  await waitFor(() => expect(url()).toBe("/account-book?tab=entries"));
+  back();
+  await screen.findByRole("heading", { level: 1, name: "Todo" });
+});
+
+test("記録のない収入のカテゴリの合計は、収入の色で出す", async () => {
+  renderAt("/account-book?month=2026-12&tab=entries&category=salary");
+  expect(await screen.findByText("合計 ￥0")).toHaveClass("text-income");
+});
+
+test("ほかの月からの追加で予定とTodoに切り替えると、日付を指定しなかったときと同じになる", async () => {
+  const { user } = renderAt("/account-book?month=2027-03");
+  await screen.findByRole("link", { name: "＋ 支出を追加" });
+  await user.click(
+    screen.getAllByRole("link", { name: "追加" })[0] as HTMLElement,
+  );
+  await screen.findByRole("heading", { level: 1, name: "追加" });
+  expect(screen.getByLabelText("日付")).toHaveValue("2027-03-01");
+
+  await user.click(radio("予定"));
+  expect(await screen.findByLabelText("開始日")).toHaveValue("2027-01-14");
+  await user.click(radio("Todo"));
+  expect(await screen.findByLabelText(/^締切日（/)).toHaveValue("");
+  await user.click(radio("収入"));
+  expect(await screen.findByLabelText("日付")).toHaveValue("2027-03-01");
+});
+
+test("編集に10分かかっても、読み直しを待たずに明細を出す", async () => {
+  const { user, routes } = renderAt(
+    "/account-book?tab=entries",
+    all,
+    (routes) => {
+      routes[`GET /api/groups/g1/transactions/${encodeURIComponent("夕食")}`] =
+        () => json(sampleExpense({ id: "夕食", note: "夕食" }));
+    },
+  );
+  await user.click(await screen.findByRole("link", { name: /夕食/ }));
+  await screen.findByRole("heading", { level: 1, name: "支出を編集" });
+  routes[ACCOUNT_BOOK] = () => new Promise(() => {});
+  await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+  await user.click(button("キャンセル"));
+
+  await screen.findByTestId("month-summary");
+  expect(sections()).toHaveLength(3);
+});
+
+test("月の矢印を続けて押すと、押した数だけ移る", async () => {
+  renderAt("/account-book");
+  await month("2027年1月");
+  const previous = button("前の月");
+  fireEvent.click(previous);
+  fireEvent.click(previous);
+  expect(await month("2026年11月")).toBeInTheDocument();
+});
