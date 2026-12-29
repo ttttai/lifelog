@@ -1,8 +1,16 @@
+export { holidayName } from "./calendar/holidays";
 export {
   type LocalDate,
   monthGrid,
   type YearMonth,
 } from "./calendar/month-grid";
+export { todayInJapan } from "./calendar/today";
+export {
+  addMonths,
+  dayOfWeek,
+  parseYearMonth,
+  toYearMonth,
+} from "./calendar/year-month";
 export {
   DISPLAY_NAME_MAX_LENGTH,
   parseDisplayName,
