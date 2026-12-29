@@ -11,6 +11,9 @@
     }
   },
   "scripts": {
+    "dev": "pnpm --parallel --filter @lifelog/web --filter @lifelog/api run dev",
+    "build": "pnpm --filter @lifelog/web run build",
+    "preview": "pnpm --filter @lifelog/api run preview",
     "lint": "biome check .",
     "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
     "test": "pnpm -r --workspace-concurrency=1 run test"

@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --port 8787",
+    "dev": "mkdir -p ../web/dist && wrangler dev --port 8787",
+    "preview": "wrangler dev --port 8787",
     "typecheck": "WRANGLER_HIDE_BANNER=true wrangler types && tsc",
     "test": "vitest run"
   },
