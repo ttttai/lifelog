@@ -57,7 +57,8 @@ export function MonthCell({
 
   return (
     <td title={holiday} className="relative border-t border-line p-0">
-      {/* 中身の量でマスが広がらないように、マスの大きさから切り離す。 */}
+      {/* 中身の量でマスが広がらないように、マスの大きさから切り離す。
+          フォーカスの枠が帯で途切れないように、枠が出ている間は帯より上に描く。 */}
       <button
         ref={stopRef}
         type="button"
@@ -68,7 +69,7 @@ export function MonthCell({
         tabIndex={stopRef ? 0 : -1}
         onFocus={onFocus}
         onClick={onPress}
-        className="absolute inset-0 flex cursor-pointer flex-col overflow-hidden pt-[3px] -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link md:pt-[5px]"
+        className="absolute inset-0 flex cursor-pointer flex-col overflow-hidden pt-[3px] -outline-offset-2 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-link md:pt-[5px]"
       >
         <time
           dateTime={date}

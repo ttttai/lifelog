@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { json, sampleGroup, stubSession } from "../test-api";
@@ -45,16 +51,20 @@ const expectAt = async (date: string, label: string) => {
 };
 
 test.each([
-  ["今日が表にあれば今日", "/", "2027-01-14"],
-  ["前後の月の表に今日が出ていれば今日", "/?month=2026-12", "2027-01-01"],
-  ["今日が表になければ、その月の1日", "/?month=2027-05", "2027-05-01"],
-])("Tabで止まるマスは1つだけ: %s", async (name, path, date) => {
-  if (name.startsWith("前後")) {
-    vi.setSystemTime(new Date("2027-01-01T03:00:00Z"));
-  }
+  ["当月では今日", "/", "2027-01-14"],
+  ["ほかの月では1日", "/?month=2027-05", "2027-05-01"],
+])("Tabで止まるマスは1つだけ: %s", async (_, path, date) => {
   await openAt(path);
 
   expect(tabStops()).toEqual([date]);
+});
+
+test("今日が前後の月の日として表に出ているだけなら、その月の1日で止まる", async () => {
+  vi.setSystemTime(new Date("2027-01-01T03:00:00Z"));
+  await openAt("/?month=2026-12");
+  expect(day("2027-01-01")).toHaveAttribute("aria-current", "date");
+
+  expect(tabStops()).toEqual(["2026-12-01"]);
 });
 
 test("最後に選んだ日があれば、その日で止まり、表に出ていない間は1日になる", async () => {
@@ -198,21 +208,55 @@ test("Enterで開き、閉じると同じマスに戻る。月をまたいだ後
   expect(tabStops()).toEqual(["2027-02-14"]);
 });
 
-test("マスにフォーカスがあるときに月が変わっても、フォーカスを失わない", async () => {
-  await openAt("/");
-  day("2027-01-14").focus();
+function swipe(from: number, to: number) {
   const finger = (clientX: number) => [
     { identifier: 1, clientX, clientY: 300 },
   ];
-
   const grid = screen.getByRole("grid");
   fireEvent.touchStart(grid, {
-    touches: finger(300),
-    changedTouches: finger(300),
+    touches: finger(from),
+    changedTouches: finger(from),
   });
-  fireEvent.touchEnd(grid, { touches: [], changedTouches: finger(200) });
+  fireEvent.touchEnd(grid, { touches: [], changedTouches: finger(to) });
+}
 
+test("スワイプで月が変わってもフォーカスを失わず、戻ると最後に選んだ日で止まる", async () => {
+  await openAt("/");
+  day("2027-01-20").focus();
+
+  swipe(300, 200);
   await expectAt("2027-02-01", "2027年2月");
+  swipe(200, 300);
+  await expectAt("2027-01-20", "2027年1月");
+});
+
+test("前後の月の日を選んだ後に表の外へ出ると、当月では今日で止まる", async () => {
+  const { user } = await openAt("/");
+  const today = screen.getByRole("button", { name: "今日" });
+  act(() => day("2027-02-03").focus());
+  expect(tabStops()).toEqual(["2027-02-03"]);
+
+  act(() => today.focus());
+  expect(tabStops()).toEqual(["2027-01-14"]);
+
+  // 2月に移って選んだ日も、「今日」で戻ると前後の月の日になる。
+  await user.click(screen.getByRole("button", { name: "次の月" }));
+  await waitFor(() => expect(month()).toBe("2027年2月"));
+  expect(tabStops()).toEqual(["2027-02-03"]);
+  await user.click(today);
+  await waitFor(() => expect(month()).toBe("2027年1月"));
+  expect(tabStops()).toEqual(["2027-01-14"]);
+});
+
+test("ほかのウインドウに移っても、フォーカスのあるマスは変わらない", async () => {
+  await openAt("/");
+  act(() => day("2027-02-03").focus());
+
+  // ウインドウを移ったときは、activeElementが変わらずにblurだけが届く。
+  fireEvent.blur(day("2027-02-03"));
+
+  expect(focused()).toBe("2027-02-03");
+  expect(tabStops()).toEqual(["2027-02-03"]);
 });
 
 test("月が変わる前にほかの場所へ移ったら、フォーカスを奪わない", async () => {

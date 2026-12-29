@@ -40,7 +40,7 @@ export function MonthCalendar({
   const [lanes, setLanes] = useState(0);
   // 描くたびに測り直さないように、同じ関数を渡し続ける。
   const [measure] = useState(() => observeLanes(setLanes));
-  const { stop, stopRef, onDayFocus, onKeyDown } = useDayFocus({
+  const { stop, stopRef, onDayFocus, onBlur, onKeyDown } = useDayFocus({
     month,
     today,
     onMonthChange,
@@ -53,12 +53,13 @@ export function MonthCalendar({
   const sorted = [...items].sort(compareItems);
 
   return (
-    <div className="relative min-h-0 flex-1 [--weekday-row:1.25rem] [container-type:size] md:[--weekday-row:1.5rem]">
+    <div className="relative isolate min-h-0 flex-1 [--weekday-row:1.25rem] [container-type:size] md:[--weekday-row:1.5rem]">
       <table
         // 表のままだと、読み上げソフトが矢印キーを自分の移動に使い、ここまで届かない。
         // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: 日付を選ぶ格子はtableにgridを付けて作る（ARIA APG）
         role="grid"
         onKeyDown={onKeyDown}
+        onBlur={onBlur}
         className="absolute inset-0 size-full table-fixed border-collapse"
       >
         <caption className="sr-only">{monthLabel(month)}</caption>
