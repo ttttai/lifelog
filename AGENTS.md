@@ -39,9 +39,12 @@ issueは、それだけ読めば何を作るかが決まる詳しさで書く。
 
 ## PRの積み方
 
-- sub-issueごとのPRは、1つ下のPR（直前のsub-issueのPR）のブランチをマージ先にする。
-- 本文に、マージする順番と前後のPRを書く。
-- 下のPRを直したら、上のPRにも取り込み、CIを通し直す。
+GitHubの[Stacked PRs](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests)を使う。
+
+- sub-issueごとのPRは、1つ下のPR（直前のsub-issueのPR）のブランチをマージ先にし、同じスタックに加える。
+- 本文に、前後のPRを書く。
+- スタックの中の履歴は一直線にする。下のPRを直したら、上のブランチはマージせずにrebaseし、`--force-with-lease` でpushしてCIを通し直す。
+- マージはスタックの下から行う。スタックに入っていないPRは、`main` 以外のブランチにマージしない。
 
 ## Codexのレビュー
 
