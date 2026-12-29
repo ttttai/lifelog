@@ -1,14 +1,21 @@
 import { AppError } from "./app-error";
 
-// 型の上だけの印。書き出さないので、ほかの場所ではGroupAccessを作れない。
-declare const verified: unique symbol;
+// クラスは書き出さず型だけを公開するので、作れるのはこのファイルだけ。
+class VerifiedGroupAccess {
+  // #のある型は、オブジェクトを写しても引き継がれない。
+  // biome-ignore lint/correctness/noUnusedPrivateClassMembers: 型を区別するためだけに持つ
+  readonly #verified = true;
 
-export type GroupAccess = {
-  readonly groupId: string;
-  readonly memberId: string;
-  readonly userId: string;
-  readonly [verified]: true;
-};
+  constructor(
+    readonly groupId: string,
+    readonly memberId: string,
+    readonly userId: string,
+  ) {
+    Object.freeze(this);
+  }
+}
+
+export type GroupAccess = VerifiedGroupAccess;
 
 export interface MembershipLookup {
   findMembership(
@@ -25,5 +32,5 @@ export async function verifyGroupAccess(
   const membership = await deps.memberships.findMembership(userId, groupId);
   // 存在しないグループと区別できないようにする。
   if (!membership) throw new AppError("not_found");
-  return { userId, groupId, memberId: membership.memberId } as GroupAccess;
+  return new VerifiedGroupAccess(groupId, membership.memberId, userId);
 }

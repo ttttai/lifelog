@@ -134,7 +134,9 @@ test("送っている間はボタンを押せず、2回押しても1回しか送
   await user.dblClick(submit());
   await user.type(groupName(), "{Enter}");
 
-  expect(submit()).toBeDisabled();
+  // disabledにするとフォーカスが外れるので、aria-disabledで伝える。
+  expect(submit()).toHaveAttribute("aria-disabled", "true");
+  expect(submit()).toBeEnabled();
   expect(posts(fetch)).toHaveLength(1);
 });
 
@@ -150,7 +152,8 @@ test("失敗したら理由を出し、入力は残って、もう一度送れ�
   );
   expect(displayName()).toHaveValue("　たろう ");
   expect(groupName()).toHaveValue("ふたりの家");
-  expect(submit()).toBeEnabled();
+  expect(submit()).toHaveFocus();
+  expect(submit()).not.toHaveAttribute("aria-disabled");
 });
 
 test("すでに入っていたら、自分の情報を読み直してグループの画面になる", async () => {
@@ -180,4 +183,28 @@ test("誤りを直し始めた項目の理由は消し、ほかの項目の理�
     screen.queryByText("表示名を入力してください"),
   ).not.toBeInTheDocument();
   expect(groupName()).toHaveAttribute("aria-invalid", "true");
+});
+
+test("所属がなくてもログアウトできる", async () => {
+  const { user } = renderApp();
+  await findForm();
+
+  await user.click(screen.getByRole("button", { name: "ログアウト" }));
+
+  expect(
+    await screen.findByRole("button", { name: /user1@example\.com/ }),
+  ).toBeVisible();
+});
+
+test("はじめの設定でログアウトできなければ、そのことを伝える", async () => {
+  const { routes, user } = renderApp();
+  routes["DELETE /api/local-login"] = offline;
+  await findForm();
+
+  await user.click(screen.getByRole("button", { name: "ログアウト" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "ログアウトできませんでした。もう一度お試しください",
+  );
+  expect(screen.getByRole("button", { name: "ログアウト" })).toBeEnabled();
 });

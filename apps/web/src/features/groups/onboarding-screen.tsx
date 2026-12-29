@@ -4,7 +4,7 @@ import {
   type MeResponse,
 } from "@lifelog/contract";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Screen } from "../../components/screen";
 import { TextField } from "../../components/text-field";
@@ -14,7 +14,7 @@ import { ME_QUERY_KEY } from "../../lib/query-client";
 
 type Errors = { displayName?: string; name?: string };
 
-export function OnboardingScreen() {
+export function OnboardingScreen({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState({ displayName: "", name: "" });
   const [errors, setErrors] = useState<Errors>({});
@@ -113,12 +113,14 @@ export function OnboardingScreen() {
               グループを作れませんでした。もう一度お試しください
             </p>
           )}
-          <Button type="submit" disabled={create.isPending}>
+          {/* disabledにするとフォーカスが外れる。二重の送信はsubmitで防ぐ。 */}
+          <Button type="submit" aria-disabled={create.isPending || undefined}>
             グループを作る
           </Button>
           <p className="mt-3 text-center text-xs text-sub">
             招待された方は、受け取ったリンクを開いてください
           </p>
+          <div className="mt-2 text-center">{children}</div>
         </div>
       </form>
     </Screen>

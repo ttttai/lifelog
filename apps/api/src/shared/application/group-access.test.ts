@@ -31,3 +31,27 @@ test("GroupAccessはほかの場所で作れない", () => {
   const forged: GroupAccess = { groupId: "g1", memberId: "m1", userId: "u1" };
   expect(forged).toBeDefined();
 });
+
+test("確認した結果を写して、別のグループのものは作れない", async () => {
+  const access = await verifyGroupAccess(
+    { memberships },
+    { userId: "u1", groupId: "g1" },
+  );
+
+  // @ts-expect-error 写しには印がないので代入できない
+  const forged: GroupAccess = { ...access, groupId: "g2" };
+  expect(forged).toBeDefined();
+});
+
+test("確認した結果は書き換えられない", async () => {
+  const access = await verifyGroupAccess(
+    { memberships },
+    { userId: "u1", groupId: "g1" },
+  );
+
+  expect(() => {
+    // @ts-expect-error 読み取り専用
+    access.groupId = "g2";
+  }).toThrow(TypeError);
+  expect(access.groupId).toBe("g1");
+});

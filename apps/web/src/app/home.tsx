@@ -11,12 +11,10 @@ export function Home() {
   // AuthGateの内側なので、ここではいつもデータがある。
   if (!me.data) return null;
   const { group } = me.data;
-  if (!group) return <OnboardingScreen />;
-
-  return (
-    <GroupHome group={group}>
+  const logoutSection = (variant: "outline" | "text") => (
+    <>
       <Button
-        variant="outline"
+        variant={variant}
         disabled={logout.isPending}
         onClick={() => logout.mutate()}
       >
@@ -27,6 +25,11 @@ export function Home() {
           ログアウトできませんでした。もう一度お試しください
         </p>
       )}
-    </GroupHome>
+    </>
   );
+  if (!group) {
+    return <OnboardingScreen>{logoutSection("text")}</OnboardingScreen>;
+  }
+
+  return <GroupHome group={group}>{logoutSection("outline")}</GroupHome>;
 }

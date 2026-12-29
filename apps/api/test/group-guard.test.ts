@@ -1,7 +1,8 @@
 import { expect, test, vi } from "vitest";
 import { createTestApp } from "./create-test-app";
 
-const GROUP_PATH = "/api/groups/:groupId";
+// この下は、引数の名前にかかわらずすべて対象にする。一覧の/api/groupsだけが外れる。
+const GROUP_PATH = "/api/groups/";
 
 // 所属の確認を通らないルートがあれば失敗する。ルートを足すと自動で対象になる。
 test("グループ配下のすべてのルートは、所属していなければ404", async () => {
@@ -19,16 +20,22 @@ test("グループ配下のすべてのルートは、所属していなけれ�
   // 1つのルートでも、ハンドラの数だけ並ぶので重複を除く。
   const routes = new Map(
     app.routes
-      .filter((r) => r.method !== "ALL" && r.path.startsWith(GROUP_PATH))
+      .filter(
+        (r) =>
+          r.path.startsWith(GROUP_PATH) &&
+          r.path !== GROUP_PATH &&
+          // useでかけたミドルウェアは除く。
+          !(r.method === "ALL" && r.path.endsWith("/*")),
+      )
       .map((r) => [`${r.method} ${r.path}`, r]),
   );
   expect(routes.size).toBeGreaterThan(0);
 
   for (const { method, path } of routes.values()) {
     const res = await app.request(
-      `http://localhost${path.replace(/:\w+/g, "x")}`,
+      `http://localhost${path.replace(/:\w+|\*/g, "x")}`,
       {
-        method,
+        method: method === "ALL" ? "GET" : method,
         headers: { Cookie: "lifelog_local_user=user1%40example.com" },
       },
     );
