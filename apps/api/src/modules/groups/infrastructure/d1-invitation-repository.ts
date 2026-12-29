@@ -52,6 +52,7 @@ export function createD1InvitationRepository(
       withDbErrorLog(FAILED, async () => {
         const rows = await orm
           .select({
+            groupId: groups.id,
             groupName: groups.name,
             inviterName: memberships.displayName,
             expiresAt: invitations.expiresAt,
@@ -67,6 +68,7 @@ export function createD1InvitationRepository(
         const [first] = rows;
         return (
           first && {
+            groupId: first.groupId,
             groupName: first.groupName,
             inviterName: first.inviterName,
             memberCount: rows.length,

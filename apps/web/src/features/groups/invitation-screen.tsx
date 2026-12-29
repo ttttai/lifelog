@@ -1,6 +1,5 @@
 import {
   acceptInvitationRequestSchema,
-  type Group,
   groupSchema,
   type MeResponse,
   type PreviewInvitationResponse,
@@ -26,17 +25,6 @@ const mayHaveJoined = (error: unknown) =>
     error.code === "invitation_used" ||
     error.code === "already_in_group");
 
-// 参加する前は所属がないので、招待した人のいる同じ名前のグループなら、この招待で入っている。
-const isInvitedGroup = (
-  group: Group,
-  { groupName, inviterName }: PreviewInvitationResponse,
-) =>
-  group.name === groupName &&
-  group.members.some(
-    (member) =>
-      member.id !== group.myMemberId && member.displayName === inviterName,
-  );
-
 function useAcceptInvitation(
   invitation: PreviewInvitationResponse | undefined,
   onError: (error: Error) => void,
@@ -55,9 +43,7 @@ function useAcceptInvitation(
         // 理由を出す前に確かめて、参加できていれば成功と同じに扱う。
         await queryClient.refetchQueries({ queryKey: ME_QUERY_KEY });
         const group = queryClient.getQueryData<MeResponse>(ME_QUERY_KEY)?.group;
-        if (group && invitation && isInvitedGroup(group, invitation)) {
-          return group;
-        }
+        if (group && group.id === invitation?.groupId) return group;
         throw error;
       }
     },

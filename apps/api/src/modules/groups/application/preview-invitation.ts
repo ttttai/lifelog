@@ -19,10 +19,13 @@ export async function previewInvitation(
 ): Promise<PreviewInvitationResponse> {
   const tokenHash = await deps.invitationTokens.hash(token);
   if (!tokenHash) throw new AppError("invitation_not_found");
-  const { groupName, inviterName } = await findJoinableInvitation(deps, {
-    userId,
-    tokenHash,
-    now: deps.clock.now(),
-  });
-  return { groupName, inviterName };
+  const { groupId, groupName, inviterName } = await findJoinableInvitation(
+    deps,
+    {
+      userId,
+      tokenHash,
+      now: deps.clock.now(),
+    },
+  );
+  return { groupId, groupName, inviterName };
 }

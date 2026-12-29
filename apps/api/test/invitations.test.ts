@@ -134,6 +134,7 @@ test("招待から参加すると2人になり、色が分かれる", async () =
   const seen = await preview(USER2, token);
   expect(seen.status).toBe(200);
   expect(await seen.json()).toEqual({
+    groupId: group.id,
     groupName: "ふたりの家",
     inviterName: "たろう",
   });
