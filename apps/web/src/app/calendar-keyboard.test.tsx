@@ -146,19 +146,22 @@ test("描き直す前に続けて押しても、押した分だけ移る", async
   await expectAt("2027-11-01", "2027年11月");
 });
 
-test("月が変わる前にEnterを押すと、移る先の日が開く", async () => {
+test.each([
+  ["Enter", "Enter"],
+  ["Space", " "],
+])("月が変わる前に%sを押すと、移る先の日が開く", async (_, opener) => {
   await openAt("/");
   day("2027-01-14").focus();
   const press = (key: string) => {
     const target = document.activeElement ?? document.body;
-    // ブラウザと同じく、止めなければEnterでボタンを押したことになる。
-    if (fireEvent.keyDown(target, { key }) && key === "Enter") {
+    // ブラウザと同じく、止めなければボタンを押したことになる。
+    if (fireEvent.keyDown(target, { key }) && key === opener) {
       fireEvent.click(target);
     }
   };
 
   press("PageDown");
-  press("Enter");
+  press(opener);
 
   expect(
     await screen.findByRole("dialog", { name: "2月14日(日)" }),
