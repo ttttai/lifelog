@@ -382,7 +382,7 @@ test("グループから外れていたら、はじめの設定になる", async
     .click(button("次の月"));
 
   await waitFor(() =>
-    expect(screen.queryByRole("table")).not.toBeInTheDocument(),
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument(),
   );
   expect(screen.getByRole("button", { name: /グループ/ })).toBeInTheDocument();
 });

@@ -12,6 +12,7 @@ export {
   checkCategory,
   checkEvent,
   checkTodo,
+  dateInMonth,
   dayOfWeek,
   daysBetween,
   dueDateFromEvent,

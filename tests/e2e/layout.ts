@@ -9,8 +9,8 @@ const hidden = { includeHidden: true };
 // 表、全マス、集計欄、切り替えの位置と大きさ。
 export async function layout(page: Page) {
   return {
-    table: await page.getByRole("table", hidden).evaluateAll(boxes),
-    cells: await page.getByRole("cell", hidden).evaluateAll(boxes),
+    table: await page.getByRole("grid", hidden).evaluateAll(boxes),
+    cells: await page.getByRole("gridcell", hidden).evaluateAll(boxes),
     summary: await page.getByTestId("month-summary").evaluateAll(boxes),
     switches: await page.getByRole("group", hidden).evaluateAll(boxes),
   };
