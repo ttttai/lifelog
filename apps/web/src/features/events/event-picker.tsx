@@ -24,7 +24,7 @@ type ListProps = {
   group: Group;
   today: LocalDate;
   /** 選んである予定。 */
-  selectedId: string | null;
+  selected: Choice | null;
   /** nullは「なし」。 */
   onSelect: (event: Choice | null) => void;
 };
@@ -38,20 +38,25 @@ type Props = ListProps & {
 
 /** 予定を1つ選ぶ画面。置いている間、開いている。 */
 export function EventPicker({ near, onClose, onReturnFocus, ...list }: Props) {
-  const { group, today, selectedId } = list;
-  const selected = useEvent(
+  const { group, today, selected } = list;
+  const selectedEvent = useEvent(
     group.id,
-    near === undefined && selectedId !== null ? selectedId : undefined,
+    near === undefined ? selected?.id : undefined,
   );
-  const start = near ?? selected.data?.startDate ?? today;
+  const start = near ?? selectedEvent.data?.startDate ?? today;
   const isLocating =
     near === undefined &&
-    selectedId !== null &&
-    selected.data === undefined &&
-    !hasFailed(selected);
+    selected !== null &&
+    selectedEvent.data === undefined &&
+    !hasFailed(selectedEvent);
 
   return (
-    <Sheet title="紐づく予定" onClose={onClose} onReturnFocus={onReturnFocus}>
+    <Sheet
+      title="紐づく予定"
+      fixedHeight
+      onClose={onClose}
+      onReturnFocus={onReturnFocus}
+    >
       {isLocating ? (
         <p role="status" className="px-1 text-sm text-sub">
           読み込み中…
@@ -71,7 +76,7 @@ export function EventPicker({ near, onClose, onReturnFocus, ...list }: Props) {
 function MonthEvents({
   group,
   today,
-  selectedId,
+  selected,
   onSelect,
   initialMonth,
 }: ListProps & { initialMonth: YearMonth }) {
@@ -99,29 +104,37 @@ function MonthEvents({
 
   return (
     <>
-      {/* 予定が多い月でも、いつも月を移れるようにする。 */}
-      <div className="sticky -top-3 z-10 flex items-center justify-center bg-white pb-1 md:-top-4">
-        <MonthArrow direction="previous" onClick={move(-1) || undefined} />
-        <h3
-          ref={heading}
-          tabIndex={-1}
-          aria-live="polite"
-          className="w-[7em] text-center text-base font-bold tabular-nums outline-none"
-        >
-          {monthLabel(month)}
-        </h3>
-        <MonthArrow direction="next" onClick={move(1) || undefined} />
+      {/* 予定が多い月でも、いつも同じ場所で月を移れるように、上の余白ごと残す。 */}
+      <div className="sticky -top-3 z-10 -mt-3 bg-white pt-3 pb-1 md:-top-4 md:-mt-4 md:pt-4">
+        {/* ほかの月を見ている間も、何を選んであるかがわかるようにする。 */}
+        {selected && (
+          <p className="truncate px-1 text-sm text-sub">
+            選択中: {selected.title}
+          </p>
+        )}
+        <div className="flex items-center justify-center">
+          <MonthArrow direction="previous" onClick={move(-1) || undefined} />
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            aria-live="polite"
+            className="w-[7em] text-center text-base font-bold tabular-nums outline-none"
+          >
+            {monthLabel(month)}
+          </h3>
+          <MonthArrow direction="next" onClick={move(1) || undefined} />
+        </div>
       </div>
       <ul className="flex flex-col gap-1.5">
         <li>
-          <Row selected={selectedId === null} onClick={() => onSelect(null)}>
+          <Row selected={selected === null} onClick={() => onSelect(null)}>
             <span className="self-center text-sm font-medium">なし</span>
           </Row>
         </li>
         {events?.map(({ id, title, tone, details }) => (
           <li key={id}>
             <Row
-              selected={id === selectedId}
+              selected={id === selected?.id}
               onClick={() => onSelect({ id, title })}
             >
               <span

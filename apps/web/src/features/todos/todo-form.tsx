@@ -7,7 +7,7 @@ import {
   type TodoDraft,
   todoProblemMessage,
 } from "@lifelog/contract";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef } from "react";
 import { Chevron } from "../../components/chevron";
 import { errorId, FormRow } from "../../components/form-row";
 import { inputClass, pickerClass } from "../../components/input-class";
@@ -21,28 +21,36 @@ import {
 } from "../../components/use-draft-form";
 import type { AddDraft } from "../../lib/add-draft";
 import { cn } from "../../lib/cn";
-import type { ParsedDraft } from "../../lib/parse-draft";
+import type { DraftErrors, ParsedDraft } from "../../lib/parse-draft";
 import {
   checkValues,
   type LinkedEvent,
   type TodoFormValues,
 } from "./todo-form-values";
 
-/** 紐づける予定を選ぶ画面。置いている間、開いている。 */
-export type EventPickerSlot = (props: {
-  selectedId: string | null;
-  /** 最初に、この日の月を出す。 */
-  near?: LocalDate;
-  /** nullは紐づけなし。 */
-  onSelect: (event: LinkedEvent | null) => void;
-  onClose: () => void;
-  onReturnFocus: () => void;
-}) => ReactNode;
+/** 紐づける予定を選ぶ画面。 */
+export type EventPickerSlot = {
+  isOpen: boolean;
+  open: () => void;
+  close: () => void;
+  /** 置いている間、開いている。 */
+  render: (props: {
+    selected: LinkedEvent | null;
+    /** 最初に、この日の月を出す。 */
+    near?: LocalDate;
+    /** nullは紐づけなし。 */
+    onSelect: (event: LinkedEvent | null) => void;
+    onClose: () => void;
+    onReturnFocus: () => void;
+  }) => ReactNode;
+};
 
 type Props = {
   id: string;
   group: Group;
   initialValues: TodoFormValues;
+  /** 開いたときから出しておく理由。 */
+  initialErrors?: DraftErrors<TodoDraft>;
   /** 一番上に出すもの。 */
   header?: (draft: AddDraft) => ReactNode;
   eventPicker: EventPickerSlot;
@@ -70,13 +78,21 @@ export function TodoForm({
   id,
   group,
   initialValues,
+  initialErrors,
   header,
   eventPicker,
   onSave,
 }: Props) {
-  const { values, errors, change, fieldId, invalid, errorOf, ...form } =
-    useDraftForm({ id, initialValues, parse, onSave });
-  const [picking, setPicking] = useState(false);
+  const {
+    values,
+    errors,
+    readOnly,
+    change,
+    fieldId,
+    invalid,
+    errorOf,
+    ...form
+  } = useDraftForm({ id, initialValues, initialErrors, parse, onSave });
   const dueDateInput = useRef<HTMLInputElement>(null);
   const eventButton = useRef<HTMLButtonElement>(null);
   const eventTitle = values.event ? values.event.title : "なし";
@@ -92,6 +108,7 @@ export function TodoForm({
             name="title"
             autoComplete="off"
             value={values.title}
+            readOnly={readOnly}
             error={errors.title}
             className="pt-0.5 pb-3"
             onChange={({ target }) =>
@@ -114,6 +131,7 @@ export function TodoForm({
               min={FIRST_DATE}
               max={LAST_DATE}
               value={values.dueDate}
+              readOnly={readOnly}
               onChange={({ target }) =>
                 change((v) => ({ ...v, dueDate: target.value }), "dueDate")
               }
@@ -128,7 +146,9 @@ export function TodoForm({
               <button
                 type="button"
                 aria-label="締切日を消す"
+                aria-disabled={readOnly || undefined}
                 onClick={() => {
+                  if (readOnly) return;
                   change((v) => ({ ...v, dueDate: "" }), "dueDate");
                   // 押したボタンは消える。
                   dueDateInput.current?.focus();
@@ -145,6 +165,7 @@ export function TodoForm({
           label="担当者"
           group={group}
           value={values.memberId}
+          readOnly={readOnly}
           error={errors.memberId}
           onChange={(memberId) =>
             change((v) => ({ ...v, memberId }), "memberId")
@@ -159,7 +180,10 @@ export function TodoForm({
             aria-haspopup="dialog"
             aria-describedby={errors.eventId && errorId(fieldId("eventId"))}
             data-invalid={errors.eventId ? "" : undefined}
-            onClick={() => setPicking(true)}
+            aria-disabled={readOnly || undefined}
+            onClick={() => {
+              if (!readOnly) eventPicker.open();
+            }}
             className={cn(
               inputClass,
               "flex flex-1 cursor-pointer items-center justify-end gap-2 py-2 pr-0.5",
@@ -175,20 +199,21 @@ export function TodoForm({
         <NoteField
           id={fieldId("note")}
           value={values.note}
+          readOnly={readOnly}
           error={errors.note}
           onChange={(note) => change((v) => ({ ...v, note }), "note")}
         />
       </form>
-      {picking &&
-        eventPicker({
-          selectedId: values.event?.id ?? null,
+      {eventPicker.isOpen &&
+        eventPicker.render({
+          selected: values.event,
           // 年を打っている途中は「0002-01-24」のような値になる。
           near: isCalendarDate(values.dueDate) ? values.dueDate : undefined,
           onSelect: (event) => {
             change((v) => ({ ...v, event }), "eventId");
-            setPicking(false);
+            eventPicker.close();
           },
-          onClose: () => setPicking(false),
+          onClose: eventPicker.close,
           onReturnFocus: () => eventButton.current?.focus(),
         })}
     </>

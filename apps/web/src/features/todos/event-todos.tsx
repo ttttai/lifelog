@@ -1,16 +1,17 @@
-import type { Group, LocalDate } from "@lifelog/contract";
+import type { Group, LocalDate, Todo } from "@lifelog/contract";
 import { Link } from "@tanstack/react-router";
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { RETRYING, RetryButton } from "../../components/load-error";
 import { cn } from "../../lib/cn";
 import { dateLabel, weekdayName } from "../../lib/date-label";
-import { focusHeading } from "../../lib/focus-heading";
 import { ownerOf } from "../../lib/member-owner";
 import { hasFailed } from "../../lib/query-client";
 import { retryWithFocus } from "../../lib/retry-with-focus";
 import { CompletionFailureNotice } from "./completion-notice";
 import { TodoCheckbox } from "./todo-checkbox";
+import { createTodoFocus } from "./todo-focus";
 import { sortEventTodos } from "./todo-groups";
+import { useRepeatedTap } from "./use-repeated-tap";
 import { useTodoCompletion } from "./use-todo-completion";
 import { useEventTodos } from "./use-todos";
 
@@ -22,6 +23,8 @@ export function EventTodos({ group, eventId, today }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const query = useEventTodos(group.id, eventId);
   const completion = useTodoCompletion(group.id);
+  const [focus] = useState(createTodoFocus);
+  const repeatedTap = useRepeatedTap();
   const todos =
     query.data && sortEventTodos(query.data.todos.map(completion.withPress));
   const failed = hasFailed(query);
@@ -34,8 +37,18 @@ export function EventTodos({ group, eventId, today }: Props) {
         ? RETRYING
         : "Todoを読み込めませんでした";
 
+  const press = (todo: Todo, completed: boolean) => {
+    if (repeatedTap.isRepeated(todo.id)) return;
+    repeatedTap.remember(todo.id);
+    completion.setCompleted(todo, completed);
+  };
+
   return (
-    <section aria-labelledby={headingId} className="-mx-1 pt-[18px]">
+    <section
+      ref={focus.screenRef}
+      aria-labelledby={headingId}
+      className="-mx-1 pt-[18px]"
+    >
       <h3
         ref={heading}
         id={headingId}
@@ -58,7 +71,10 @@ export function EventTodos({ group, eventId, today }: Props) {
         />
       )}
       {todos && todos.length > 0 && (
-        <ul className="flex flex-col gap-2 pt-2">
+        <ul
+          className="flex flex-col gap-2 pt-2"
+          onClickCapture={repeatedTap.onClickCapture}
+        >
           {todos.map((todo) => {
             const completed = todo.completedAt !== null;
             const details = [
@@ -72,11 +88,13 @@ export function EventTodos({ group, eventId, today }: Props) {
                 className="flex min-h-[52px] items-center rounded-[10px] bg-surface pl-3"
               >
                 <TodoCheckbox
+                  ref={focus.checkboxRef(todo.id)}
                   todo={todo}
                   members={group.members}
-                  onChange={(checked) => completion.setCompleted(todo, checked)}
+                  onChange={(checked) => press(todo, checked)}
                 />
                 <Link
+                  ref={focus.buttonRef}
                   to="/todos/$todoId/edit"
                   params={{ todoId: todo.id }}
                   className="min-w-0 flex-1 self-stretch rounded-[10px] pt-1.5 pr-3.5 pb-2 pl-3 focus-visible:outline-2 focus-visible:outline-link"
@@ -107,10 +125,8 @@ export function EventTodos({ group, eventId, today }: Props) {
         <div className="pt-2">
           <CompletionFailureNotice
             failures={completion.failures}
-            onDismiss={() => {
-              completion.dismissFailure();
-              focusHeading();
-            }}
+            closeRef={focus.buttonRef}
+            onDismiss={completion.dismissFailure}
           />
         </div>
       )}

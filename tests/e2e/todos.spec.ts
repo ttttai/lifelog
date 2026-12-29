@@ -406,3 +406,83 @@ test("幅320pxでも、追加と選ぶ画面がはみ出さない", async ({ pag
   expect(date?.width).toBeGreaterThanOrEqual(112);
   await removeEvents();
 });
+
+test("予定の画面でダブルクリックしても、1件だけを完了にする", async ({
+  page,
+}) => {
+  const [event, first, second] = [own("花見"), own("敷物"), own("飲み物")];
+  const date = inYear("04-02");
+  await openTodos(page, []);
+  const removeEvents = await createEvents(page, [
+    { title: event, startDate: date },
+  ]);
+  await page.goto(`/?day=${date}`);
+  await page.getByRole("dialog").getByRole("link", { name: event }).click();
+  for (const title of [first, second]) {
+    await page.getByRole("link", { name: "この予定のTodoを追加" }).click();
+    await field(page, "タイトル").fill(title);
+    await press(page, "保存");
+    await expect(checkbox(page, title)).toBeVisible();
+  }
+
+  await checkbox(page, first).dblclick();
+  await expect(checkbox(page, first)).toBeChecked();
+  await expect(checkbox(page, second)).not.toBeChecked();
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(checkbox(page, first)).toBeChecked();
+  await expect(checkbox(page, second)).not.toBeChecked();
+  await removeEvents();
+  for (const title of [first, second]) {
+    await page.goto("/todos");
+    if (title === first) await show(page, "完了済み");
+    await page.getByRole("link", { name: title }).click();
+    await press(page, "Todoを削除");
+    await press(page, "削除する");
+    await expect(heading(page, "Todo")).toBeVisible();
+  }
+});
+
+test("予定を選ぶ画面は「戻る」で閉じ、月を移るボタンは同じ場所に残る", async ({
+  page,
+}) => {
+  await openTodos(page, []);
+  const removeEvents = await createEvents(
+    page,
+    Array.from({ length: 15 }, (_, index) => ({
+      title: own(`練習${index}`),
+      startDate: inYear("08-10"),
+    })),
+  );
+  await page.getByRole("link", { name: "追加", exact: true }).click();
+  await field(page, "タイトル").fill("消えない");
+  await field(page, DUE).fill(inYear("08-10"));
+  await press(page, "紐づく予定: なし");
+  const picker = page.getByRole("dialog", { name: "紐づく予定" });
+  await picker.getByRole("button", { name: own("練習14") }).click();
+  await press(page, `紐づく予定: ${own("練習14")}`);
+  await expect(picker.getByText(`選択中: ${own("練習14")}`)).toBeInViewport();
+  // 開くときの動きが終わるのを待つ。
+  await picker.evaluate((element) =>
+    Promise.all(element.getAnimations().map(({ finished }) => finished)),
+  );
+  const next = picker.getByRole("button", { name: "次の月" });
+  const place = await next.boundingBox();
+
+  await picker.getByRole("button", { name: own("練習9") }).hover();
+  await page.mouse.wheel(0, 300);
+  await expect(
+    picker.getByRole("button", { name: "なし" }),
+  ).not.toBeInViewport();
+  expect(await next.boundingBox()).toEqual(place);
+  await next.click();
+  await expect(picker.getByText("この月の予定はありません")).toBeVisible();
+  expect(await next.boundingBox()).toEqual(place);
+
+  await page.goBack();
+  await expect(picker).toBeHidden();
+  await expect(field(page, "タイトル")).toHaveValue("消えない");
+  await press(page, "キャンセル");
+  await expect(heading(page, "Todo")).toBeVisible();
+  await removeEvents();
+});

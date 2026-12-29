@@ -112,7 +112,11 @@ function AddItem({ className }: { className: string }) {
     >
       <Link
         to={routeId?.startsWith("/todos") ? "/todos/new" : "/events/new"}
-        search={{ day, event }}
+        // ほかの画面のURLに残っていても、引き継がない。
+        search={{
+          day: isAdding || routeId === "/" ? day : undefined,
+          event: isAdding ? event : undefined,
+        }}
         state={
           // 追加の画面では今と同じ場所になり、入力も履歴も変わらない。
           isAdding ||

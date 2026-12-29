@@ -42,6 +42,7 @@ export function AddKindSwitch({ kind, draft, saving }: Props) {
         label="追加するもの"
         options={KINDS}
         value={kind}
+        readOnly={saving}
         onChange={(value) => {
           const to = KINDS.find((each) => each.value === value)?.to;
           // 保存している間に移ると、保存できたかどうかがわからなくなる。

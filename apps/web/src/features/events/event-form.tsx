@@ -62,8 +62,16 @@ function parse(
 
 /** 見出しは、読み込み中などの表示と入れ替わっても残るように、使う側で置く。 */
 export function EventForm({ id, group, initialValues, header, onSave }: Props) {
-  const { values, errors, change, fieldId, invalid, errorOf, ...form } =
-    useDraftForm({ id, initialValues, parse, onSave });
+  const {
+    values,
+    errors,
+    readOnly,
+    change,
+    fieldId,
+    invalid,
+    errorOf,
+    ...form
+  } = useDraftForm({ id, initialValues, parse, onSave });
   const changePeriod = (
     update: (current: EventFormValues) => EventFormValues,
   ) =>
@@ -87,6 +95,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
             name="title"
             autoComplete="off"
             value={values.title}
+            readOnly={readOnly}
             error={errors.title}
             className="pt-0.5 pb-3"
             onChange={({ target }) =>
@@ -98,6 +107,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
           <Switch
             id={`${id}-allDay`}
             checked={values.allDay}
+            readOnly={readOnly}
             onChange={(allDay) => changePeriod((v) => ({ ...v, allDay }))}
           />
         </FormRow>
@@ -118,6 +128,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
               min={FIRST_DATE}
               max={LAST_DATE}
               value={values.startDate}
+              readOnly={readOnly}
               onChange={({ target }) =>
                 changePeriod((v) => changeStartDate(v, target.value))
               }
@@ -130,6 +141,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
                 name="startTime"
                 aria-label="開始時刻"
                 value={values.startTime}
+                readOnly={readOnly}
                 onChange={({ target }) =>
                   changePeriod((v) => changeStartTime(v, target.value))
                 }
@@ -156,6 +168,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
               min={FIRST_DATE}
               max={LAST_DATE}
               value={values.endDate}
+              readOnly={readOnly}
               onChange={({ target }) =>
                 changePeriod((v) => changeEndDate(v, target.value))
               }
@@ -168,6 +181,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
                 name="endTime"
                 aria-label="終了時刻"
                 value={values.endTime}
+                readOnly={readOnly}
                 onChange={({ target }) =>
                   changePeriod((v) => changeEndTime(v, target.value))
                 }
@@ -182,6 +196,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
           label="誰の予定"
           group={group}
           value={values.memberId}
+          readOnly={readOnly}
           error={errors.memberId}
           onChange={(memberId) =>
             change((v) => ({ ...v, memberId }), "memberId")
@@ -197,6 +212,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
               id={fieldId("recurrence")}
               name="recurrence"
               value={values.recurrence}
+              aria-disabled={readOnly || undefined}
               onChange={({ target }) =>
                 change(
                   (v) => ({ ...v, recurrence: target.value as Recurrence }),
@@ -232,6 +248,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
               min={FIRST_DATE}
               max={LAST_DATE}
               value={values.recurrenceUntil}
+              readOnly={readOnly}
               onChange={({ target }) =>
                 change(
                   (v) => ({ ...v, recurrenceUntil: target.value }),
@@ -254,6 +271,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
             autoComplete="off"
             placeholder="入力する"
             value={values.location}
+            readOnly={readOnly}
             onChange={({ target }) =>
               change((v) => ({ ...v, location: target.value }), "location")
             }
@@ -264,6 +282,7 @@ export function EventForm({ id, group, initialValues, header, onSave }: Props) {
         <NoteField
           id={fieldId("note")}
           value={values.note}
+          readOnly={readOnly}
           error={errors.note}
           onChange={(note) => change((v) => ({ ...v, note }), "note")}
         />

@@ -1,4 +1,8 @@
-import type { Group, LocalDate } from "@lifelog/contract";
+import {
+  type Group,
+  type LocalDate,
+  todoProblemMessage,
+} from "@lifelog/contract";
 import { type ReactNode, useId } from "react";
 import { CancelButton, SaveButton } from "../../components/form-header";
 import { Screen } from "../../components/screen";
@@ -13,7 +17,14 @@ type Props = {
   /** 最初に入れておくもの。 */
   draft: AddDraft;
   /** 最初に紐づけておく予定と、締切日。予定を読み込むまではfalse。 */
-  link: { event: LinkedEvent | null; dueDate: LocalDate | null } | false;
+  link:
+    | {
+        event: LinkedEvent | null;
+        /** 紐づけるはずの予定が、削除されていた。 */
+        isDeleted: boolean;
+        dueDate: LocalDate | null;
+      }
+    | false;
   /** linkがない間、フォームの代わりに出すもの。 */
   loading: ReactNode;
   kindSwitch: KindSwitch;
@@ -48,6 +59,11 @@ export function AddTodoScreen({
           id={formId}
           group={group}
           initialValues={newValues(draft, link)}
+          initialErrors={
+            link.isDeleted
+              ? { eventId: todoProblemMessage("eventId", "event_not_found") }
+              : undefined
+          }
           header={(draft) => kindSwitch({ draft, saving })}
           eventPicker={eventPicker}
           onSave={(draft, onError) =>

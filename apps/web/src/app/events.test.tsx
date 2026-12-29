@@ -441,6 +441,36 @@ test("保存に失敗しても入力は残り、もう一度試せる", async ()
   expect(sent("POST")).toHaveLength(2);
 });
 
+test("保存している間は入力できず、失敗したら続きを入れられる", async () => {
+  const { user, routes } = renderAt("/events/new?day=2027-01-24");
+  await heading("追加");
+  await user.type(field("予定名"), "歯医者");
+  let fail = () => {};
+  routes[`POST ${EVENTS}`] = () =>
+    new Promise((resolve) => {
+      fail = () => resolve(apiError("internal_error", 500));
+    });
+  await user.click(save());
+  await waitFor(() => expect(save()).toHaveAttribute("aria-disabled", "true"));
+
+  await user.type(field("予定名"), "へ");
+  expect(field("予定名")).toHaveValue("歯医者");
+  for (const name of ["予定名", "開始日", "終了日", "場所", "メモ"]) {
+    expect(field(name)).toHaveAttribute("readonly");
+  }
+  const allDay = field("終日");
+  const wasChecked = allDay.getAttribute("aria-checked");
+  await user.click(allDay);
+  expect(allDay).toHaveAttribute("aria-checked", wasChecked);
+  await user.selectOptions(field("繰り返し"), "毎週");
+  expect(field("繰り返し")).toHaveDisplayValue("なし");
+
+  await act(async () => fail());
+  await screen.findByRole("alert");
+  await user.type(field("予定名"), "へ");
+  expect(field("予定名")).toHaveValue("歯医者へ");
+});
+
 test("保存している間に続けて押しても、1回しか送らない", async () => {
   const { user, routes, sent } = renderAt("/events/new");
   await heading("追加");

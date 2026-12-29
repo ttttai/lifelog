@@ -12,6 +12,7 @@ type Props = {
   /** nullは全員。 */
   value: string | null;
   error?: string;
+  readOnly: boolean;
   onChange: (memberId: string | null) => void;
 };
 
@@ -22,6 +23,7 @@ export function OwnerField({
   group,
   value,
   error,
+  readOnly,
   onChange,
 }: Props) {
   // カレンダーの切り替えと同じく、自分を先にする。
@@ -34,6 +36,7 @@ export function OwnerField({
       <SegmentedControl
         label={label}
         labelClassName="pb-1 text-xs text-sub"
+        readOnly={readOnly}
         errorId={error && errorId(id)}
         options={[
           ...members.map(({ id, displayName }) => ({
