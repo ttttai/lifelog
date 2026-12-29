@@ -1,8 +1,227 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!**/*.md", "!**/*.sql"] },
-  "formatter": { "indentStyle": "space" },
-  "linter": { "rules": { "preset": "recommended" } },
-  "assist": { "actions": { "source": { "organizeImports": "on" } } }
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!**/*.md", "!**/*.sql", "!tests/layer-rules"]
+  },
+  "formatter": {
+    "indentStyle": "space"
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noImportCycles": {
+          "level": "error",
+          "options": {
+            "ignoreTypes": false
+          }
+        }
+      }
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/domain/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!.*", "!.*/**"],
+                    "message": "packages/domainは外部パッケージや他のワークスペースを読み込めません。相対パスでdomain内だけを読み込んでください（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/domain/src/**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!.*", "!.*/**", "!vitest", "!vitest/**"],
+                    "message": "packages/domainは外部パッケージや他のワークスペースを読み込めません。相対パスでdomain内だけを読み込んでください。テストで使えるのはvitestだけです（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/src/**", "!apps/api/src/index.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/infrastructure", "**/infrastructure/**"],
+                    "message": "infrastructureを読み込めるのはapps/api/src/index.tsだけです（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/src/**/application/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["hono", "hono/**", "@hono/**"],
+                    "message": "applicationはHonoに依存できません。HTTPの処理はpresentationに書いてください（docs/coding-rules.md）"
+                  },
+                  {
+                    "group": [
+                      "drizzle-orm",
+                      "drizzle-orm/**",
+                      "cloudflare:*",
+                      "@cloudflare/**"
+                    ],
+                    "message": "applicationはDBやWorkersに依存できません。interfaceを定義し、実装はinfrastructureに書いてください（docs/coding-rules.md）"
+                  },
+                  {
+                    "group": ["**/presentation", "**/presentation/**"],
+                    "message": "applicationはpresentationを読み込めません（docs/coding-rules.md）"
+                  },
+                  {
+                    "group": ["**/infrastructure", "**/infrastructure/**"],
+                    "message": "applicationはinfrastructureを読み込めません。interfaceを定義して受け取ってください（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "D1Database": "applicationではWorkersの型D1Databaseを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1DatabaseSession": "applicationではWorkersの型D1DatabaseSessionを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1PreparedStatement": "applicationではWorkersの型D1PreparedStatementを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1Result": "applicationではWorkersの型D1Resultを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "D1ExecResult": "applicationではWorkersの型D1ExecResultを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "KVNamespace": "applicationではWorkersの型KVNamespaceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "R2Bucket": "applicationではWorkersの型R2Bucketを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Queue": "applicationではWorkersの型Queueを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "MessageBatch": "applicationではWorkersの型MessageBatchを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObject": "applicationではWorkersの型DurableObjectを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObjectNamespace": "applicationではWorkersの型DurableObjectNamespaceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObjectState": "applicationではWorkersの型DurableObjectStateを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "DurableObjectStub": "applicationではWorkersの型DurableObjectStubを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Fetcher": "applicationではWorkersの型Fetcherを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "ExecutionContext": "applicationではWorkersの型ExecutionContextを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "ExportedHandler": "applicationではWorkersの型ExportedHandlerを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "ScheduledController": "applicationではWorkersの型ScheduledControllerを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Ai": "applicationではWorkersの型Aiを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Vectorize": "applicationではWorkersの型Vectorizeを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Hyperdrive": "applicationではWorkersの型Hyperdriveを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Env": "applicationではWorkersの型Envを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "Cloudflare": "applicationではWorkersの型Cloudflareを使えません。interfaceを定義してください（docs/coding-rules.md）"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/src/**/presentation/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["drizzle-orm", "drizzle-orm/**"],
+                    "message": "presentationはDBを直接使えません。applicationを経由してください（docs/coding-rules.md）"
+                  },
+                  {
+                    "group": ["**/infrastructure", "**/infrastructure/**"],
+                    "message": "presentationはinfrastructureを読み込めません。applicationを経由してください（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/src/**/infrastructure/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/presentation", "**/presentation/**"],
+                    "message": "infrastructureはpresentationを読み込めません（docs/coding-rules.md）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/**", "!apps/web/src/lib/effects/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": {
+                    "importNames": ["useEffect"],
+                    "message": "useEffectは直接使えません。必要な場合はapps/web/src/lib/effects/の共通フックを使ってください（docs/coding-rules.md）"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

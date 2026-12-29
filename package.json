@@ -15,10 +15,12 @@
     "build": "pnpm --filter @lifelog/web run build",
     "preview": "pnpm --filter @lifelog/api run preview",
     "lint": "biome check .",
+    "lint:layers": "node scripts/check-layer-rules.mjs",
     "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
     "test": "pnpm -r --workspace-concurrency=1 run test"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12"
+    "@biomejs/biome": "2.6.12",
+    "vite": "~8.4.6"
   }
 }
