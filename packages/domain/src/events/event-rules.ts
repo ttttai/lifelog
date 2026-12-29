@@ -1,6 +1,6 @@
 import { countDays, isCalendarDate } from "../calendar/local-date";
 import type { LocalDate } from "../calendar/month-grid";
-import { parseName, parseOptionalText } from "../groups/parse-name";
+import { parseName, parseOptionalText } from "../text/parse-text";
 
 export const EVENT_TITLE_MAX_LENGTH = 100;
 export const EVENT_LOCATION_MAX_LENGTH = 200;

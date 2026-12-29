@@ -237,6 +237,37 @@ test("同じversionで同時に更新すると、1つだけ成功し、もう1�
   expect(await read(created.id)).toEqual(await winner?.json());
 });
 
+test("読み込んだ後に紐づく予定が消えたら、そのままの保存は理由を返して断る", async () => {
+  const event = await createEvent();
+  const linked = await create({ eventId: event.id });
+  await send(eventPath(`/${event.id}`), { method: "DELETE", cookie: USER1 });
+
+  const res = await put(linked, { eventId: event.id });
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({
+    error: {
+      code: "validation_failed",
+      fields: [
+        {
+          path: "eventId",
+          message: "紐づく予定が見つかりません。選び直してください",
+        },
+      ],
+    },
+  });
+});
+
+test("versionが古ければ、紐づく予定がなくても409を返す", async () => {
+  const created = await create();
+  await put(created, { title: "先の変更" });
+
+  const res = await put(created, { eventId: "no-such-event" });
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: { code: "version_conflict" } });
+});
+
 test("未完了は締切の早い順に、締切なしを最後にして返す", async () => {
   await create({ title: "締切なし" });
   await create({ title: "遅い", dueDate: "2027-02-01" });

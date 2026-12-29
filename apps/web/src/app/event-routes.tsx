@@ -1,4 +1,4 @@
-import { isEventDate } from "@lifelog/contract";
+import { isCalendarDate } from "@lifelog/contract";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { AddEventScreen } from "../features/events/add-event-screen";
 import { EditEventScreen } from "../features/events/edit-event-screen";
@@ -14,7 +14,7 @@ export const AddEvent = withGroup(function AddEvent({ group }) {
   return (
     <AddEventScreen
       group={group}
-      day={day && isEventDate(day) ? day : today}
+      day={day && isCalendarDate(day) ? day : today}
       // 知らないメンバーは、カレンダーと同じく全体として扱う。
       member={group.members.find(({ id }) => id === member)?.id}
       onCancel={leave}
