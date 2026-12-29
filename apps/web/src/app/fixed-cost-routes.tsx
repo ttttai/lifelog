@@ -4,15 +4,18 @@ import { AddFixedCostScreen } from "../features/account-book/add-fixed-cost-scre
 import { EditFixedCostScreen } from "../features/account-book/edit-fixed-cost-screen";
 import { useToday } from "../lib/use-today";
 import { useCategoryPicker } from "./use-category-picker";
-import { useLeave } from "./use-leave";
+import { useLeave, useLeaveLabel } from "./use-leave";
 import { withGroup } from "./with-group";
 
 export const AddFixedCost = withGroup(function AddFixedCost({ group }) {
+  const { month } = useSearch({ from: "/fixed-costs/new" });
+  const thisMonth = toYearMonth(useToday());
   const leave = useLeave("/account-book");
   return (
     <AddFixedCostScreen
       group={group}
-      thisMonth={toYearMonth(useToday())}
+      // 先の月を見ていたら、その月から始める。
+      startMonth={month && month > thisMonth ? month : thisMonth}
       categoryPicker={useCategoryPicker(group)}
       onClose={() => leave()}
     />
@@ -31,6 +34,7 @@ export const EditFixedCost = withGroup(function EditFixedCost({ group }) {
       thisMonth={toYearMonth(useToday())}
       from={from}
       categoryPicker={useCategoryPicker(group)}
+      backLabel={useLeaveLabel("/account-book")}
       onClose={() => leave()}
     />
   );

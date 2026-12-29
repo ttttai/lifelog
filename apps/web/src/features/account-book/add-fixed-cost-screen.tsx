@@ -22,14 +22,15 @@ const MONTHS = {
 
 type Props = {
   group: Group;
-  thisMonth: YearMonth;
+  /** 最初に選んでおく、始める月。 */
+  startMonth: YearMonth;
   categoryPicker: CategoryPickerSlot;
   onClose: () => void;
 };
 
 export function AddFixedCostScreen({
   group,
-  thisMonth,
+  startMonth,
   categoryPicker,
   onClose,
 }: Props) {
@@ -52,7 +53,7 @@ export function AddFixedCostScreen({
         id={formId}
         group={group}
         initialName=""
-        initialMonth={thisMonth}
+        initialMonth={startMonth}
         months={MONTHS}
         contentAt={() => newContent(group)}
         categoryPicker={categoryPicker}

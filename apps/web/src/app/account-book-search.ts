@@ -20,7 +20,7 @@ export const validateAccountBookSearch = ({
 
 /** 固定費の編集だけで使う検索パラメータ。 */
 export type EditFixedCostSearch = {
-  /** 最初に選んでおく、いつから変えるかの月。明細から開いたときに付ける。 */
+  /** 最初に選んでおく、いつから変えるかの月。今月より後の月の内容から開いたときに付ける。 */
   from?: YearMonth;
 };
 
