@@ -6,7 +6,7 @@ import { CalendarScreen } from "../features/calendar/calendar-screen";
 import { DaySheet } from "../features/calendar/day-sheet";
 import { DayEvents } from "../features/events/day-events";
 import { countInMonth, eventItems } from "../features/events/event-items";
-import { useMonthEvents } from "../features/events/use-events";
+import { hasFailed, useMonthEvents } from "../features/events/use-events";
 import { useToday } from "../lib/use-today";
 import { type CalendarSearch, monthWithDay } from "./calendar-search";
 import { useDaySheet } from "./use-day-sheet";
@@ -25,10 +25,7 @@ export function CalendarPage({ group }: { group: Group }) {
     events.data &&
     eventItems(events.data.events, { month, members: group.members, member });
   const showsEvents = search.view !== "account-book";
-  // 試し直している間も、押したボタンが消えないように出したままにする。
-  // この月を開く前の、先読みの失敗は数えない。
-  const failed =
-    events.isError || (events.isPending && events.isFetchedAfterMount);
+  const failed = hasFailed(events);
   // 戻るボタンで切り替えをたどらないように、履歴は置き換える。
   const change = (changed: (current: CalendarSearch) => CalendarSearch) =>
     navigate({

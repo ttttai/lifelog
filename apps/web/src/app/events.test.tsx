@@ -32,13 +32,13 @@ beforeEach(() => {
     shouldAdvanceTime: true,
     advanceTimeDelta: 20,
   });
-  // 端末の時間帯に関係なく、時刻の「時」を決める。
-  vi.setSystemTime(new Date("2027-01-14T03:00:00Z"));
-  vi.spyOn(Date.prototype, "getHours").mockReturnValue(11);
+  // 日本時間の11時。
+  vi.setSystemTime(new Date("2027-01-14T02:00:00Z"));
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -109,6 +109,9 @@ const field = (name: string) => screen.getByLabelText(name);
 const button = (name: string) => screen.getByRole("button", { name });
 const save = () => button("保存");
 const link = (name: string | RegExp) => screen.findByRole("link", { name });
+// メニューには、幅ごとに片方だけを見せる2つがある。
+const addLink = async () =>
+  (await screen.findAllByRole("link", { name: "追加" }))[0] as HTMLElement;
 const change = (name: string, value: string) =>
   fireEvent.change(field(name), { target: { value } });
 const findSheet = (name: string) => screen.findByRole("dialog", { name });
@@ -128,7 +131,7 @@ test("メニューの「追加」では、今日の次の正時から1時間、�
   const { user } = renderAt("/?month=2027-03&member=m2");
   await findHome();
 
-  await user.click(await link("追加"));
+  await user.click(await addLink());
 
   await heading("予定を追加");
   expect(field("予定名")).toHaveValue("");
@@ -153,8 +156,21 @@ test("メニューの「追加」では、今日の次の正時から1時間、�
   expect(screen.queryByLabelText("繰り返しの終了日")).not.toBeInTheDocument();
 });
 
+test("端末が別の時間帯でも、日付と時刻は日本時間から決める", async () => {
+  vi.stubEnv("TZ", "America/New_York");
+  // 日本時間では15日の8時。
+  vi.setSystemTime(new Date("2027-01-14T23:00:00Z"));
+  expect(new Date().getHours()).toBe(18);
+  renderAt("/events/new");
+  await heading("予定を追加");
+
+  expect(field("開始日")).toHaveValue("2027-01-15");
+  expect(field("開始時刻")).toHaveValue("09:00");
+  expect(field("終了時刻")).toHaveValue("10:00");
+});
+
 test("23時台は終日にし、「全体」なら全員の予定にする", async () => {
-  vi.mocked(Date.prototype.getHours).mockReturnValue(23);
+  vi.setSystemTime(new Date("2027-01-14T14:00:00Z"));
   renderAt("/events/new?day=2027-01-22");
   await heading("予定を追加");
 
@@ -171,12 +187,15 @@ test("詳細を開いた日に追加し、保存すると同じ詳細に戻っ�
   await findSheet("1月24日(日)");
   const length = window.history.length;
   // メニューの「追加」も、開いている日になる。
-  expect(
-    screen.getByRole("link", { name: "追加", hidden: true }),
-  ).toHaveAttribute(
-    "href",
-    "/events/new?day=2027-01-24&month=2027-01&member=m1",
-  );
+  for (const add of screen.getAllByRole("link", {
+    name: "追加",
+    hidden: true,
+  })) {
+    expect(add).toHaveAttribute(
+      "href",
+      "/events/new?day=2027-01-24&month=2027-01&member=m1",
+    );
+  }
 
   await user.click(await link("＋ この日に追加"));
   await heading("予定を追加");
@@ -230,7 +249,7 @@ test("URLを直接開いて保存すると、その予定の月のカレンダ�
 test("キャンセルすると、何も送らずに戻る", async () => {
   const { user, sent } = renderAt("/?month=2027-02");
   await findHome();
-  await user.click(await link("追加"));
+  await user.click(await addLink());
   await heading("予定を追加");
 
   await user.click(button("キャンセル"));
@@ -262,7 +281,7 @@ test("続けて2回キャンセルしても、1つ前の画面までしか戻ら
 test("保存した予定は、カレンダーを読み直す前から出る", async () => {
   const { user, routes } = renderAt("/?month=2027-01");
   await waitFor(() => expect(bars()).toContain("温泉旅行"));
-  await user.click(await link("追加"));
+  await user.click(await addLink());
   await user.type(await screen.findByLabelText("予定名"), "ランチ");
   routes[`GET ${EVENTS}`] = () => new Promise(() => {});
   await user.click(save());
@@ -280,7 +299,7 @@ test("保存する前に始まった読み込みが後から終わっても、�
       finish.push(() => resolve(json({ events: [trip] })));
     });
   await findHome();
-  await user.click(await link("追加"));
+  await user.click(await addLink());
   await user.type(await screen.findByLabelText("予定名"), "ランチ");
   routes[`GET ${EVENTS}`] = latest;
   await user.click(save());
@@ -441,11 +460,11 @@ test("保存している間に続けて押しても、1回しか送らない", a
 test("追加の画面でメニューの「追加」を押しても、入力も履歴も変わらない", async () => {
   const { user } = renderAt("/?month=2027-02");
   await findHome();
-  await user.click(await link("追加"));
+  await user.click(await addLink());
   await heading("予定を追加");
   await user.type(field("予定名"), "ランチ");
 
-  await user.click(await link("追加"));
+  await user.click(await addLink());
 
   expect(field("予定名")).toHaveValue("ランチ");
   await user.click(button("キャンセル"));
@@ -504,9 +523,8 @@ test("読み込みが終わるまで、カレンダーで読んだ予定を出�
   expect(screen.getByText("箱根")).toBeInTheDocument();
 });
 
-test("直接開いた予定を読み込めなければ伝え、もう一度試せる", async () => {
+test("直接開いた予定を読み込めなければ伝え、試し直している間もそう伝える", async () => {
   const { user, routes } = renderAt("/events/trip");
-  const get = routes[`GET ${EVENTS}/trip`] ?? offline;
   routes[`GET ${EVENTS}/trip`] = offline;
   await heading("予定");
   await skipRetries();
@@ -514,8 +532,25 @@ test("直接開いた予定を読み込めなければ伝え、もう一度試�
     "予定を読み込めませんでした",
   );
 
+  // 試し直している間も、押したボタンを残す。
+  routes[`GET ${EVENTS}/trip`] = () => new Promise(() => {});
+  const retry = button("もう一度試す");
+  await user.click(retry);
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "もう一度読み込んでいます",
+  );
+  expect(retry).toHaveFocus();
+  expect(retry).toHaveAttribute("aria-disabled", "true");
+});
+
+test("読み込みを試し直すと、予定が出る", async () => {
+  const { user, routes } = renderAt("/events/trip");
+  const get = routes[`GET ${EVENTS}/trip`] ?? offline;
+  routes[`GET ${EVENTS}/trip`] = offline;
+  await heading("予定");
+  await skipRetries();
   routes[`GET ${EVENTS}/trip`] = get;
-  await user.click(button("もう一度試す"));
+  await user.click(await screen.findByRole("button", { name: "もう一度試す" }));
 
   expect(await screen.findByText("温泉旅行")).toBeInTheDocument();
   // 直接開いたので、戻るとその予定の月のカレンダーになる。
@@ -548,6 +583,96 @@ test("編集して保存すると予定に戻り、カレンダーにも出る",
   await user.keyboard("{Escape}");
   await waitFor(() => expect(bars()).toContain("スキー"));
   expect(bars()).not.toContain("温泉旅行");
+});
+
+test("編集で読み直せないときも、試し直していることを伝える", async () => {
+  const { user, routes } = renderAt("/?day=2027-01-22");
+  await user.click(await link(/温泉旅行/));
+  await heading("予定");
+  routes[`GET ${EVENTS}/trip`] = offline;
+  await user.click(await link("編集"));
+  await skipRetries();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "予定を読み込めませんでした",
+  );
+
+  await user.click(button("もう一度試す"));
+
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "もう一度読み込んでいます",
+  );
+});
+
+test("編集を開くと、入力欄が出た後も見出しにフォーカスが残る", async () => {
+  const { user } = renderAt("/events/trip");
+  await user.click(await link("編集"));
+
+  await screen.findByLabelText("予定名");
+  expect(await heading("予定を編集")).toHaveFocus();
+});
+
+test("編集中に裏で削除がわかっても入力は残り、保存すると見出しに移って伝える", async () => {
+  const { user, events, fetch } = renderAt("/events/trip/edit");
+  await user.type(await screen.findByLabelText("予定名"), "2");
+  events.delete("trip");
+  const count = fetch.mock.calls.length;
+  // 画面に戻ったときの読み直し。
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+    window.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(fetch.mock.calls.length).toBeGreaterThan(count);
+  expect(field("予定名")).toHaveValue("温泉旅行2");
+
+  await user.click(save());
+
+  await screen.findByText("この予定は削除されています");
+  expect(await heading("予定を編集")).toHaveFocus();
+});
+
+test("最新を読み込んで削除がわかると、見出しに移って伝える", async () => {
+  const { user, events } = renderAt("/events/trip/edit");
+  await user.type(await screen.findByLabelText("予定名"), "2");
+  events.set("trip", { ...trip, version: 2 });
+  await user.click(save());
+  await screen.findByRole("alertdialog");
+  events.delete("trip");
+  await user.click(button("最新を読み込む"));
+
+  await screen.findByText("この予定は削除されています");
+  const title = await heading("予定を編集");
+  await waitFor(() => expect(title).toHaveFocus());
+});
+
+test("最新を読み込んでいる間も編集に戻れ、後から届いた内容で入力を消さない", async () => {
+  const { user, events, routes } = renderAt("/events/trip/edit");
+  await user.type(await screen.findByLabelText("予定名"), "2");
+  events.set("trip", { ...trip, title: "日帰り旅行", version: 2 });
+  await user.click(save());
+  await screen.findByRole("alertdialog");
+  const get = routes[`GET ${EVENTS}/trip`] ?? offline;
+  let finish = () => {};
+  routes[`GET ${EVENTS}/trip`] = (body, url) =>
+    new Promise((resolve) => {
+      finish = () => resolve(get(body, url));
+    });
+  await user.click(button("最新を読み込む"));
+
+  await user.click(button("編集に戻る"));
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+  await act(async () => {
+    finish();
+    await vi.advanceTimersByTimeAsync(100);
+  });
+
+  expect(field("予定名")).toHaveValue("温泉旅行2");
+  // 読み込みをやめたので、保存しても上書きしない。
+  await user.click(save());
+  expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+  expect(events.get("trip")).toMatchObject({ title: "日帰り旅行" });
 });
 
 test("編集は、前に読んだ内容ではなく、読み直した内容から始める", async () => {
@@ -687,6 +812,8 @@ test.each([
     expect(
       await screen.findByText("この予定は削除されています"),
     ).toBeInTheDocument();
+    const title = screen.getByRole("heading", { level: 1 });
+    await waitFor(() => expect(title).toHaveFocus());
     await user.click(await link("カレンダーへ戻る"));
     expect(await findHome()).toHaveTextContent("2027年1月");
     expect(bars()).not.toContain("温泉旅行");

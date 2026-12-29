@@ -1,6 +1,8 @@
-import type { Group, LocalDate } from "@lifelog/contract";
-import { useState } from "react";
-import { EventForm } from "./event-form";
+import { type Group, hourInJapan, type LocalDate } from "@lifelog/contract";
+import { useId, useState } from "react";
+import { Screen } from "../../components/screen";
+import { SubHeader } from "../../components/sub-header";
+import { CancelButton, EventForm, SaveButton } from "./event-form";
 import { newValues } from "./event-form-values";
 import { useCreateEvent } from "./use-event-mutations";
 
@@ -21,29 +23,39 @@ export function AddEventScreen({
   onCancel,
   onSaved,
 }: Props) {
+  const formId = useId();
   const create = useCreateEvent(group.id);
   const [initialValues] = useState(() =>
     newValues({
       day,
       memberId: member ?? null,
-      hour: new Date().getHours(),
+      hour: hourInJapan(new Date()),
     }),
   );
 
   return (
-    <EventForm
-      title="予定を追加"
-      group={group}
-      initialValues={initialValues}
-      // 保存できてから画面を離れるまでの間も、もう一度送らない。
-      saving={create.isPending || create.isSuccess}
-      onSave={(draft, onError) =>
-        create.mutate(draft, {
-          onSuccess: ({ startDate }) => onSaved(startDate),
-          onError,
-        })
-      }
-      onCancel={onCancel}
-    />
+    <Screen className="px-5 pt-1">
+      <SubHeader
+        title="予定を追加"
+        leading={<CancelButton onCancel={onCancel} />}
+        action={
+          <SaveButton
+            form={formId}
+            saving={create.isPending || create.isSuccess}
+          />
+        }
+      />
+      <EventForm
+        id={formId}
+        group={group}
+        initialValues={initialValues}
+        onSave={(draft, onError) =>
+          create.mutate(draft, {
+            onSuccess: ({ startDate }) => onSaved(startDate),
+            onError,
+          })
+        }
+      />
+    </Screen>
   );
 }

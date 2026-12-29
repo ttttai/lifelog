@@ -8,8 +8,10 @@ type Props = {
   actionLabel: string;
   /** 取り消せない操作は赤にする。 */
   danger?: boolean;
-  /** 実行している間は、閉じることも押し直すこともできない。 */
+  /** 実行している間は、押し直せない。 */
   pending: boolean;
+  /** 実行している間も、やめて閉じられる。 */
+  interruptible?: boolean;
   /** 実行に失敗した理由。 */
   error?: string;
   onCancel: () => void;
@@ -26,16 +28,18 @@ export function ConfirmDialog({
   actionLabel,
   danger,
   pending,
+  interruptible,
   error,
   onCancel,
   onAction,
   onReturnFocus,
 }: Props) {
+  const locked = pending && !interruptible;
   return (
     <AlertDialog.Root
       open
       onOpenChange={() => {
-        if (!pending) onCancel();
+        if (!locked) onCancel();
       }}
     >
       <AlertDialog.Portal>
@@ -68,7 +72,7 @@ export function ConfirmDialog({
             <AlertDialog.Cancel asChild>
               <Button
                 variant="secondary"
-                aria-disabled={pending || undefined}
+                aria-disabled={locked || undefined}
                 className="min-h-11 rounded-[10px] px-2 text-sm"
               >
                 {cancelLabel}

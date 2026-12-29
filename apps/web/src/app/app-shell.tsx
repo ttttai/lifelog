@@ -57,9 +57,13 @@ export function AppShell() {
         >
           <p className="hidden px-2 text-xl font-bold md:block">LifeLog</p>
           <ul className="flex md:mt-5 md:flex-col md:gap-1.5">
+            {/* 見た目とTabの順がそろうように、並べ替えずに、幅ごとの位置に置く。 */}
+            <AddItem day={day} className="max-md:hidden" />
             {items.map(({ to, label, exact, icon }, index) => (
               <Fragment key={to}>
-                {index === items.length / 2 && <AddItem day={day} />}
+                {index === items.length / 2 && (
+                  <AddItem day={day} className="md:hidden" />
+                )}
                 <li className="flex-1 md:flex-none">
                   <Link
                     to={to}
@@ -89,9 +93,14 @@ export function AppShell() {
   );
 }
 
-function AddItem({ day }: { day?: LocalDate }) {
+function AddItem({ day, className }: { day?: LocalDate; className: string }) {
   return (
-    <li className="flex flex-1 items-center justify-center md:-order-1 md:mb-2.5 md:flex-none">
+    <li
+      className={cn(
+        "flex flex-1 items-center justify-center md:mb-2.5 md:flex-none",
+        className,
+      )}
+    >
       <Link
         to="/events/new"
         search={{ day }}

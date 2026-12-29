@@ -5,15 +5,14 @@ import { Screen } from "../../components/screen";
 import { headerActionClass, SubHeader } from "../../components/sub-header";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { cn } from "../../lib/cn";
+import { focusHeading } from "../../lib/focus-heading";
 import { eventOwner } from "./event-items";
 import { BackButton, EventDeleted, EventLoading } from "./event-placeholders";
 import { fullPeriodLabel } from "./period-label";
 import { recurrenceLabel } from "./recurrence-label";
 import { barClasses } from "./tone-classes";
 import { useDeleteEvent } from "./use-event-mutations";
-import { useEvent } from "./use-events";
-
-const TITLE = "予定";
+import { hasFailed, useEvent } from "./use-events";
 
 type Props = {
   group: Group;
@@ -34,69 +33,48 @@ export function EventDetailScreen({ group, eventId, today, onClose }: Props) {
   const event: Event | null | undefined =
     remove.isPending || remove.isSuccess ? remove.variables : query.data;
 
-  if (event === null) {
-    return <EventDeleted title={TITLE} onBack={() => onClose()} />;
-  }
-  if (!event) {
-    return (
-      <EventLoading
-        title={TITLE}
-        onBack={() => onClose()}
-        failed={query.isError}
-        onRetry={() => query.refetch()}
-      />
-    );
-  }
-
-  const { tone, name } = eventOwner(event, group.members);
+  // 中身が入れ替わっても見出しは残す。作り直すと、見出しに移したフォーカスが外れる。
   return (
     <Screen className="px-5 pt-1 pb-4">
       <SubHeader
-        title={TITLE}
-        leading={<BackButton onBack={() => onClose(event.startDate)} />}
+        title="予定"
+        leading={<BackButton onBack={() => onClose(event?.startDate)} />}
         action={
-          <Link
-            to="/events/$eventId/edit"
-            params={{ eventId }}
-            className={headerActionClass}
-          >
-            編集
-          </Link>
+          event && (
+            <Link
+              to="/events/$eventId/edit"
+              params={{ eventId }}
+              className={headerActionClass}
+            >
+              編集
+            </Link>
+          )
         }
       />
-      <div className="mt-5 flex gap-[11px]">
-        <span
-          className={cn(
-            "my-0.5 w-[5px] shrink-0 rounded-[2.5px]",
-            barClasses[tone],
-          )}
+      {event === undefined && (
+        <EventLoading
+          failed={hasFailed(query)}
+          retrying={query.isFetching}
+          onRetry={() => query.refetch()}
         />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[22px]/[33px] font-bold wrap-anywhere">
-            {event.title}
-          </h2>
-          <p className="mt-0.5 pb-1 text-sm text-sub">
-            {fullPeriodLabel(event, today)}
-          </p>
-        </div>
-      </div>
-      <dl className="mt-3.5 text-sm">
-        <Row label="誰の予定">{name ?? "–"}</Row>
-        <Row label="繰り返し">{recurrenceLabel(event)}</Row>
-        {event.location && <Row label="場所">{event.location}</Row>}
-        {event.note && <Row label="メモ">{event.note}</Row>}
-      </dl>
-      <div className="mt-auto flex justify-center pt-8">
-        <button
-          ref={deleteButton}
-          type="button"
-          onClick={() => setConfirming(true)}
-          className="min-h-11 cursor-pointer px-4 text-sm font-medium text-danger"
-        >
-          予定を削除
-        </button>
-      </div>
-      {confirming && (
+      )}
+      {event === null && <EventDeleted />}
+      {event && (
+        <>
+          <EventContent event={event} members={group.members} today={today} />
+          <div className="mt-auto flex justify-center pt-8">
+            <button
+              ref={deleteButton}
+              type="button"
+              onClick={() => setConfirming(true)}
+              className="min-h-11 cursor-pointer px-4 text-sm font-medium text-danger"
+            >
+              予定を削除
+            </button>
+          </div>
+        </>
+      )}
+      {event && confirming && (
         <ConfirmDialog
           title={`「${event.title}」を削除しますか？`}
           description={
@@ -127,10 +105,52 @@ export function EventDetailScreen({ group, eventId, today, onClose }: Props) {
               },
             });
           }}
-          onReturnFocus={() => deleteButton.current?.focus()}
+          onReturnFocus={() => {
+            // 相手が先に削除していれば、削除のボタンはない。
+            if (deleteButton.current) deleteButton.current.focus();
+            else focusHeading();
+          }}
         />
       )}
     </Screen>
+  );
+}
+
+function EventContent({
+  event,
+  members,
+  today,
+}: {
+  event: Event;
+  members: Group["members"];
+  today: LocalDate;
+}) {
+  const { tone, name } = eventOwner(event, members);
+  return (
+    <>
+      <div className="mt-5 flex gap-[11px]">
+        <span
+          className={cn(
+            "my-0.5 w-[5px] shrink-0 rounded-[2.5px]",
+            barClasses[tone],
+          )}
+        />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[22px]/[33px] font-bold wrap-anywhere">
+            {event.title}
+          </h2>
+          <p className="mt-0.5 pb-1 text-sm text-sub">
+            {fullPeriodLabel(event, today)}
+          </p>
+        </div>
+      </div>
+      <dl className="mt-3.5 text-sm">
+        <Row label="誰の予定">{name ?? "–"}</Row>
+        <Row label="繰り返し">{recurrenceLabel(event)}</Row>
+        {event.location && <Row label="場所">{event.location}</Row>}
+        {event.note && <Row label="メモ">{event.note}</Row>}
+      </dl>
+    </>
   );
 }
 

@@ -78,6 +78,24 @@ test.each<[string, Partial<EventDraft>, keyof EventDraft, string]>([
     "invalid_date",
   ],
   [
+    "表示できる範囲より前の開始日",
+    { startDate: "1999-12-31" },
+    "startDate",
+    "invalid_date",
+  ],
+  [
+    "表示できる範囲より後の終了日",
+    { startDate: "2099-12-31", endDate: "2100-01-01" },
+    "endDate",
+    "invalid_date",
+  ],
+  [
+    "表示できる範囲より後の繰り返しの終了日",
+    { recurrence: "weekly", recurrenceUntil: "2100-01-01" },
+    "recurrenceUntil",
+    "invalid_date",
+  ],
+  [
     "367日の予定",
     { startDate: "2027-01-01", endDate: "2028-01-02" },
     "endDate",
@@ -121,6 +139,20 @@ test("366日の予定と、上限ちょうどの文字数は通る", () => {
   ).toEqual([]);
 });
 
+test.each([
+  ["2000-01-01", "2000-01-01"],
+  ["2099-12-31", "2099-12-31"],
+])("表示できる範囲の端の%sは通る", (startDate, endDate) => {
+  expect(
+    problems({
+      startDate,
+      endDate,
+      recurrence: "daily",
+      recurrenceUntil: "2099-12-31",
+    }),
+  ).toEqual([]);
+});
+
 test("前後の空白を除き、空の場所とメモはnullにする", () => {
   expect(
     checkEvent({ ...draft, title: "　旅行 ", location: " 　", note: "" }),
@@ -131,7 +163,7 @@ test("前後の空白を除き、空の場所とメモはnullにする", () => {
 });
 
 test("繰り返さない予定の繰り返しの終了日は捨てる", () => {
-  expect(checkEvent({ ...draft, recurrenceUntil: "2000-01-01" })).toEqual({
+  expect(checkEvent({ ...draft, recurrenceUntil: "1999-12-31" })).toEqual({
     ok: true,
     value: draft,
   });

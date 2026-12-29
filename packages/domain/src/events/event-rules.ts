@@ -1,5 +1,6 @@
 import { daysBetween } from "../calendar/days";
 import type { LocalDate } from "../calendar/month-grid";
+import { FIRST_DATE, LAST_DATE } from "../calendar/year-month";
 import { parseName } from "../groups/parse-name";
 
 export const EVENT_TITLE_MAX_LENGTH = 100;
@@ -58,6 +59,11 @@ export function isLocalDate(value: string): boolean {
   return !Number.isNaN(time.getTime()) && time.toISOString().startsWith(value);
 }
 
+/** 予定に使える日付かどうか。カレンダーに出せない日付は、見つけられなくなるので使えない。 */
+export function isEventDate(value: string): boolean {
+  return isLocalDate(value) && value >= FIRST_DATE && value <= LAST_DATE;
+}
+
 // 両端の日を含めて数える。
 const countDays = (from: LocalDate, to: LocalDate) => daysBetween(from, to) + 1;
 
@@ -86,9 +92,9 @@ export function checkEvent(
   const note = optional("note", EVENT_NOTE_MAX_LENGTH);
 
   const { startDate, endDate, startTime, endTime, recurrence } = draft;
-  const startOk = isLocalDate(startDate);
+  const startOk = isEventDate(startDate);
   if (!startOk) add("startDate", "invalid_date");
-  if (!isLocalDate(endDate)) add("endDate", "invalid_date");
+  if (!isEventDate(endDate)) add("endDate", "invalid_date");
   else if (startOk && endDate < startDate) add("endDate", "before_start");
   else if (startOk && countDays(startDate, endDate) > EVENT_MAX_DAYS) {
     add("endDate", "period_too_long");
@@ -113,7 +119,7 @@ export function checkEvent(
 
   const recurrenceUntil = recurrence === "none" ? null : draft.recurrenceUntil;
   if (recurrenceUntil !== null) {
-    if (!isLocalDate(recurrenceUntil)) {
+    if (!isEventDate(recurrenceUntil)) {
       add("recurrenceUntil", "invalid_date");
     } else if (startOk && recurrenceUntil < startDate) {
       add("recurrenceUntil", "before_start");

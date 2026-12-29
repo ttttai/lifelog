@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Screen } from "../../components/screen";
-import { BackIcon, backClass, SubHeader } from "../../components/sub-header";
-import { Button } from "../../components/ui/button";
+import { RETRYING, RetryButton } from "../../components/load-error";
+import { BackIcon, backClass } from "../../components/sub-header";
 
 export function BackButton({ onBack }: { onBack: () => void }) {
   return (
@@ -17,41 +16,37 @@ export function BackButton({ onBack }: { onBack: () => void }) {
   );
 }
 
-// 予定の内容の代わりに出すもの。題名と戻る操作は、いつも出す。
-function Placeholder({
-  title,
-  onBack,
-  children,
-}: {
-  title: string;
-  onBack: () => void;
-  children: ReactNode;
-}) {
+// 見出しの下に、予定の内容の代わりに出すもの。
+function Placeholder({ children }: { children: ReactNode }) {
   return (
-    <Screen className="px-5 pt-1">
-      <SubHeader title={title} leading={<BackButton onBack={onBack} />} />
-      <div className="flex flex-1 flex-col items-center justify-center gap-4">
-        {children}
-      </div>
-    </Screen>
+    <div className="flex flex-1 flex-col items-center justify-center gap-4">
+      {children}
+    </div>
   );
 }
 
 type Props = {
-  title: string;
-  onBack: () => void;
-  /** 読み込めなかった。省略すると、読み込み中。 */
+  /** 読み込めなかった。falseなら、読み込み中。 */
   failed: boolean;
+  /** 失敗した後に、試し直している。 */
+  retrying: boolean;
   onRetry: () => void;
 };
 
-export function EventLoading({ title, onBack, failed, onRetry }: Props) {
+export function EventLoading({ failed, retrying, onRetry }: Props) {
   return (
-    <Placeholder title={title} onBack={onBack}>
+    <Placeholder>
       {failed ? (
         <>
-          <p role="alert">予定を読み込めませんでした</p>
-          <Button onClick={onRetry}>もう一度試す</Button>
+          {/* 同じ文のままだと、もう一度失敗しても読み上げられない。 */}
+          <p role="alert">
+            {retrying ? RETRYING : "予定を読み込めませんでした"}
+          </p>
+          <RetryButton
+            retrying={retrying}
+            onRetry={onRetry}
+            className="w-full"
+          />
         </>
       ) : (
         <p role="status" className="text-sub">
@@ -62,15 +57,9 @@ export function EventLoading({ title, onBack, failed, onRetry }: Props) {
   );
 }
 
-export function EventDeleted({
-  title,
-  onBack,
-}: {
-  title: string;
-  onBack: () => void;
-}) {
+export function EventDeleted() {
   return (
-    <Placeholder title={title} onBack={onBack}>
+    <Placeholder>
       <p role="alert">この予定は削除されています</p>
       <Link to="/" replace className="text-link underline">
         カレンダーへ戻る
