@@ -13,6 +13,7 @@ import { TodoCheckbox } from "./todo-checkbox";
 
 type Props = {
   checkboxRef: Ref<HTMLInputElement>;
+  linkRef: Ref<HTMLAnchorElement>;
   todo: Todo;
   members: Group["members"];
   today: LocalDate;
@@ -22,6 +23,7 @@ type Props = {
 /** 一覧の1行。押すと編集に進む。長いタイトルは折り返し、行を高くする。 */
 export function TodoRow({
   checkboxRef,
+  linkRef,
   todo,
   members,
   today,
@@ -40,6 +42,7 @@ export function TodoRow({
         className="my-3.5"
       />
       <Link
+        ref={linkRef}
         to="/todos/$todoId/edit"
         params={{ todoId: todo.id }}
         className="flex min-w-0 flex-1 gap-3 -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link"
