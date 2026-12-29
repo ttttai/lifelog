@@ -37,6 +37,22 @@ async function openTodos(
   await page.goto("/todos");
 }
 
+// 並行するテストがTodoを足したり消したりすると行の位置が変わるので、渡した分だけを出す。
+// 前に押した所へ別の行が来ると、すぐに押したときに、ダブルタップとして無視される。
+const showOnly = (page: Page, drafts: { title: string }[]) =>
+  page.route("**/todos/open", async (route) => {
+    const response = await route.fetch();
+    const { todos } = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        todos: todos.filter(({ title }: { title: string }) =>
+          drafts.some((draft) => draft.title === title),
+        ),
+      },
+    });
+  });
+
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await cleanUp?.();
@@ -85,19 +101,7 @@ test("知らせは下のメニューの上に重なり、一覧の位置は動�
     title: own(`項目${String(index).padStart(2, "0")}`),
     dueDate: "2001-01-01",
   }));
-  // 並行するテストがTodoを足すと位置が変わるので、自分の分だけを出す。
-  await page.route("**/todos/open", async (route) => {
-    const response = await route.fetch();
-    const { todos } = await response.json();
-    await route.fulfill({
-      response,
-      json: {
-        todos: todos.filter(({ title }: { title: string }) =>
-          drafts.some((draft) => draft.title === title),
-        ),
-      },
-    });
-  });
+  await showOnly(page, drafts);
   await openTodos(page, drafts);
   const [first, second] = drafts.map(({ title }) => checkbox(page, title));
   if (!first || !second) throw new Error("Todoがありません");
@@ -172,6 +176,7 @@ test("ダブルクリックでは1件だけを完了にし、知らせが重な�
   const drafts = Array.from({ length: 20 }, (_, index) => ({
     title: own(`用事${String(index).padStart(2, "0")}`),
   }));
+  await showOnly(page, drafts);
   await openTodos(page, drafts);
   const [first, second, third] = drafts.map(({ title }) => title);
   if (!first || !second || !third) throw new Error("Todoがありません");
@@ -185,6 +190,8 @@ test("ダブルクリックでは1件だけを完了にし、知らせが重な�
   await undo(page).click();
   await expect(page.getByRole("alert")).toContainText(first);
   await expect(undo(page)).toBeFocused();
+  // 戻した行がまた消えて、下の行が動いてから押す。
+  await expect(checkbox(page, first)).toBeHidden();
   await checkbox(page, third).click();
   await expect(page.getByRole("alert")).toContainText("2件のTodo");
   await page.unroute("**/completion");
