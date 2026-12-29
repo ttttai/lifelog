@@ -16,6 +16,13 @@ const show = (page: Page, name: string) =>
   page.getByRole("radio", { name, exact: true }).check();
 const undo = (page: Page) => page.getByRole("button", { name: "元に戻す" });
 
+// 押してすぐに読み込み直すと、保存する前にやめてしまう。
+async function untilSaved(page: Page, press: () => Promise<void>) {
+  const saved = page.waitForResponse("**/completion");
+  await press();
+  expect((await saved).ok()).toBe(true);
+}
+
 let cleanUp: (() => Promise<void>) | undefined;
 
 async function openTodos(
@@ -48,16 +55,16 @@ test("完了にし、元に戻し、もう一度完了にすると、読み込�
       .filter({ hasText: title }),
   ).toContainText("1月7日・開発用");
 
-  await checkbox(page, title).click();
+  await untilSaved(page, () => checkbox(page, title).click());
   await expect(checkbox(page, title)).toBeHidden();
   await expect(undo(page)).toBeFocused();
-  await undo(page).click();
+  await untilSaved(page, () => undo(page).click());
   await expect(checkbox(page, title)).toBeFocused();
   await page.reload();
   await expect(checkbox(page, title)).not.toBeChecked();
 
   // キーボードでも押せる。
-  await checkbox(page, title).press("Space");
+  await untilSaved(page, () => checkbox(page, title).press("Space"));
   await expect(page.getByText(`「${title}」を完了にしました`)).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Todo");
@@ -425,10 +432,9 @@ test("予定の画面でダブルクリックしても、1件だけを完了に�
     await expect(checkbox(page, title)).toBeVisible();
   }
 
-  await checkbox(page, first).dblclick();
+  await untilSaved(page, () => checkbox(page, first).dblclick());
   await expect(checkbox(page, first)).toBeChecked();
   await expect(checkbox(page, second)).not.toBeChecked();
-  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(checkbox(page, first)).toBeChecked();
   await expect(checkbox(page, second)).not.toBeChecked();
