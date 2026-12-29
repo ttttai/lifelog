@@ -30,7 +30,7 @@ for (const size of SIZES) {
       scrollHeight: size.height,
     });
 
-    const cells = page.getByRole("cell");
+    const cells = page.getByRole("gridcell");
     await expect(cells).toHaveCount(42);
     const boxes = await cells.evaluateAll((elements) =>
       elements.map((element) => element.getBoundingClientRect().toJSON()),
@@ -41,7 +41,7 @@ for (const size of SIZES) {
     }
     // 曜日は固定の高さで、その下からすぐ最初の週が始まる。
     const weekday = await page.getByRole("columnheader").first().boundingBox();
-    const table = await page.getByRole("table").boundingBox();
+    const table = await page.getByRole("grid").boundingBox();
     expect(boxes[0].top - (table?.y ?? 0)).toBeLessThanOrEqual(
       (size.width < 768 ? 20 : 24) + 1,
     );
@@ -175,7 +175,7 @@ test.describe("月の移動", () => {
     test.skip(browserName !== "chromium");
     await openCalendar(page, "2026-12-29T03:00:00Z");
     const first = await wholeLayout(page);
-    const table = await page.getByRole("table").boundingBox();
+    const table = await page.getByRole("grid").boundingBox();
     if (!table) throw new Error("表がありません");
     const center = { x: table.x + table.width / 2, y: table.y + 200 };
     const drag = fingerDrag(await page.context().newCDPSession(page));
@@ -228,7 +228,7 @@ test.describe("月の移動", () => {
     const offsetLeft = () =>
       page.evaluate(() => window.visualViewport?.offsetLeft ?? 0);
     // 指で横に動かせる範囲を持つ、カレンダーを囲む要素。
-    const area = page.getByRole("table").locator("xpath=../..");
+    const area = page.getByRole("grid").locator("xpath=../..");
     const size = page.viewportSize();
     if (!size) throw new Error("画面の大きさがありません");
     // 拡大してもしなくても、カレンダーの上になる画面の位置。
@@ -324,7 +324,7 @@ test.describe("予定", () => {
         for (const day of [15, 20] as const) {
           const date = page.locator(`time[datetime="${month}-${day}"]`);
           const cell = await boxOf(
-            page.getByRole("cell").filter({ has: date }),
+            page.getByRole("gridcell").filter({ has: date }),
           );
           for (const item of await bars(page).or(more).all()) {
             const box = await boxOf(item);
@@ -497,7 +497,7 @@ test.describe("Todo", () => {
     );
   const openDay = (page: Page, date: string) =>
     page
-      .getByRole("cell")
+      .getByRole("gridcell")
       .filter({ has: page.locator(`time[datetime="${date}"]`) })
       .getByRole("button")
       .click();
@@ -581,7 +581,7 @@ test.describe("Todo", () => {
       if (noLanes) continue;
       // 名前もチェック欄も、その日のマスからはみ出さない。
       const cell = await page
-        .getByRole("cell")
+        .getByRole("gridcell")
         .filter({ has: page.locator(`time[datetime="${month}-20"]`) })
         .boundingBox();
       const mark = await marks(page).boundingBox();
@@ -868,7 +868,7 @@ test.describe("家計簿", () => {
   // マスからはみ出すか、日付かほかの金額に重なるもの、出ている数、
   // 一番小さい字の大きさ、隣のマスの金額との一番狭い間。
   const amounts = (page: Page) =>
-    page.getByRole("cell").evaluateAll((cells) => {
+    page.getByRole("gridcell").evaluateAll((cells) => {
       const problems: string[] = [];
       let count = 0;
       let font = Number.POSITIVE_INFINITY;

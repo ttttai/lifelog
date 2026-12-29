@@ -106,6 +106,7 @@ export function CalendarScreen({
           today={today}
           items={items}
           dayTotals={view === "account-book" ? dayTotals : undefined}
+          onMonthChange={navigation.goTo}
           onDayPress={onDayPress}
         />
         {notice}

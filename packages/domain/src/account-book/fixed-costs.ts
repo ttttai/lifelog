@@ -1,5 +1,10 @@
 import type { LocalDate, YearMonth } from "../calendar/month-grid";
-import { addMonths, LAST_DATE, toYearMonth } from "../calendar/year-month";
+import {
+  addMonths,
+  dateInMonth,
+  LAST_DATE,
+  toYearMonth,
+} from "../calendar/year-month";
 import type { CategoryColor } from "../categories/category-rules";
 import type {
   FixedCostChange,
@@ -118,7 +123,7 @@ export function fixedCostEntries(
       const revision = revisionAt(cost, month);
       if (!revision) continue;
       const { effectiveMonth: _, dayOfMonth, ...content } = revision;
-      const date = dateIn(month, dayOfMonth);
+      const date = dateInMonth(month, dayOfMonth);
       if (date < from || date > to) continue;
       entries.push({
         ...content,
@@ -130,15 +135,6 @@ export function fixedCostEntries(
     }
   }
   return sortByDate(entries);
-}
-
-function dateIn(month: YearMonth, dayOfMonth: number): LocalDate {
-  // 翌月の0日は、その月の最後の日になる。
-  const lastDay = new Date(
-    Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0),
-  ).getUTCDate();
-  const day = String(Math.min(dayOfMonth, lastDay)).padStart(2, "0");
-  return `${month}-${day}`;
 }
 
 /**

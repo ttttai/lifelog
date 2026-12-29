@@ -286,7 +286,7 @@ const finger = (identifier: number, clientX: number, clientY = 300) => ({
   clientX,
   clientY,
 });
-const calendar = () => screen.getByRole("table");
+const calendar = () => screen.getByRole("grid");
 
 function swipe(from: number, to: number) {
   fireEvent.touchStart(calendar(), {

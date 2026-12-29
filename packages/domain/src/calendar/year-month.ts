@@ -25,6 +25,16 @@ export function addMonths(month: YearMonth, count: number): YearMonth {
   return `${year}-${monthNumber}`;
 }
 
+/** その月のその日。その日がない月では、月末にする。 */
+export function dateInMonth(month: YearMonth, dayOfMonth: number): LocalDate {
+  // 翌月の0日は、その月の最後の日になる。
+  const lastDay = new Date(
+    Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0),
+  ).getUTCDate();
+  const day = String(Math.min(dayOfMonth, lastDay)).padStart(2, "0");
+  return `${month}-${day}`;
+}
+
 /** 0が日曜。 */
 export function dayOfWeek(date: LocalDate): 0 | 1 | 2 | 3 | 4 | 5 | 6 {
   return new Date(date).getUTCDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6;

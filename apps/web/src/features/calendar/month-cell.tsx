@@ -1,5 +1,5 @@
 import { holidayName, type LocalDate } from "@lifelog/contract";
-import { useId } from "react";
+import { type RefCallback, useId } from "react";
 import { cn } from "../../lib/cn";
 import { monthDayLabel, weekdayName } from "../../lib/date-label";
 import type { DayTotal } from "../../lib/day-total";
@@ -17,6 +17,9 @@ type Props = {
   items: CalendarItem[];
   /** この日の支出と収入。なければ省略する。 */
   total?: DayTotal;
+  /** Tabで止まるマスだけに渡す。 */
+  stopRef?: RefCallback<HTMLButtonElement>;
+  onFocus: () => void;
   onPress: () => void;
 };
 
@@ -33,6 +36,8 @@ export function MonthCell({
   isToday,
   items,
   total,
+  stopRef,
+  onFocus,
   onPress,
 }: Props) {
   const labelsId = useId();
@@ -54,11 +59,14 @@ export function MonthCell({
     <td title={holiday} className="relative border-t border-line p-0">
       {/* 中身の量でマスが広がらないように、マスの大きさから切り離す。 */}
       <button
+        ref={stopRef}
         type="button"
         id={buttonId(date)}
         aria-label={name}
         aria-describedby={items.length > 0 ? labelsId : undefined}
         aria-current={isToday ? "date" : undefined}
+        tabIndex={stopRef ? 0 : -1}
+        onFocus={onFocus}
         onClick={onPress}
         className="absolute inset-0 flex cursor-pointer flex-col overflow-hidden pt-[3px] -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link md:pt-[5px]"
       >

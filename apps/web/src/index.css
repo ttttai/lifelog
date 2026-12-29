@@ -2,7 +2,8 @@
 
 @theme {
   --color-ink: #1f2937;
-  --color-sub: #6b7280;
+  /* 灰色の背景（surface）の上でも、明るさの比が4.5以上になる濃さ。 */
+  --color-sub: #68707e;
   --color-faint: #9ca3af;
   --color-line: #e5e7eb;
   --color-surface: #f3f4f6;
