@@ -6,8 +6,8 @@ import {
 } from "@lifelog/contract";
 import { useState } from "react";
 import { cn } from "../../lib/cn";
+import { WEEKDAYS } from "../../lib/date-label";
 import type { CalendarItem } from "./calendar-item";
-import { WEEKDAYS } from "./date-label";
 import { MonthCell } from "./month-cell";
 import { monthLabel } from "./month-heading";
 import { observeLanes } from "./observe-lanes";

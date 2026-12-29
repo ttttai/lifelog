@@ -1,7 +1,7 @@
 import type { LocalDate } from "@lifelog/contract";
 import type { ReactNode } from "react";
 import { Sheet } from "../../components/ui/sheet";
-import { monthDayLabel, weekdayName } from "./date-label";
+import { monthDayLabel, weekdayName } from "../../lib/date-label";
 import { focusDay } from "./month-cell";
 
 type Props = {
