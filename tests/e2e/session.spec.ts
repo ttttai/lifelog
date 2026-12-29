@@ -189,6 +189,7 @@ test("切れた後に別の人がログインすると、前の人の入力は�
   await logIn(page, "user2@example.com");
 
   await expectNoSecret(page);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   // シートを開いていた間の操作の制限も残らない。
   await page.getByRole("textbox").first().click();
   await expect(page.getByRole("textbox").first()).toBeFocused();
