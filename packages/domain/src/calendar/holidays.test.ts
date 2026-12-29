@@ -13,8 +13,7 @@ function datesBetween(first: string, last: string): string[] {
 
 describe("holidayName", () => {
   test("2022年以降の祝日が内閣府の一覧とすべて一致する", () => {
-    const lastYear = CABINET_OFFICE_HOLIDAYS.at(-1)?.[0].slice(0, 4);
-    const calculated = datesBetween("2022-01-01", `${lastYear}-12-31`).flatMap(
+    const calculated = datesBetween("2022-01-01", "2027-12-31").flatMap(
       (date) => {
         const name = holidayName(date);
         return name === undefined ? [] : [[date, name]];
@@ -24,7 +23,7 @@ describe("holidayName", () => {
     expect(calculated).toEqual(CABINET_OFFICE_HOLIDAYS);
   });
 
-  test.each(["2024-02-12", "2026-05-06"])(
+  test.each(["2024-02-12", "2026-05-06", "2031-05-06"])(
     "祝日が日曜なら振替休日になる（%s）",
     (date) => {
       expect(holidayName(date)).toBe("休日");
