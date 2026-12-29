@@ -85,7 +85,9 @@ test("ログアウトできなければ、そのことを伝える", async () =>
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "ログアウトできませんでした",
   );
-  expect(screen.getByRole("button", { name: "ログアウト" })).toBeEnabled();
+  expect(
+    screen.getByRole("button", { name: "ログアウト" }),
+  ).not.toHaveAttribute("aria-disabled");
 });
 
 test("ログアウトしている間は、2回押しても1回しか送らない", async () => {
