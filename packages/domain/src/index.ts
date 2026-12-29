@@ -12,6 +12,21 @@ export {
   toYearMonth,
 } from "./calendar/year-month";
 export {
+  checkEvent,
+  EVENT_LOCATION_MAX_LENGTH,
+  EVENT_MAX_DAYS,
+  EVENT_NOTE_MAX_LENGTH,
+  EVENT_RANGE_MAX_DAYS,
+  EVENT_TITLE_MAX_LENGTH,
+  type EventDraft,
+  type EventError,
+  type EventProblem,
+  isEventRange,
+  isLocalDate,
+  RECURRENCES,
+  type Recurrence,
+} from "./events/event-rules";
+export {
   DISPLAY_NAME_MAX_LENGTH,
   parseDisplayName,
 } from "./groups/display-name";

@@ -10,6 +10,7 @@ const statusByCode: Record<ApiErrorCode, ContentfulStatusCode> = {
   not_found: 404,
   already_in_group: 409,
   group_full: 409,
+  version_conflict: 409,
   invitation_not_found: 404,
   invitation_used: 410,
   invitation_expired: 410,
@@ -28,7 +29,7 @@ export function errorResponse(
 
 export const handleError: ErrorHandler = (error, c) => {
   if (error instanceof AppError) {
-    return errorResponse(c, error.code);
+    return errorResponse(c, error.code, error.fields);
   }
   // Honoは読めない本文などを400のHTTPExceptionで知らせる。
   if (error instanceof HTTPException && error.status === 400) {

@@ -1,0 +1,22 @@
+import type { Event, EventDraft } from "@lifelog/contract";
+import { AppError } from "../../../shared/application/app-error";
+import type { GroupAccess } from "../../../shared/application/group-access";
+import type { EventRepository } from "./event-repository";
+import { getEvent } from "./get-event";
+import { unknownMember } from "./unknown-member";
+
+export async function updateEvent(
+  deps: { events: EventRepository },
+  access: GroupAccess,
+  eventId: string,
+  { version, ...draft }: EventDraft & { version: number },
+): Promise<Event> {
+  const updated = await deps.events.update(access, eventId, version, draft);
+  if (updated) return updated;
+
+  // 変えられなかった理由を、読み直して調べる。予定がなければnot_foundになる。
+  const current = await getEvent(deps, access, eventId);
+  // versionは増えるだけなので、同じままならメンバーが原因。
+  if (current.version === version) throw unknownMember();
+  throw new AppError("version_conflict");
+}

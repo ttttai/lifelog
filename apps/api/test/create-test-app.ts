@@ -20,6 +20,13 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
     },
     invitations: { replace: unused, find: unused, join: unused },
     invitationTokens: { issue: unused, hash: unused },
+    events: {
+      list: unused,
+      find: unused,
+      create: unused,
+      update: unused,
+      delete: unused,
+    },
     clock: { now: () => new Date() },
     localLoginEnabled: false,
     ...overrides,
