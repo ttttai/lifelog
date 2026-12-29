@@ -79,7 +79,7 @@ export function useDayFocus({
       const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
       // 「戻る」などの、ブラウザのショートカットを残す。
       if (altKey || ctrlKey || metaKey || shiftKey) return;
-      if (key === "Enter" && next) {
+      if ((key === "Enter" || key === " ") && next) {
         // フォーカスはまだ前のマスにあるので、そのまま押すと前の日が開く。
         event.preventDefault();
         onDayPress(next);
