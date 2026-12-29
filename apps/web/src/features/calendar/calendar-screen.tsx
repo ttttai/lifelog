@@ -1,5 +1,7 @@
 import type { Group, LocalDate, YearMonth } from "@lifelog/contract";
+import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import type { CalendarItem } from "./calendar-item";
 import { MemberSwitch } from "./member-switch";
 import { MonthCalendar } from "./month-calendar";
 import { MonthHeading } from "./month-heading";
@@ -16,8 +18,11 @@ type Props = {
   /** 省略すると予定。 */
   view?: CalendarView;
   group: Pick<Group, "members" | "myMemberId">;
-  /** 表示中の月の予定の件数。 */
-  events: number;
+  items: CalendarItem[];
+  /** 表示中の月の予定の件数。読み終わるまで省略する。 */
+  events?: number;
+  /** カレンダーの上に重ねて出す知らせ。 */
+  notice?: ReactNode;
   onMonthChange: ChangeMonth;
   onMemberChange: (member: string | undefined) => void;
   onViewChange: (view: CalendarView | undefined) => void;
@@ -29,7 +34,9 @@ export function CalendarScreen({
   member,
   view,
   group,
+  items,
   events,
+  notice,
   onMonthChange,
   onMemberChange,
   onViewChange,
@@ -75,12 +82,13 @@ export function CalendarScreen({
       {/* 縦のスクロールと拡大はブラウザに任せ、横の動きを月の移動に使う。 */}
       <div
         className={cn(
-          "flex min-h-0 flex-1 flex-col",
+          "relative flex min-h-0 flex-1 flex-col",
           swipe.zoomed ? "touch-manipulation" : "touch-pan-y touch-pinch-zoom",
         )}
         {...swipe.handlers}
       >
-        <MonthCalendar month={month} today={today} />
+        <MonthCalendar month={month} today={today} items={items} />
+        {notice}
       </div>
     </main>
   );

@@ -1,7 +1,7 @@
-import type { Group } from "@lifelog/contract";
+import type { Event, Group } from "@lifelog/contract";
 import { vi } from "vitest";
 
-type Handler = (body: unknown) => Response | Promise<Response>;
+type Handler = (body: unknown, url: URL) => Response | Promise<Response>;
 
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
@@ -13,15 +13,19 @@ export const offline: Handler = () => {
   throw new TypeError("Failed to fetch");
 };
 
-// キーは「GET /api/me」の形。
+// キーは「GET /api/me」の形。?から後は含めない。
 export function stubApi(routes: Record<string, Handler>) {
   const fetch = vi.fn(async (path: string, init: RequestInit) => {
-    const key = `${init.method} ${path}`;
+    const url = new URL(path, "http://localhost");
+    const key = `${init.method} ${url.pathname}`;
     const handler = routes[key];
     if (!handler) {
       throw new Error(`想定外のリクエストです: ${key}`);
     }
-    return handler(init.body ? JSON.parse(init.body as string) : undefined);
+    return handler(
+      init.body ? JSON.parse(init.body as string) : undefined,
+      url,
+    );
   });
   vi.stubGlobal("fetch", fetch);
   return fetch;
@@ -35,6 +39,7 @@ export function stubSession(email?: string, group: Group | null = null) {
   const routes: Record<string, Handler> = {
     "GET /api/me": () =>
       session.email ? me() : apiError("unauthenticated", 401),
+    "GET /api/groups/g1/events": () => json({ events: [] }),
     "GET /api/local-login/users": () =>
       json({
         users: [
@@ -62,4 +67,23 @@ export const sampleGroup: Group = {
     { id: "m1", displayName: "たろう", color: "blue" },
     { id: "m2", displayName: "はなこ", color: "rose" },
   ],
+};
+
+export const sampleEvent = (event: Partial<Event> = {}): Event => {
+  const startDate = event.startDate ?? "2027-01-12";
+  return {
+    id: event.title ?? "e1",
+    title: "予定",
+    memberId: null,
+    startDate,
+    endDate: startDate,
+    startTime: null,
+    endTime: null,
+    location: null,
+    note: null,
+    recurrence: "none",
+    recurrenceUntil: null,
+    version: 1,
+    ...event,
+  };
 };

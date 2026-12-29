@@ -11,7 +11,11 @@
   --color-expense: #b45309;
   --color-income: #047857;
   --color-member-blue: #1d4ed8;
+  --color-member-blue-soft: #dce8ff;
   --color-member-rose: #be123c;
+  --color-member-rose-soft: #ffe1e6;
+  --color-everyone: #0b6b43;
+  --color-everyone-soft: #d9f2e4;
   /* 外部のフォントは読み込まない。 */
   /* しばらく見せてから消す。 */
   --animate-notice: notice 4s forwards;

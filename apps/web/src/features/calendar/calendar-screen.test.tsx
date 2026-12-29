@@ -8,6 +8,7 @@ const Screen = ({ month = "2026-12" }: { month?: YearMonth }) => (
   <CalendarScreen
     month={month}
     today="2026-12-29"
+    items={[]}
     events={0}
     group={sampleGroup}
     onMonthChange={() => {}}
