@@ -298,7 +298,13 @@ test("画面の左端から始めた指の動きは、ブラウザの「戻る�
   await expectMonth("2026年11月");
 });
 
-test("指が2本のときは月が変わらない", async () => {
+// 前の指の動きが月を進めていたら、打ち消し合って2026年11月にならない。
+async function expectUnmovedUntilNow() {
+  swipe(300, 400);
+  await expectMonth("2026年11月");
+}
+
+test("2本の指を同時に離しても、月が変わらない", async () => {
   renderAt("/");
   await findHome();
   const [first, second] = [finger(1, 300), finger(2, 320, 400)];
@@ -311,17 +317,30 @@ test("指が2本のときは月が変わらない", async () => {
     touches: [first, second],
     changedTouches: [second],
   });
-  // 1本を離してから、残りの指を動かして離す。
-  fireEvent.touchEnd(calendar(), {
-    touches: [first],
-    changedTouches: [finger(2, 200, 400)],
-  });
   fireEvent.touchEnd(calendar(), {
     touches: [],
+    changedTouches: [finger(1, 200), finger(2, 220, 400)],
+  });
+
+  await expectUnmovedUntilNow();
+});
+
+test("カレンダーの外にも指があるまま離しても、月が変わらない", async () => {
+  renderAt("/");
+  await findHome();
+  // 2本目は見出しなどに置かれたので、カレンダーにはtouchstartが届かない。
+  const outside = finger(2, 320, 20);
+
+  fireEvent.touchStart(calendar(), {
+    touches: [finger(1, 300)],
+    changedTouches: [finger(1, 300)],
+  });
+  fireEvent.touchEnd(calendar(), {
+    touches: [outside],
     changedTouches: [finger(1, 200)],
   });
 
-  expect(window.location.search).toBe("");
+  await expectUnmovedUntilNow();
 });
 
 test("取り消された指の動きでは、月が変わらない", async () => {
@@ -341,5 +360,42 @@ test("取り消された指の動きでは、月が変わらない", async () =>
     changedTouches: [finger(1, 200)],
   });
 
-  expect(window.location.search).toBe("");
+  await expectUnmovedUntilNow();
+});
+
+test.each([
+  ["触れたとき", 2, 1],
+  ["離したとき", 1, 2],
+])("%sに画面を拡大していたら、月が変わらない", async (_, atStart, atEnd) => {
+  const viewport = Object.assign(new EventTarget(), { scale: atStart });
+  vi.stubGlobal("visualViewport", viewport);
+  renderAt("/");
+  await findHome();
+
+  fireEvent.touchStart(calendar(), {
+    touches: [finger(1, 300)],
+    changedTouches: [finger(1, 300)],
+  });
+  viewport.scale = atEnd;
+  fireEvent.touchEnd(calendar(), {
+    touches: [],
+    changedTouches: [finger(1, 200)],
+  });
+  // 1との差がわずかなら、拡大していないとみなす。
+  viewport.scale = 1.001;
+
+  await expectUnmovedUntilNow();
+});
+
+test.each([
+  ["矢印", () => fireEvent.click(button("次の月"))],
+  ["スワイプ", () => swipe(300, 200)],
+])("%sで当月に戻ると、URLのmonthを消す", async (_, moveForward) => {
+  renderAt("/?month=2026-11&member=m2");
+  await findHome();
+
+  moveForward();
+
+  await expectMonth("2026年12月");
+  expect(window.location.search).toBe("?member=m2");
 });
