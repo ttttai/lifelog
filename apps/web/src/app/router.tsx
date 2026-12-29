@@ -8,7 +8,11 @@ import { Loading } from "../components/loading";
 import { InvitePartnerProvider } from "../features/groups/invite-partner";
 import { InvitePartnerScreen } from "../features/groups/invite-partner-screen";
 import { AppShell } from "./app-shell";
-import { type CalendarSearch, validateCalendarSearch } from "./calendar-search";
+import {
+  type CalendarSearch,
+  validateCalendarSearch,
+  validateDaySearch,
+} from "./calendar-search";
 import { focusHeadingOnNavigation } from "./focus-heading";
 import { Home } from "./home";
 import { Invitation } from "./invitation-routes";
@@ -38,6 +42,8 @@ const rootRoute = createRootRoute({
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  // ほかの画面には引き継がない。
+  validateSearch: validateDaySearch,
   component: Home,
 });
 const invitePartnerRoute = createRoute({

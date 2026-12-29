@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { sampleEvent, sampleGroup } from "../../test-api";
-import { countInMonth, eventItems } from "./event-items";
+import { countInMonth, dayEvents, eventItems } from "./event-items";
 
 const { members } = sampleGroup;
 const items = (
@@ -115,4 +115,77 @@ test("表が2000年より前や2099年より後にかかる月でも、予定を
   expect(
     items([sampleEvent({ startDate: "2100-01-01" })], undefined, "2099-12"),
   ).toHaveLength(1);
+});
+
+const onDay = (
+  date: string,
+  events: Parameters<typeof dayEvents>[0],
+  member?: string,
+) => dayEvents(events, { date, members, member });
+
+test("1日の予定は、終日が先、次に開始時刻、最後に予定名の順に並べる", () => {
+  const events = [
+    sampleEvent({ title: "夜", startTime: "19:00", endTime: "20:00" }),
+    sampleEvent({ title: "朝b", startTime: "09:00", endTime: "10:00" }),
+    sampleEvent({ title: "朝a", startTime: "09:00", endTime: "11:00" }),
+    sampleEvent({ title: "終日" }),
+    // 表では先に並ぶが、詳細では終日どうしを予定名で並べる。
+    sampleEvent({ title: "連休", startDate: "2027-01-10" }),
+    sampleEvent({ title: "別の日", startDate: "2027-01-13" }),
+  ].map((event) =>
+    event.title === "連休" ? { ...event, endDate: "2027-01-14" } : event,
+  );
+
+  expect(onDay("2027-01-12", events).map(({ title }) => title)).toEqual([
+    "終日",
+    "連休",
+    "朝a",
+    "朝b",
+    "夜",
+  ]);
+});
+
+test("1日の予定に、誰の予定かと色と期間を付ける", () => {
+  expect(
+    onDay("2027-01-12", [
+      sampleEvent({ title: "1", memberId: "m1" }),
+      sampleEvent({ title: "2", memberId: "m2" }),
+      sampleEvent({ title: "3", endDate: "2027-01-14" }),
+      // 参加したばかりで、まだ読み直していない相手。
+      sampleEvent({ title: "4", memberId: "m3" }),
+    ]).map(({ tone, owner, when }) => [tone, owner, when]),
+  ).toEqual([
+    ["first", "たろう", "終日"],
+    ["second", "はなこ", "終日"],
+    ["everyone", "全員", "12日〜14日"],
+    ["everyone", undefined, "終日"],
+  ]);
+});
+
+test("1日の予定も、選んだメンバーと全員だけにする", () => {
+  const events = [
+    sampleEvent({ title: "1", memberId: "m1" }),
+    sampleEvent({ title: "2", memberId: "m2" }),
+    sampleEvent({ title: "3" }),
+  ];
+
+  expect(onDay("2027-01-12", events, "m1").map(({ title }) => title)).toEqual([
+    "1",
+    "3",
+  ]);
+});
+
+test("複数日の繰り返しは、途中の日にも、その回の期間で出す", () => {
+  const events = [
+    sampleEvent({
+      startDate: "2026-10-30",
+      endDate: "2026-11-02",
+      recurrence: "monthly",
+    }),
+  ];
+
+  expect(onDay("2027-01-01", events).map(({ when }) => when)).toEqual([
+    "2026年12月30日〜2027年1月2日",
+  ]);
+  expect(onDay("2027-01-03", events)).toEqual([]);
 });

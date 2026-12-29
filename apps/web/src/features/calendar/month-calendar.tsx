@@ -7,22 +7,22 @@ import {
 import { useState } from "react";
 import { cn } from "../../lib/cn";
 import type { CalendarItem } from "./calendar-item";
+import { WEEKDAYS } from "./date-label";
 import { MonthCell } from "./month-cell";
 import { monthLabel } from "./month-heading";
 import { observeLanes } from "./observe-lanes";
 import { WeekItems } from "./week-items";
 import { compareItems } from "./week-lanes";
 
-const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
-
 type Props = {
   month: YearMonth;
   today: LocalDate;
   items: CalendarItem[];
+  onDayPress: (date: LocalDate) => void;
 };
 
 // 置かれた場所の高さいっぱいに広がり、6週で等分する。
-export function MonthCalendar({ month, today, items }: Props) {
+export function MonthCalendar({ month, today, items, onDayPress }: Props) {
   const [lanes, setLanes] = useState(0);
   // 描くたびに測り直さないように、同じ関数を渡し続ける。
   const [measure] = useState(() => observeLanes(setLanes));
@@ -74,6 +74,7 @@ export function MonthCalendar({ month, today, items }: Props) {
                         startDate <= date && endDate >= date,
                     )
                     .map(({ label }) => label)}
+                  onPress={() => onDayPress(date)}
                 />
               ))}
             </tr>

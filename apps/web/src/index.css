@@ -28,6 +28,18 @@
       opacity: 0;
     }
   }
+  --animate-sheet-in: sheet-in 0.2s ease-out;
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  --animate-dim-in: dim-in 0.2s ease-out;
+  @keyframes dim-in {
+    from {
+      opacity: 0;
+    }
+  }
   --font-sans:
     "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
     "Yu Gothic UI", Meiryo, system-ui, sans-serif;
@@ -40,7 +52,10 @@
   }
   body {
     color: var(--color-ink);
-    /* viewport-fit=coverで横向きにすると、切り欠きの下に入るのを防ぐ。 */
+  }
+  /* viewport-fit=coverで横向きにすると、切り欠きの下に入るのを防ぐ。
+     bodyの余白は、シートを開いている間radix-uiが0にするので使わない。 */
+  #root {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
 }
