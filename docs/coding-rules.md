@@ -8,6 +8,8 @@ APIは機能ごとにフォルダを分け、その中を3層にします。
 - `application`: 処理の流れを組み立てる。一般にservice層と呼ばれる役割はここが担う
 - `infrastructure`: D1への保存など、外部とのやり取りを行う
 
+複数の機能が使うコードは `apps/api/src/shared/` に置き、中を同じ3層に分けます。
+
 割り勘の計算などの業務ルールは `packages/domain` に置きます。
 
 家計簿の機能名は `account-book` とします。ファイル名は `create-expense.ts` のように、何をするかがわかる名前にします。
@@ -38,13 +40,16 @@ pnpm lint:layers  # Biomeで表せないルール（scripts/）
 | `apps/web` | `apps/api`のファイル | 画面とAPIを別々に変えられるようにする | HTTPで呼び、型は`packages/contract`に置く |
 | `apps/api`の外 | `apps/api/src`の`infrastructure` | 実装はAPIの中だけで使う | 共有する形は`packages/contract`に置く |
 | `apps/api/src/modules/<機能>` | ほかの機能のフォルダ | 機能を独立して変えられるようにする | 業務ルールは`packages/domain`へ移す。組み合わせは`app.ts`や`index.ts`で行う |
+| `apps/api/src/shared` | `apps/api/src/modules` | 共通コードを経由して、機能どうしがつながってしまう | 機能に必要なものは引数で受け取る |
 | `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` | 同上 | 共通の部品は`lib/`へ移す。組み合わせは`app/`で行う |
 
-`apps/api/src/modules/` のファイルは、`<機能>/presentation`、`<機能>/application`、`<機能>/infrastructure` のどれかに置きます。ほかの場所にはどの層のルールもかからないため、エラーにします。
+`apps/api/src/modules/` のファイルは、`<機能>/presentation`、`<機能>/application`、`<機能>/infrastructure` のどれかに置きます。`apps/api/src/shared/` のファイルは、`shared/presentation`、`shared/application`、`shared/infrastructure` のどれかに置きます。ほかの場所にはどの層のルールもかからないため、エラーにします。
+
+`shared` にも、表の3つの層のルールがそのままかかります。機能から `shared` を読み込むときも同じ向きに従います。たとえば、機能の `application` が読み込めるのは `shared/application` だけです。
 
 例外は次の3つです。
 
-- `apps/api/src/index.ts` は `infrastructure` を読み込めます。
+- `apps/api/src/index.ts` は `infrastructure`（`shared/infrastructure` を含む）を読み込めます。
 - `packages/domain` のテスト（`*.test.ts`）は `vitest` を読み込めます。
 - `apps/api/test` のテストは `apps/api/src` を読み込めます。
 
@@ -96,3 +101,4 @@ lintでは判断できないので、レビューで確認します。
 - 別のファイルの再エクスポートを経由して、依存の向きのルールをすり抜けていないこと
 - `biome.json`の`deniedGlobals`にないWorkersのグローバル（型や`caches`のような値）を`application`で使っていないこと。以前からあるものも含む。見つけたら`deniedGlobals`に追加する
 - 機能名とファイル名が「構成」の決まりに合っていること
+- コードのコメントが日本語で、コードから読み取れない理由を書いていること。`// @vitest-environment node` のような、道具が読む決まった書き方は除く

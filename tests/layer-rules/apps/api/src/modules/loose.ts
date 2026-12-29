@@ -1,2 +1,2 @@
-// @expect layer-rules/module-layer-folder
+// @expect layer-rules/layer-folder
 export const a = 1;

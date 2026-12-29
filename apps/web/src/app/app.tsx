@@ -1,8 +1,9 @@
 import { healthResponseSchema } from "@lifelog/contract";
 import { HealthStatus } from "../features/health/health-status";
-import { fetchJson } from "../lib/api-client";
+import { requestJson } from "../lib/api-client";
 
-const loadHealth = () => fetchJson("/api/health", healthResponseSchema);
+const loadHealth = () =>
+  requestJson("/api/health", { schema: healthResponseSchema });
 
 export function App() {
   return (
