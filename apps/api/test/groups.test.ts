@@ -20,7 +20,7 @@ const count = (table: "groups" | "memberships") =>
   env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first("n");
 
 beforeEach(async () => {
-  for (const table of ["memberships", "groups", "users"]) {
+  for (const table of ["events", "memberships", "groups", "users"]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
 });
