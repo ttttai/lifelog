@@ -28,6 +28,9 @@ export function layoutWeek(
 ): { bars: WeekBar[]; hidden: number[] } {
   const weekEnd = addDays(weekStart, 6);
   const all: WeekBar[] = [];
+  // 段ごとに、埋まっている曜日をビットで持つ。長い予定の繰り返しは1日に数百回
+  // 重なるので、並べた帯をすべて調べ直さない。
+  const used: number[] = [];
   for (const item of items
     .filter(({ startDate, endDate }) => {
       return startDate <= weekEnd && endDate >= weekStart;
@@ -35,18 +38,19 @@ export function layoutWeek(
     .sort(compareItems)) {
     const startColumn = Math.max(0, daysBetween(weekStart, item.startDate));
     const endColumn = Math.min(6, daysBetween(weekStart, item.endDate));
-    const bar = {
+    const span = endColumn - startColumn + 1;
+    const columns = ((1 << span) - 1) << startColumn;
+    const free = used.findIndex((taken) => (taken & columns) === 0);
+    const lane = free === -1 ? used.length : free;
+    used[lane] = (used[lane] ?? 0) | columns;
+    all.push({
       item,
+      lane,
       startColumn,
-      span: endColumn - startColumn + 1,
+      span,
       continuesBefore: item.startDate < weekStart,
       continuesAfter: item.endDate > weekEnd,
-    };
-    let lane = 0;
-    while (all.some((other) => other.lane === lane && overlaps(other, bar))) {
-      lane++;
-    }
-    all.push({ ...bar, lane });
+    });
   }
 
   let bars = all.filter(({ lane }) => lane < maxLanes);
