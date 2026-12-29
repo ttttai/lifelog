@@ -9,6 +9,7 @@ import { useState } from "react";
 import { isNotFound, requestJson } from "../../lib/api-client";
 import { checkGroup } from "../../lib/query-client";
 import { reloadedCompletion, reloadTodos, replaceTodo } from "./todo-cache";
+import { todoPath } from "./todo-queries";
 
 export type CompletionFailure = {
   todo: Todo;
@@ -40,14 +41,11 @@ function save(client: QueryClient, groupId: string, pressed: Todo) {
     scope: { id: `todo-completion:${pressed.id}` },
     mutationFn: async (todo: Todo) =>
       isLast()
-        ? requestJson(
-            `/api/groups/${groupId}/todos/${encodeURIComponent(todo.id)}/completion`,
-            {
-              method: "PUT",
-              body: { completed: todo.completedAt !== null },
-              schema: todoSchema,
-            },
-          )
+        ? requestJson(`${todoPath(groupId, todo.id)}/completion`, {
+            method: "PUT",
+            body: { completed: todo.completedAt !== null },
+            schema: todoSchema,
+          })
         : undefined,
     onSuccess: async (saved) => {
       if (saved) await replaceTodo(client, groupId, saved.id, saved);

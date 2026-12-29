@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 import { sampleEvent, sampleGroup } from "../../test-api";
-import { countInMonth, dayEvents, eventItems } from "./event-items";
+import {
+  countInMonth,
+  dayEvents,
+  eventItems,
+  eventsInMonth,
+} from "./event-items";
 
 const { members } = sampleGroup;
 const items = (
@@ -188,4 +193,47 @@ test("複数日の繰り返しは、途中の日にも、その回の期間で�
     "2026年12月30日〜2027年1月2日",
   ]);
   expect(onDay("2027-01-03", events)).toEqual([]);
+});
+
+const inMonth = (
+  events: Parameters<typeof eventsInMonth>[0],
+  month = "2027-01",
+) =>
+  eventsInMonth(events, { month, members, today: "2027-01-14" }).map(
+    ({ title, details }) => `${title} ${details}`,
+  );
+
+test("その月の予定を日付の順に並べ、繰り返しはその月の最初の回だけにする", () => {
+  const events = [
+    sampleEvent({
+      title: "ヨガ",
+      memberId: "m2",
+      startDate: "2026-06-02",
+      startTime: "19:30",
+      endTime: "20:30",
+      recurrence: "weekly",
+    }),
+    sampleEvent({
+      title: "年越し",
+      startDate: "2026-12-31",
+      endDate: "2027-01-01",
+    }),
+    sampleEvent({ title: "旅行", startDate: "2027-01-05" }),
+    sampleEvent({ title: "来月", startDate: "2027-02-01" }),
+  ];
+
+  expect(inMonth(events)).toEqual([
+    "年越し 2026年12月31日(木)〜2027年1月1日(金)・終日・全員",
+    "旅行 1月5日(火)・終日・全員",
+    "ヨガ 1月5日(火) 19:30〜20:30・はなこ・毎週",
+  ]);
+});
+
+test("表示できる最後の月も、月末の予定まで並べる", () => {
+  expect(
+    inMonth(
+      [sampleEvent({ title: "大みそか", startDate: "2099-12-31" })],
+      "2099-12",
+    ),
+  ).toEqual(["大みそか 2099年12月31日(木)・終日・全員"]);
 });

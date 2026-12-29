@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "../lib/cn";
 
 /** 入力欄の理由の要素のid。 */
 export const errorId = (id: string) => `${id}-error`;
@@ -23,16 +24,23 @@ type Props = {
   label: string;
   /** 省略すると、名前は見た目だけになる。入力欄にaria-labelを付ける。 */
   htmlFor?: string;
+  /** 幅が足りなければ、入力欄を次の行に送る。 */
+  wraps?: boolean;
   children: ReactNode;
   errors?: ReactNode;
 };
 
 // 左に名前、右に入力欄を置く行。
-export function FormRow({ label, htmlFor, children, errors }: Props) {
+export function FormRow({ label, htmlFor, wraps, children, errors }: Props) {
   const Label = htmlFor ? "label" : "span";
   return (
     <div className="border-b border-line">
-      <div className="flex min-h-[51px] items-center justify-between gap-3">
+      <div
+        className={cn(
+          "flex min-h-[51px] items-center justify-between gap-3",
+          wraps && "flex-wrap gap-x-1 gap-y-0",
+        )}
+      >
         <Label
           {...(htmlFor && { htmlFor })}
           className="shrink-0 text-sm text-sub"

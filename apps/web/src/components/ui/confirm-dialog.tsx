@@ -56,14 +56,14 @@ export function ConfirmDialog({
             {title}
           </AlertDialog.Title>
           {description && (
-            <AlertDialog.Description className="mt-6 px-2 text-[13px]/[19px] text-sub">
+            <AlertDialog.Description className="mt-6 px-1 text-[13px]/[19px] whitespace-pre-line text-sub">
               {description}
             </AlertDialog.Description>
           )}
           {error && (
             <p
               role="alert"
-              className="mt-4 px-2 text-[13px]/[19px] text-danger"
+              className="mt-4 px-1 text-[13px]/[19px] text-danger"
             >
               {error}
             </p>

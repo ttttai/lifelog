@@ -9,6 +9,7 @@ import {
   type LocalDate,
   type Recurrence,
 } from "@lifelog/contract";
+import type { AddDraft } from "../../lib/add-draft";
 import { type ParsedDraft, parseDraft } from "../../lib/parse-draft";
 
 /** 入力欄の値。空の日付や時刻は空文字になる。 */
@@ -56,19 +57,18 @@ function defaultTimes(hour: number) {
   return { startTime, endTime: endOf(startTime, duration), duration };
 }
 
-/** hourは、開いたときの日本の時刻の「時」。 */
+/** draftは引き継ぐ入力、hourは、開いたときの日本の時刻の「時」。 */
 export function newValues({
   day,
-  memberId,
+  draft,
   hour,
 }: {
   day: LocalDate;
-  memberId: string | null;
+  draft: AddDraft;
   hour: number;
 }): EventFormValues {
   return {
-    title: "",
-    memberId,
+    ...draft,
     allDay: hour === 23,
     startDate: day,
     endDate: day,

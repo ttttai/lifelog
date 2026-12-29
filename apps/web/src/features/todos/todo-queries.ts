@@ -1,5 +1,7 @@
 import {
   completedTodosResponseSchema,
+  type Todo,
+  todoSchema,
   todosResponseSchema,
 } from "@lifelog/contract";
 import {
@@ -16,7 +18,24 @@ export const todoKeys = {
   all: (groupId: string) => ["todos", groupId],
   open: (groupId: string) => ["todos", groupId, "open"],
   completed: (groupId: string) => ["todos", groupId, "completed"],
+  /** 予定ごとの一覧のすべて。 */
+  events: (groupId: string) => ["todos", groupId, "event"],
+  event: (groupId: string, eventId: string) => [
+    "todos",
+    groupId,
+    "event",
+    eventId,
+  ],
 };
+
+export const todoKey = (groupId: string, todoId: string) => [
+  "todo",
+  groupId,
+  todoId,
+];
+
+export const todoPath = (groupId: string, todoId: string) =>
+  `/api/groups/${groupId}/todos/${encodeURIComponent(todoId)}`;
 
 async function read<T>(
   client: QueryClient,
@@ -57,4 +76,41 @@ export const completedTodosQuery = (groupId: string) =>
         completedTodosResponseSchema,
       ),
     getNextPageParam: ({ nextCursor }) => nextCursor ?? undefined,
+  });
+
+/** その予定に紐づくもの。完了済みも含む。 */
+export const eventTodosQuery = (groupId: string, eventId: string) =>
+  queryOptions({
+    ...alwaysRefetch,
+    queryKey: todoKeys.event(groupId, eventId),
+    queryFn: async ({ client }) => {
+      try {
+        return await requestJson(
+          `/api/groups/${groupId}/events/${encodeURIComponent(eventId)}/todos`,
+          { schema: todosResponseSchema },
+        );
+      } catch (error) {
+        if (!isNotFound(error)) throw error;
+        checkGroup(client);
+        // 予定が削除されると、紐づけも外れている。
+        return { todos: [] };
+      }
+    },
+  });
+
+/** 1件のTodo。削除されていればnull。 */
+export const todoQuery = (groupId: string, todoId: string) =>
+  queryOptions<Todo | null>({
+    queryKey: todoKey(groupId, todoId),
+    queryFn: async ({ client }) => {
+      try {
+        return await requestJson(todoPath(groupId, todoId), {
+          schema: todoSchema,
+        });
+      } catch (error) {
+        if (!isNotFound(error)) throw error;
+        checkGroup(client);
+        return null;
+      }
+    },
   });

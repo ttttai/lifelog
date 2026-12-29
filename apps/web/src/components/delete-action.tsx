@@ -28,7 +28,8 @@ export function DeleteAction({
   onDelete,
   onReset,
 }: Props) {
-  const [confirming, setConfirming] = useState(false);
+  // 開いた後に説明が変わって、読んでいる途中で文が動かないようにする。
+  const [confirming, setConfirming] = useState<{ description?: string }>();
   // pendingは描き直すまで変わらないので、続けて押された分はここで防ぐ。
   const deleting = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -38,7 +39,7 @@ export function DeleteAction({
       <button
         ref={button}
         type="button"
-        onClick={() => setConfirming(true)}
+        onClick={() => setConfirming({ description })}
         className="min-h-11 cursor-pointer px-4 text-sm font-medium text-danger"
       >
         {label}
@@ -46,7 +47,7 @@ export function DeleteAction({
       {confirming && (
         <ConfirmDialog
           title={`「${name}」を削除しますか？`}
-          description={description}
+          description={confirming.description}
           cancelLabel="キャンセル"
           actionLabel="削除する"
           danger
@@ -55,7 +56,7 @@ export function DeleteAction({
             failed ? "削除できませんでした。もう一度お試しください" : undefined
           }
           onCancel={() => {
-            setConfirming(false);
+            setConfirming(undefined);
             onReset();
           }}
           onAction={() => {

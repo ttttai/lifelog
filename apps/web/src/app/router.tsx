@@ -10,6 +10,7 @@ import { InvitePartnerScreen } from "../features/groups/invite-partner-screen";
 import { AppShell } from "./app-shell";
 import {
   type CalendarSearch,
+  validateAddSearch,
   validateCalendarSearch,
   validateDaySearch,
 } from "./calendar-search";
@@ -25,6 +26,7 @@ import {
   Settings,
   SettingsLayout,
 } from "./settings-routes";
+import { AddTodo, EditTodo } from "./todo-routes";
 import { validateTodoSearch } from "./todo-search";
 import { Todos } from "./todos-page";
 
@@ -47,14 +49,14 @@ const subPage = { hideBottomMenu: true };
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  // 予定の追加のほかの画面には引き継がない。
+  // 追加のほかの画面には引き継がない。
   validateSearch: validateDaySearch,
   component: Home,
 });
 const addEventRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/events/new",
-  validateSearch: validateDaySearch,
+  validateSearch: validateAddSearch,
   component: AddEvent,
   staticData: subPage,
 });
@@ -75,6 +77,19 @@ const todosRoute = createRoute({
   path: "/todos",
   validateSearch: validateTodoSearch,
   component: Todos,
+});
+const addTodoRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/todos/new",
+  validateSearch: validateAddSearch,
+  component: AddTodo,
+  staticData: subPage,
+});
+const editTodoRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/todos/$todoId/edit",
+  component: EditTodo,
+  staticData: subPage,
 });
 const invitePartnerRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -124,6 +139,8 @@ export function createAppRouter() {
       eventRoute,
       editEventRoute,
       todosRoute,
+      addTodoRoute,
+      editTodoRoute,
       invitePartnerRoute,
       invitationRoute,
       settingsRoute.addChildren([

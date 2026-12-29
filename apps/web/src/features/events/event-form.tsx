@@ -6,6 +6,7 @@ import {
   LAST_DATE,
   type Recurrence,
 } from "@lifelog/contract";
+import type { ReactNode } from "react";
 import { Chevron } from "../../components/chevron";
 import { FormRow } from "../../components/form-row";
 import { inputClass, pickerClass } from "../../components/input-class";
@@ -18,6 +19,7 @@ import {
   type SaveDraft,
   useDraftForm,
 } from "../../components/use-draft-form";
+import type { AddDraft } from "../../lib/add-draft";
 import { cn } from "../../lib/cn";
 import type { ParsedDraft } from "../../lib/parse-draft";
 import {
@@ -34,6 +36,8 @@ type Props = {
   id: string;
   group: Group;
   initialValues: EventFormValues;
+  /** 一番上に出すもの。 */
+  header?: (draft: AddDraft) => ReactNode;
   onSave: SaveDraft<EventDraft>;
 };
 
@@ -57,7 +61,7 @@ function parse(
 }
 
 /** 見出しは、読み込み中などの表示と入れ替わっても残るように、使う側で置く。 */
-export function EventForm({ id, group, initialValues, onSave }: Props) {
+export function EventForm({ id, group, initialValues, header, onSave }: Props) {
   const { values, errors, change, fieldId, invalid, errorOf, ...form } =
     useDraftForm({ id, initialValues, parse, onSave });
   const changePeriod = (
@@ -73,192 +77,197 @@ export function EventForm({ id, group, initialValues, onSave }: Props) {
     );
 
   return (
-    <form {...form.formProps}>
-      {form.failure}
-      <div className="mt-1.5">
-        <TextField
-          label="予定名"
-          name="title"
-          autoComplete="off"
-          value={values.title}
-          error={errors.title}
-          className="pt-0.5 pb-3"
-          onChange={({ target }) =>
-            change((v) => ({ ...v, title: target.value }), "title")
-          }
-        />
-      </div>
-      <FormRow label="終日" htmlFor={`${id}-allDay`}>
-        <Switch
-          id={`${id}-allDay`}
-          checked={values.allDay}
-          onChange={(allDay) => changePeriod((v) => ({ ...v, allDay }))}
-        />
-      </FormRow>
-      <FormRow
-        label="開始"
-        errors={
-          <>
-            {errorOf("startDate")}
-            {errorOf("startTime")}
-          </>
-        }
-      >
-        <div className="flex min-w-0 flex-wrap justify-end gap-x-2">
-          <input
-            type="date"
-            name="startDate"
-            aria-label="開始日"
-            min={FIRST_DATE}
-            max={LAST_DATE}
-            value={values.startDate}
+    <>
+      {header?.({ title: values.title, memberId: values.memberId })}
+      <form {...form.formProps}>
+        {form.failure}
+        <div className="mt-1.5">
+          <TextField
+            label="予定名"
+            name="title"
+            autoComplete="off"
+            value={values.title}
+            error={errors.title}
+            className="pt-0.5 pb-3"
             onChange={({ target }) =>
-              changePeriod((v) => changeStartDate(v, target.value))
+              change((v) => ({ ...v, title: target.value }), "title")
             }
-            className={pickerClass}
-            {...invalid("startDate")}
           />
-          {!values.allDay && (
-            <input
-              type="time"
-              name="startTime"
-              aria-label="開始時刻"
-              value={values.startTime}
-              onChange={({ target }) =>
-                changePeriod((v) => changeStartTime(v, target.value))
-              }
-              className={pickerClass}
-              {...invalid("startTime")}
-            />
-          )}
         </div>
-      </FormRow>
-      <FormRow
-        label="終了"
-        errors={
-          <>
-            {errorOf("endDate")}
-            {errorOf("endTime")}
-          </>
-        }
-      >
-        <div className="flex min-w-0 flex-wrap justify-end gap-x-2">
-          <input
-            type="date"
-            name="endDate"
-            aria-label="終了日"
-            min={FIRST_DATE}
-            max={LAST_DATE}
-            value={values.endDate}
-            onChange={({ target }) =>
-              changePeriod((v) => changeEndDate(v, target.value))
-            }
-            className={pickerClass}
-            {...invalid("endDate")}
-          />
-          {!values.allDay && (
-            <input
-              type="time"
-              name="endTime"
-              aria-label="終了時刻"
-              value={values.endTime}
-              onChange={({ target }) =>
-                changePeriod((v) => changeEndTime(v, target.value))
-              }
-              className={pickerClass}
-              {...invalid("endTime")}
-            />
-          )}
-        </div>
-      </FormRow>
-      <OwnerField
-        id={fieldId("memberId")}
-        label="誰の予定"
-        group={group}
-        value={values.memberId}
-        error={errors.memberId}
-        onChange={(memberId) => change((v) => ({ ...v, memberId }), "memberId")}
-      />
-      <FormRow
-        label="繰り返し"
-        htmlFor={fieldId("recurrence")}
-        errors={errorOf("recurrence")}
-      >
-        <div className="relative flex min-w-0 flex-1">
-          <select
-            id={fieldId("recurrence")}
-            name="recurrence"
-            value={values.recurrence}
-            onChange={({ target }) =>
-              change(
-                (v) => ({ ...v, recurrence: target.value as Recurrence }),
-                "recurrence",
-                "recurrenceUntil",
-              )
-            }
-            className={cn(
-              inputClass,
-              "flex-1 cursor-pointer appearance-none pr-[18px] [text-align-last:right]",
-            )}
-            {...invalid("recurrence")}
-          >
-            {Object.entries(recurrenceLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <Chevron className="pointer-events-none absolute inset-y-0 right-0.5 my-auto" />
-        </div>
-      </FormRow>
-      {values.recurrence !== "none" && (
-        <FormRow
-          label="繰り返しの終了日"
-          htmlFor={fieldId("recurrenceUntil")}
-          errors={errorOf("recurrenceUntil")}
-        >
-          <input
-            type="date"
-            id={fieldId("recurrenceUntil")}
-            name="recurrenceUntil"
-            min={FIRST_DATE}
-            max={LAST_DATE}
-            value={values.recurrenceUntil}
-            onChange={({ target }) =>
-              change(
-                (v) => ({ ...v, recurrenceUntil: target.value }),
-                "recurrenceUntil",
-              )
-            }
-            className={cn(pickerClass, "min-w-[7rem]")}
-            {...invalid("recurrenceUntil")}
+        <FormRow label="終日" htmlFor={`${id}-allDay`}>
+          <Switch
+            id={`${id}-allDay`}
+            checked={values.allDay}
+            onChange={(allDay) => changePeriod((v) => ({ ...v, allDay }))}
           />
         </FormRow>
-      )}
-      <FormRow
-        label="場所"
-        htmlFor={fieldId("location")}
-        errors={errorOf("location")}
-      >
-        <input
-          id={fieldId("location")}
-          name="location"
-          autoComplete="off"
-          placeholder="入力する"
-          value={values.location}
-          onChange={({ target }) =>
-            change((v) => ({ ...v, location: target.value }), "location")
+        <FormRow
+          label="開始"
+          errors={
+            <>
+              {errorOf("startDate")}
+              {errorOf("startTime")}
+            </>
           }
-          className={cn(inputClass, "flex-1")}
-          {...invalid("location")}
+        >
+          <div className="flex min-w-0 flex-wrap justify-end gap-x-2">
+            <input
+              type="date"
+              name="startDate"
+              aria-label="開始日"
+              min={FIRST_DATE}
+              max={LAST_DATE}
+              value={values.startDate}
+              onChange={({ target }) =>
+                changePeriod((v) => changeStartDate(v, target.value))
+              }
+              className={pickerClass}
+              {...invalid("startDate")}
+            />
+            {!values.allDay && (
+              <input
+                type="time"
+                name="startTime"
+                aria-label="開始時刻"
+                value={values.startTime}
+                onChange={({ target }) =>
+                  changePeriod((v) => changeStartTime(v, target.value))
+                }
+                className={pickerClass}
+                {...invalid("startTime")}
+              />
+            )}
+          </div>
+        </FormRow>
+        <FormRow
+          label="終了"
+          errors={
+            <>
+              {errorOf("endDate")}
+              {errorOf("endTime")}
+            </>
+          }
+        >
+          <div className="flex min-w-0 flex-wrap justify-end gap-x-2">
+            <input
+              type="date"
+              name="endDate"
+              aria-label="終了日"
+              min={FIRST_DATE}
+              max={LAST_DATE}
+              value={values.endDate}
+              onChange={({ target }) =>
+                changePeriod((v) => changeEndDate(v, target.value))
+              }
+              className={pickerClass}
+              {...invalid("endDate")}
+            />
+            {!values.allDay && (
+              <input
+                type="time"
+                name="endTime"
+                aria-label="終了時刻"
+                value={values.endTime}
+                onChange={({ target }) =>
+                  changePeriod((v) => changeEndTime(v, target.value))
+                }
+                className={pickerClass}
+                {...invalid("endTime")}
+              />
+            )}
+          </div>
+        </FormRow>
+        <OwnerField
+          id={fieldId("memberId")}
+          label="誰の予定"
+          group={group}
+          value={values.memberId}
+          error={errors.memberId}
+          onChange={(memberId) =>
+            change((v) => ({ ...v, memberId }), "memberId")
+          }
         />
-      </FormRow>
-      <NoteField
-        id={fieldId("note")}
-        value={values.note}
-        error={errors.note}
-        onChange={(note) => change((v) => ({ ...v, note }), "note")}
-      />
-    </form>
+        <FormRow
+          label="繰り返し"
+          htmlFor={fieldId("recurrence")}
+          errors={errorOf("recurrence")}
+        >
+          <div className="relative flex min-w-0 flex-1">
+            <select
+              id={fieldId("recurrence")}
+              name="recurrence"
+              value={values.recurrence}
+              onChange={({ target }) =>
+                change(
+                  (v) => ({ ...v, recurrence: target.value as Recurrence }),
+                  "recurrence",
+                  "recurrenceUntil",
+                )
+              }
+              className={cn(
+                inputClass,
+                "flex-1 cursor-pointer appearance-none pr-[18px] [text-align-last:right]",
+              )}
+              {...invalid("recurrence")}
+            >
+              {Object.entries(recurrenceLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <Chevron className="pointer-events-none absolute inset-y-0 right-0.5 my-auto" />
+          </div>
+        </FormRow>
+        {values.recurrence !== "none" && (
+          <FormRow
+            label="繰り返しの終了日"
+            htmlFor={fieldId("recurrenceUntil")}
+            errors={errorOf("recurrenceUntil")}
+          >
+            <input
+              type="date"
+              id={fieldId("recurrenceUntil")}
+              name="recurrenceUntil"
+              min={FIRST_DATE}
+              max={LAST_DATE}
+              value={values.recurrenceUntil}
+              onChange={({ target }) =>
+                change(
+                  (v) => ({ ...v, recurrenceUntil: target.value }),
+                  "recurrenceUntil",
+                )
+              }
+              className={cn(pickerClass, "min-w-[7rem]")}
+              {...invalid("recurrenceUntil")}
+            />
+          </FormRow>
+        )}
+        <FormRow
+          label="場所"
+          htmlFor={fieldId("location")}
+          errors={errorOf("location")}
+        >
+          <input
+            id={fieldId("location")}
+            name="location"
+            autoComplete="off"
+            placeholder="入力する"
+            value={values.location}
+            onChange={({ target }) =>
+              change((v) => ({ ...v, location: target.value }), "location")
+            }
+            className={cn(inputClass, "flex-1")}
+            {...invalid("location")}
+          />
+        </FormRow>
+        <NoteField
+          id={fieldId("note")}
+          value={values.note}
+          error={errors.note}
+          onChange={(note) => change((v) => ({ ...v, note }), "note")}
+        />
+      </form>
+    </>
   );
 }

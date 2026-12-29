@@ -130,7 +130,7 @@ export function CompletionFailureNotice({
   onDismiss,
 }: {
   failures: CompletionFailure[];
-  closeRef: Ref<HTMLButtonElement>;
+  closeRef?: Ref<HTMLButtonElement>;
   onDismiss: () => void;
 }) {
   return (

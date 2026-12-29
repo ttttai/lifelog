@@ -17,7 +17,7 @@ export type CalendarSearch = {
   view?: CalendarView;
 };
 
-/** カレンダーと、予定の追加の画面だけで使う検索パラメータ。 */
+/** カレンダーと、追加の画面だけで使う検索パラメータ。 */
 export type DaySearch = {
   /** 詳細を開いている日。追加の画面では、最初に入れておく日。 */
   day?: LocalDate;
@@ -49,6 +49,19 @@ export const validateDaySearch = ({
     day <= LAST_DAY
       ? day
       : undefined,
+});
+
+/** 追加の画面だけで使う検索パラメータ。 */
+export type AddSearch = DaySearch & {
+  /** Todoに最初に紐づけておく予定。予定の追加に切り替えても、戻ったときのために残す。 */
+  event?: string;
+};
+
+export const validateAddSearch = (
+  search: Record<string, unknown>,
+): AddSearch => ({
+  ...validateDaySearch(search),
+  event: typeof search.event === "string" ? search.event : undefined,
 });
 
 // 表示できる範囲の外の日付では、端の月。

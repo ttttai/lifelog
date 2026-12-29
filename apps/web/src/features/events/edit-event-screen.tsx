@@ -16,14 +16,16 @@ import { useEvent } from "./use-events";
 type Props = {
   group: Group;
   eventId: string;
+  /** 紐づくTodoを読み直すために、予定が変わったかもしれないときに呼ぶ。 */
+  onChange: () => void;
   /** 予定の日付がわかっていれば渡す。 */
   onClose: (startDate?: LocalDate) => void;
 };
 
-export function EditEventScreen({ group, eventId, onClose }: Props) {
+export function EditEventScreen({ group, eventId, onChange, onClose }: Props) {
   const formId = useId();
   const query = useEvent(group.id, eventId);
-  const update = useUpdateEvent(group.id, eventId);
+  const update = useUpdateEvent(group.id, eventId, onChange);
   const { opened, conflict, handleSaveError } = useEditing(query);
   const saveButton = useRef<HTMLButtonElement>(null);
 
