@@ -11,6 +11,7 @@ export async function createTodos(
   for (const { title, dueDate = null, mine } of drafts) {
     const response = await page.request.post(path, {
       data: {
+        id: crypto.randomUUID(),
         title,
         dueDate,
         memberId: mine ? group.myMemberId : null,

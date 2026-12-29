@@ -16,6 +16,12 @@ export function isIncompleteDate(form: HTMLFormElement, name: string) {
   return input instanceof HTMLInputElement && input.validity.badInput;
 }
 
+// 編集の画面では、先にダイアログで伝えるので、ここに来るのは追加のときだけ。
+const failureMessage = (error: unknown) =>
+  error instanceof ApiError && error.code === "version_conflict"
+    ? "この記録は、もう保存されていて、ほかの人が変更しました"
+    : "保存できませんでした。もう一度お試しください";
+
 type Options<Values, Draft> = {
   id: string;
   initialValues: Values;
@@ -37,7 +43,7 @@ export function useDraftForm<Values, Draft extends object>({
   const formRef = useRef<HTMLFormElement>(null);
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState(initialErrors);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string>();
   // 保存中かどうかは描き直すまで伝わらないので、その前に続けて押された分はここで防ぐ。
   const sending = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -82,13 +88,13 @@ export function useDraftForm<Values, Draft extends object>({
         .map(({ path, message }) => [path, message]),
     ) as DraftErrors<Draft>;
     if (Object.keys(rejected).length > 0) showErrors(rejected);
-    else setFailed(true);
+    else setFailure(failureMessage(error));
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (sending.current) return;
-    setFailed(false);
+    setFailure(undefined);
     const parsed = parse(values, event.currentTarget);
     if (!("draft" in parsed)) {
       showErrors(parsed.errors);
@@ -116,9 +122,9 @@ export function useDraftForm<Values, Draft extends object>({
     // ブラウザの吹き出しではなく、項目の近くに理由を出す。
     formProps: { id, ref: formRef, noValidate: true, onSubmit: submit },
     /** フォームの一番上に出す、項目によらない失敗。 */
-    failure: failed && (
+    failure: failure && (
       <p role="alert" className="mt-2 text-sm text-danger">
-        保存できませんでした。もう一度お試しください
+        {failure}
       </p>
     ),
   };

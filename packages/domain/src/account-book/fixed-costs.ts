@@ -1,8 +1,18 @@
 import type { LocalDate, YearMonth } from "../calendar/month-grid";
 import { addMonths, LAST_DATE, toYearMonth } from "../calendar/year-month";
 import type { CategoryColor } from "../categories/category-rules";
-import type { FixedCostContent } from "./fixed-cost-rules";
-import { type Share, type SplitMethod, splitAmount } from "./split";
+import type {
+  FixedCostChange,
+  FixedCostContent,
+  FixedCostDraft,
+} from "./fixed-cost-rules";
+import {
+  hasSameSplit,
+  type Share,
+  type SplitMethod,
+  splitAmount,
+  splitFrom,
+} from "./split";
 import type { TransactionKind } from "./transaction-rules";
 
 /** 支出、収入、固定費を同じ形にそろえたもの。 */
@@ -161,5 +171,41 @@ function hasSameContent(
       current.shares.every(
         ({ memberId, amount }) => nextAmounts.get(memberId) === amount,
       ))
+  );
+}
+
+// 負担額は保存したときに決まるので、今のメンバーで計算し直さず、選んだ分け方で比べる。
+const hasSameChoices = (
+  saved: FixedCostRevision,
+  sent: FixedCostContent,
+): boolean =>
+  saved.amount === sent.amount &&
+  saved.category.id === sent.categoryId &&
+  saved.dayOfMonth === sent.dayOfMonth &&
+  hasSameSplit(splitFrom(saved.splitMethod, saved.shares), sent.split);
+
+/** draftから作ったままか。途中の月からの変更や、終わりの月があれば違う。 */
+export function isAsCreated(cost: FixedCost, draft: FixedCostDraft): boolean {
+  const [first, ...later] = cost.revisions;
+  return (
+    first !== undefined &&
+    later.length === 0 &&
+    cost.endMonth === null &&
+    cost.name === draft.name &&
+    first.effectiveMonth === draft.startMonth &&
+    hasSameChoices(first, draft)
+  );
+}
+
+/** changeをしても、何も変わらないか。 */
+export function isAlreadyChanged(
+  cost: FixedCost,
+  change: FixedCostChange,
+): boolean {
+  const current = revisionAt(cost, change.effectiveMonth);
+  return (
+    current !== undefined &&
+    cost.name === change.name &&
+    hasSameChoices(current, change)
   );
 }

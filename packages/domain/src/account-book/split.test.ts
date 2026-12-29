@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { remainingShare, type Split, splitAmount, splitFrom } from "./split";
+import {
+  hasSameSplit,
+  remainingShare,
+  type Split,
+  splitAmount,
+  splitFrom,
+} from "./split";
 
 const memberIds = ["a", "b"];
 
@@ -208,3 +214,37 @@ test.each([5001, -1, 0.5, Number.NaN])(
     expect(remainingShare(5000, typed)).toBeUndefined();
   },
 );
+
+test("分け方が同じかを、選んだ内容で比べる", () => {
+  const single = (memberId: string): Split => ({ method: "single", memberId });
+  const custom = (amounts: Record<string, number>): Split => ({
+    method: "custom",
+    shares: Object.entries(amounts).map(([memberId, amount]) => ({
+      memberId,
+      amount,
+    })),
+  });
+  const half: Split = { method: "half" };
+
+  for (const [a, b] of [
+    [single("a"), single("a")],
+    [half, half],
+    [custom({ a: 1, b: 2 }), custom({ b: 2, a: 1 })],
+    // 書いていないメンバーの負担は0円。
+    [custom({ a: 3 }), custom({ a: 3, b: 0 })],
+  ] as const) {
+    expect(hasSameSplit(a, b)).toBe(true);
+    expect(hasSameSplit(b, a)).toBe(true);
+  }
+  for (const [a, b] of [
+    [single("a"), single("b")],
+    [single("a"), half],
+    [single("a"), custom({ a: 3 })],
+    [half, custom({ a: 1, b: 1 })],
+    [custom({ a: 1, b: 2 }), custom({ a: 2, b: 1 })],
+    [custom({ a: 3 }), custom({ a: 2, b: 1 })],
+  ] as const) {
+    expect(hasSameSplit(a, b)).toBe(false);
+    expect(hasSameSplit(b, a)).toBe(false);
+  }
+});

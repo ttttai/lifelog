@@ -281,6 +281,7 @@ test("Todoの一覧の「追加」は、選んでいる人のTodoになり、保
   await heading("Todo");
   expect(sent("POST")).toEqual([
     {
+      id: expect.any(String),
       title: "本を返す",
       dueDate: null,
       memberId: "m2",

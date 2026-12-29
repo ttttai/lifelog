@@ -16,6 +16,7 @@ import {
 } from "./account-book";
 import { categorySchema } from "./categories";
 import { checkDraft } from "./check-draft";
+import { newRecordFields } from "./new-record";
 
 /** APIと画面が同じ文言を使う。 */
 export function fixedCostProblemMessage(
@@ -59,9 +60,14 @@ const contentFields = commonFields
     }),
   });
 
-export const fixedCostDraftSchema = contentFields
-  .extend({ startMonth: month("startMonth") })
-  .transform(checkDraft(checkFixedCost, fixedCostProblemMessage));
+const draftFields = contentFields.extend({ startMonth: month("startMonth") });
+const check = checkDraft(checkFixedCost, fixedCostProblemMessage);
+
+export const fixedCostDraftSchema = draftFields.transform(check);
+
+export const createFixedCostRequestSchema = draftFields
+  .extend(newRecordFields)
+  .transform(check);
 
 export const changeFixedCostRequestSchema = contentFields
   .extend({ effectiveMonth: month("effectiveMonth"), ...versionField })

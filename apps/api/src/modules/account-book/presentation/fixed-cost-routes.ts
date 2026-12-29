@@ -1,7 +1,7 @@
 import {
   changeFixedCostRequestSchema,
+  createFixedCostRequestSchema,
   endFixedCostRequestSchema,
-  fixedCostDraftSchema,
 } from "@lifelog/contract";
 import { Hono } from "hono";
 import type { GroupEnv } from "../../../shared/presentation/require-group-access";
@@ -25,10 +25,15 @@ export function fixedCostRoutes(deps: {
     )
     .post(
       "/:groupId/fixed-costs",
-      validateJson(fixedCostDraftSchema),
+      validateJson(createFixedCostRequestSchema),
       async (c) => {
-        const draft = c.req.valid("json");
-        return c.json(await createFixedCost(deps, c.var.access, draft), 201);
+        const input = c.req.valid("json");
+        const { saved, isNew } = await createFixedCost(
+          deps,
+          c.var.access,
+          input,
+        );
+        return c.json(saved, isNew ? 201 : 200);
       },
     )
     .put(

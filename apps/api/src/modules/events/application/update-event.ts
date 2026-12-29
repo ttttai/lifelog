@@ -1,6 +1,9 @@
 import type { Event, EventDraft } from "@lifelog/contract";
-import { AppError } from "../../../shared/application/app-error";
 import type { GroupAccess } from "../../../shared/application/group-access";
+import {
+  acceptRepeatedUpdate,
+  hasSameFields,
+} from "../../../shared/application/repeated-save";
 import type { EventRepository } from "./event-repository";
 import { getEvent } from "./get-event";
 import { invalidReference } from "./invalid-reference";
@@ -25,5 +28,9 @@ export async function updateEvent(
         draft.categoryId === current.categoryId ? null : draft.categoryId,
     });
   }
-  throw new AppError("version_conflict");
+  return acceptRepeatedUpdate(
+    current,
+    version,
+    hasSameFields<EventDraft>(current, draft),
+  );
 }

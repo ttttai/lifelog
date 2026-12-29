@@ -8,17 +8,21 @@ import {
   isNull,
   lte,
   ne,
+  notExists,
   or,
   type SQL,
   sql,
 } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import type { IdGenerator } from "../../../shared/application/id-generator";
 import {
   memberInGroup,
   selectableCategory,
 } from "../../../shared/infrastructure/group-references";
 import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
+import {
+  isIdInOtherGroup,
+  recordWithId,
+} from "../../../shared/infrastructure/record-id";
 import {
   categories,
   events,
@@ -46,10 +50,7 @@ const columns = {
   category: { name: categories.name, color: categories.color },
 };
 
-export function createD1EventRepository(
-  db: D1Database,
-  deps: { ids: IdGenerator },
-): EventRepository {
+export function createD1EventRepository(db: D1Database): EventRepository {
   const orm = drizzle(db);
   const byId = (groupId: string, eventId: string) =>
     and(eq(events.groupId, groupId), eq(events.id, eventId));
@@ -99,44 +100,51 @@ export function createD1EventRepository(
       ),
     find: (access, eventId) =>
       withDbErrorLog(FAILED, () => select(byId(access.groupId, eventId)).get()),
-    create: (access, draft) =>
+    create: (access, eventId, draft) =>
       withDbErrorLog(FAILED, async () => {
-        const id = deps.ids.next();
-        const [, created] = await orm.batch([
-          orm.insert(events).select(
-            orm
-              // 項目の順番がテーブルの定義と違うと、Drizzleがエラーにする。
-              .select({
-                id: sql`${id}`.as("id"),
-                groupId: sql`${access.groupId}`.as("group_id"),
-                memberId: sql`${draft.memberId}`.as("member_id"),
-                categoryId: sql`${draft.categoryId}`.as("category_id"),
-                categoryKind: sql`'event'`.as("category_kind"),
-                title: sql`${draft.title}`.as("title"),
-                startDate: sql`${draft.startDate}`.as("start_date"),
-                endDate: sql`${draft.endDate}`.as("end_date"),
-                startTime: sql`${draft.startTime}`.as("start_time"),
-                endTime: sql`${draft.endTime}`.as("end_time"),
-                location: sql`${draft.location}`.as("location"),
-                note: sql`${draft.note}`.as("note"),
-                recurrence: sql`${draft.recurrence}`.as("recurrence"),
-                recurrenceUntil: sql`${draft.recurrenceUntil}`.as(
-                  "recurrence_until",
+        const [inserted, created] = await orm.batch([
+          orm
+            .insert(events)
+            .select(
+              orm
+                // 項目の順番がテーブルの定義と違うと、Drizzleがエラーにする。
+                .select({
+                  id: sql`${eventId}`.as("id"),
+                  groupId: sql`${access.groupId}`.as("group_id"),
+                  memberId: sql`${draft.memberId}`.as("member_id"),
+                  categoryId: sql`${draft.categoryId}`.as("category_id"),
+                  categoryKind: sql`'event'`.as("category_kind"),
+                  title: sql`${draft.title}`.as("title"),
+                  startDate: sql`${draft.startDate}`.as("start_date"),
+                  endDate: sql`${draft.endDate}`.as("end_date"),
+                  startTime: sql`${draft.startTime}`.as("start_time"),
+                  endTime: sql`${draft.endTime}`.as("end_time"),
+                  location: sql`${draft.location}`.as("location"),
+                  note: sql`${draft.note}`.as("note"),
+                  recurrence: sql`${draft.recurrence}`.as("recurrence"),
+                  recurrenceUntil: sql`${draft.recurrenceUntil}`.as(
+                    "recurrence_until",
+                  ),
+                  version: sql`1`.as("version"),
+                })
+                .from(sql`(SELECT 1)`)
+                .where(
+                  and(
+                    notExists(recordWithId(orm, events, eventId)),
+                    memberExists(access.groupId, draft),
+                    categorySelectable(access.groupId, draft),
+                  ),
                 ),
-                version: sql`1`.as("version"),
-              })
-              .from(sql`(SELECT 1)`)
-              .where(
-                and(
-                  memberExists(access.groupId, draft),
-                  categorySelectable(access.groupId, draft),
-                ),
-              ),
-          ),
-          select(byId(access.groupId, id)),
+            )
+            .returning({ id: events.id }),
+          select(byId(access.groupId, eventId)),
         ]);
-        return created[0];
+        return inserted.length > 0 ? created[0] : undefined;
       }),
+    isIdTaken: (access, eventId) =>
+      withDbErrorLog(FAILED, () =>
+        isIdInOtherGroup(orm, events, eventId, access.groupId),
+      ),
     update: (access, eventId, version, draft) =>
       withDbErrorLog(FAILED, async () => {
         const [updated, current] = await orm.batch([

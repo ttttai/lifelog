@@ -8,8 +8,15 @@ export interface EventRepository {
     range: { from: LocalDate; to: LocalDate },
   ): Promise<Event[]>;
   find(access: GroupAccess, eventId: string): Promise<Event | undefined>;
-  // メンバーがグループにいないか、カテゴリを選べなければ、何も作らずにundefinedを返す。
-  create(access: GroupAccess, draft: EventDraft): Promise<Event | undefined>;
+  // idが使われているか、メンバーがグループにいないか、カテゴリを選べなければ、
+  // 何も作らずにundefinedを返す。
+  create(
+    access: GroupAccess,
+    eventId: string,
+    draft: EventDraft,
+  ): Promise<Event | undefined>;
+  // ほかのグループが、このidを使っているか。
+  isIdTaken(access: GroupAccess, eventId: string): Promise<boolean>;
   // versionが違うか、メンバーがグループにいないか、カテゴリを選べなければ、
   // 何も変えずにundefinedを返す。もともと付いているカテゴリは、非表示でも選べる。
   update(

@@ -28,13 +28,15 @@ export async function createTransactions(page: Page, drafts: Draft[]) {
     const memberId = group.myMemberId;
     const response = await page.request.post(path, {
       data: {
+        id: crypto.randomUUID(),
         kind,
         date,
         amount,
         note,
-        memberId,
         categoryId: categoryIds[`${kind} ${category}`],
-        ...(kind === "expense" && { split: { method: "single", memberId } }),
+        ...(kind === "expense"
+          ? { split: { method: "single", memberId } }
+          : { memberId }),
       },
     });
     expect(response.status()).toBe(201);

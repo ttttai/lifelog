@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 import { categorySchema } from "./categories";
 import { checkDraft } from "./check-draft";
+import { newRecordFields } from "./new-record";
 
 const labels: Record<keyof EventDraft, string> = {
   title: "予定名",
@@ -81,6 +82,10 @@ const draftFields = z.object({
 const check = checkDraft(checkEvent, eventProblemMessage);
 
 export const eventDraftSchema = draftFields.transform(check);
+
+export const createEventRequestSchema = draftFields
+  .extend(newRecordFields)
+  .transform(check);
 
 export const updateEventRequestSchema = draftFields
   .extend({ version: z.int({ error: "読み込み直してください" }) })

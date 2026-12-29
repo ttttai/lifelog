@@ -1,12 +1,13 @@
 import {
-  type FixedCost,
   type FixedCostEnd,
+  type FixedCost as FixedCostResponse,
   fixedCostProblemMessage,
 } from "@lifelog/contract";
-import { endMonthProblem } from "@lifelog/domain";
+import { endMonthProblem, type FixedCost } from "@lifelog/domain";
 import { AppError } from "../../../shared/application/app-error";
 import type { GroupAccess } from "../../../shared/application/group-access";
-import { findFixedCostVersion } from "./find-fixed-cost-version";
+import { acceptRepeatedUpdate } from "../../../shared/application/repeated-save";
+import { findFixedCost } from "./find-fixed-cost";
 import type { FixedCostRepository } from "./fixed-cost-repository";
 import { toFixedCostResponse } from "./to-fixed-cost-response";
 
@@ -16,9 +17,15 @@ export async function endFixedCost(
   access: GroupAccess,
   fixedCostId: string,
   { version, endMonth }: FixedCostEnd & { version: number },
-): Promise<FixedCost> {
+): Promise<FixedCostResponse> {
+  const answerForOtherVersion = (current: FixedCost) =>
+    toFixedCostResponse(
+      acceptRepeatedUpdate(current, version, current.endMonth === endMonth),
+    );
+
   // 始まる月は、versionが同じ間は変わらない。
-  const cost = await findFixedCostVersion(deps, access, fixedCostId, version);
+  const cost = await findFixedCost(deps, access, fixedCostId);
+  if (cost.version !== version) return answerForOtherVersion(cost);
   const reason = endMonthProblem(cost, endMonth);
   if (reason) {
     const path = "endMonth";
@@ -34,7 +41,6 @@ export async function endFixedCost(
     endMonth,
   );
   if (updated) return toFixedCostResponse(updated);
-  await findFixedCostVersion(deps, access, fixedCostId, version);
-  // versionは戻らないので、ここには来ない。
-  throw new AppError("version_conflict");
+  // versionのほかに、断られる理由はない。
+  return answerForOtherVersion(await findFixedCost(deps, access, fixedCostId));
 }

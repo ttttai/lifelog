@@ -5,7 +5,7 @@ import {
   toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { CancelButton, SaveButton } from "../../components/form-header";
 import { Screen } from "../../components/screen";
 import { SubHeader } from "../../components/sub-header";
@@ -36,6 +36,8 @@ export function AddFixedCostScreen({
 }: Props) {
   const formId = useId();
   const create = useCreateFixedCost(group.id);
+  // 応答が届かずに保存し直しても、同じ固定費になる。
+  const [id] = useState(() => crypto.randomUUID());
 
   return (
     <Screen className="px-5 pt-1">
@@ -58,7 +60,10 @@ export function AddFixedCostScreen({
         contentAt={() => newContent(group)}
         categoryPicker={categoryPicker}
         onSave={(draft, onError) =>
-          create.mutate(draft, { onSuccess: () => onClose(), onError })
+          create.mutate(
+            { ...draft, id },
+            { onSuccess: () => onClose(), onError },
+          )
         }
       />
     </Screen>

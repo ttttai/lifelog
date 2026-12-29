@@ -7,7 +7,7 @@ import { useParams, useSearch } from "@tanstack/react-router";
 import { AddTransactionScreen } from "../features/account-book/add-transaction-screen";
 import { EditTransactionScreen } from "../features/account-book/edit-transaction-screen";
 import { useToday } from "../lib/use-today";
-import { AddKindSwitch, useAddDraft } from "./add-kind-switch";
+import { AddKindSwitch, useAddDraft, useAddIds } from "./add-kind-switch";
 import { useCategoryPicker } from "./use-category-picker";
 import { useLeave, useLeaveLabel } from "./use-leave";
 import { withGroup } from "./with-group";
@@ -22,6 +22,7 @@ function AddOfKind({ group, kind }: { group: Group; kind: TransactionKind }) {
   const { day } = useSearch({ from: "/transactions/new" });
   const today = useToday();
   const draft = useAddDraft(group);
+  const { ids, takeId } = useAddIds(kind);
   const categoryPicker = useCategoryPicker(group);
   const leave = useLeave("/", "account-book");
   return (
@@ -30,8 +31,11 @@ function AddOfKind({ group, kind }: { group: Group; kind: TransactionKind }) {
       kind={kind}
       day={day && isCalendarDate(day) ? day : (draft.transactionDate ?? today)}
       draft={draft}
-      kindSwitch={(current) => <AddKindSwitch kind={kind} {...current} />}
+      kindSwitch={(current) => (
+        <AddKindSwitch kind={kind} ids={ids} {...current} />
+      )}
       categoryPicker={categoryPicker}
+      takeId={takeId}
       onCancel={leave}
       onSaved={leave}
     />
