@@ -258,6 +258,14 @@ test("キャンセルすると、何も送らずに戻る", async () => {
   expect(sent("POST")).toEqual([]);
 });
 
+test("URLを直接開いてキャンセルすると、カレンダーに移る", async () => {
+  const { user } = renderAt("/events/new?month=2027-02");
+  await heading("予定を追加");
+  await user.click(button("キャンセル"));
+
+  expect(await findHome()).toHaveTextContent("2027年2月");
+});
+
 test("続けて2回キャンセルしても、1つ前の画面までしか戻らない", async () => {
   const { user } = renderAt("/?month=2027-01");
   await findHome();
