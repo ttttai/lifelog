@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
-import { createApp } from "../src/app";
+import { createTestApp } from "./create-test-app";
 
 test("GET /api/health は200とokを返す", async () => {
   const res = await exports.default.fetch("http://localhost/api/health");
@@ -17,12 +17,8 @@ test("存在しないAPIはJSONの404を返す", async () => {
 });
 
 test("DBにつながらなければ503とdegradedを返す", async () => {
-  const app = createApp({
-    database: {
-      ping: async () => {
-        throw new Error("down");
-      },
-    },
+  const app = createTestApp(async () => {
+    throw new Error("down");
   });
 
   const res = await app.request("/api/health");

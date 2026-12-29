@@ -21,7 +21,8 @@ export default defineConfig({
     { name: "desktop", use: chromium(1280, 800) },
   ],
   webServer: {
-    command: "pnpm preview",
+    // 手元のデータを消さないように、専用の場所のDBを毎回作り直す。
+    command: "pnpm --filter @lifelog/api run preview:e2e",
     env: { WRANGLER_HIDE_BANNER: "true" },
     url: `${BASE_URL}/api/health`,
     // 起動済みのサーバーは、古いビルドを配信しているかもしれないので使わない。

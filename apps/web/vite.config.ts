@@ -7,7 +7,11 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { "/api": "http://localhost:8787" },
+    proxy: {
+      // 仮ログインはHostで手元からのアクセスかを判断するので、書き換えない。
+      // 文字列で指定するとchangeOriginがtrueになる。
+      "/api": { target: "http://localhost:8787", changeOrigin: false },
+    },
   },
   test: {
     environment: "jsdom",

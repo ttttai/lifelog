@@ -47,6 +47,16 @@ pnpm build
 pnpm preview
 ```
 
+`pnpm dev` と `pnpm preview` は、始める前にローカルのデータベースへマイグレーションを適用します。データは `apps/api/.wrangler` に保存されます。最初の状態に戻すには、サーバーを止めて次を実行します。
+
+```sh
+rm -rf apps/api/.wrangler/state
+```
+
+E2Eテストは別の場所（`apps/api/.wrangler/e2e`）のデータベースを毎回作り直すので、このデータは変わりません。
+
+テーブルを変えるときは `apps/api/src/shared/infrastructure/schema.ts` を直し、`pnpm db:generate` でマイグレーションを作ります。
+
 ## 確認する
 
 ```sh

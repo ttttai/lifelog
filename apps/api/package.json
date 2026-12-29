@@ -3,19 +3,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "mkdir -p ../web/dist && wrangler dev --port 8787",
-    "preview": "test -f ../web/dist/index.html || { echo 'apps/web/dist/index.html がありません。先に pnpm build を実行してください' >&2; exit 1; } && wrangler dev --port 8787",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --force",
+    "dev": "mkdir -p ../web/dist && pnpm run db:migrate:local && wrangler dev --port 8787 --var LOCAL_LOGIN:enabled",
+    "check:web-build": "test -f ../web/dist/index.html || { echo 'apps/web/dist/index.html がありません。先に pnpm build を実行してください' >&2; exit 1; }",
+    "preview": "pnpm run check:web-build && pnpm run db:migrate:local && wrangler dev --port 8787 --var LOCAL_LOGIN:enabled",
+    "preview:e2e": "pnpm run check:web-build && rm -rf .wrangler/e2e && pnpm run db:migrate:local --persist-to .wrangler/e2e && wrangler dev --port 8787 --persist-to .wrangler/e2e --var LOCAL_LOGIN:enabled",
     "typecheck": "WRANGLER_HIDE_BANNER=true wrangler types && tsc",
     "test": "vitest run"
   },
   "dependencies": {
     "@lifelog/contract": "workspace:*",
+    "drizzle-orm": "~0.45.4",
     "hono": "~5.0.6",
     "zod": "~4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "~1.13.2",
     "@types/node": "~26.6.12",
+    "drizzle-kit": "~0.31.11",
     "typescript": "~7.1.2",
     "vitest": "~5.1.2",
     "wrangler": "~4.177.0"

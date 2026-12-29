@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { createApp } from "../src/app";
 import { AppError } from "../src/shared/application/app-error";
+import { createTestApp } from "./create-test-app";
 
 test("アプリで起きたエラーは決めた形で返る", async () => {
-  const app = createApp({ database: { ping: async () => {} } });
+  const app = createTestApp();
   app.get("/api/failing", () => {
     throw new AppError("group_full");
   });
