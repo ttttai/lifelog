@@ -27,13 +27,16 @@ export function SavedNoticeProvider({ children }: { children: ReactNode }) {
     select: ({ resolvedLocation }) => resolvedLocation?.pathname,
   });
   const [notice, setNotice] = useState<Notice>();
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // 1日の詳細を開いている間は、カレンダーのものと2つある。後から置いた、手前のものに出す。
+  const [slots, setSlots] = useState<HTMLElement[]>([]);
+  const slot = slots.at(-1);
   const [control] = useState<SavedNoticeControl>(() => ({
     show: (path, message = "保存しました") => setNotice({ path, message }),
     slotRef: (element) => {
       if (!element) return;
-      setSlot(element);
-      return () => setSlot((current) => (current === element ? null : current));
+      setSlots((current) => [...current, element]);
+      return () =>
+        setSlots((current) => current.filter((each) => each !== element));
     },
   }));
   // 戻る、進むやメニューなど、どの方法で離れても消すように、描画中に合わせる。

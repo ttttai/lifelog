@@ -1,5 +1,6 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { TodoListScreen } from "../features/todos/todo-list-screen";
+import { knownMember } from "../lib/member-owner";
 import type { TodoSearch } from "./todo-search";
 import { withGroup } from "./with-group";
 
@@ -18,8 +19,7 @@ export const Todos = withGroup(function Todos({ group }) {
   return (
     <TodoListScreen
       group={group}
-      // 知らないメンバーは全体として扱う。
-      member={group.members.find(({ id }) => id === todoMember)?.id}
+      member={knownMember(group, todoMember)}
       status={status}
       onMemberChange={(todoMember) => change({ todoMember })}
       onStatusChange={(status) => change({ status })}

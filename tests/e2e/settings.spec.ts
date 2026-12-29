@@ -27,6 +27,15 @@ test("表示名を変えると、再読み込みしても設定に出る", async
   await page.getByRole("button", { name: "保存" }).click();
 
   await expect(page.getByRole("status")).toHaveText("保存しました");
+  // 見える知らせは、メニューに隠れない。
+  const card = page.locator(".animate-notice");
+  await expect(card).toHaveText("保存しました");
+  const cardBox = await card.boundingBox();
+  const menuBox = await menu.boundingBox();
+  const bottom = (cardBox?.y ?? 0) + (cardBox?.height ?? Number.NaN);
+  expect(bottom).toBeLessThanOrEqual(
+    isWide ? (page.viewportSize()?.height ?? 0) : (menuBox?.y ?? 0),
+  );
   const row = page.getByRole("link", { name: /表示名/ });
   await expect(row).toContainText(newName);
   expect(await storedName()).toBe(newName);

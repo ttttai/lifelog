@@ -73,6 +73,12 @@ export const validateAddTransactionSearch = (
   kind: search.kind === "income" ? "income" : "expense",
 });
 
+/** カレンダーと家計簿で表示する月。指定がなければ当月。 */
+export const shownMonth = (
+  { month }: CalendarSearch,
+  today: LocalDate,
+): YearMonth => month ?? toYearMonth(today);
+
 // 表示できる範囲の外の日付では、端の月。
 const displayableMonth = (date: LocalDate): YearMonth =>
   parseYearMonth(toYearMonth(date)) ??

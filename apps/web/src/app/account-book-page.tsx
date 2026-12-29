@@ -8,9 +8,10 @@ import { AccountBookScreen } from "../features/account-book/account-book-screen"
 import { fixedCostsQuery } from "../features/account-book/fixed-cost-queries";
 import { useMonthEntries } from "../features/account-book/use-account-book";
 import { categoriesQuery } from "../features/categories/category-queries";
+import { knownMember } from "../lib/member-owner";
 import { hasFailed } from "../lib/query-client";
 import { useToday } from "../lib/use-today";
-import { dayToAdd } from "./calendar-search";
+import { dayToAdd, shownMonth } from "./calendar-search";
 import { useAccountBookSearch } from "./use-account-book-search";
 import { withGroup } from "./with-group";
 
@@ -44,8 +45,7 @@ function useFilterCategory(
 export const AccountBook = withGroup(function AccountBook({ group }) {
   const { search, change } = useAccountBookSearch();
   const today = useToday();
-  // 指定がなければ当月。
-  const month = search.month ?? toYearMonth(today);
+  const month = shownMonth(search, today);
   const entriesQuery = useMonthEntries(group.id, month, {
     enabled: true,
     prefetch: true,
@@ -75,8 +75,7 @@ export const AccountBook = withGroup(function AccountBook({ group }) {
       month={month}
       today={today}
       group={group}
-      // 知らないメンバーは全体として扱う。
-      member={group.members.find(({ id }) => id === search.member)?.id}
+      member={knownMember(group, search.member)}
       tab={search.tab}
       category={category}
       findingCategory={unread.length > 0}
