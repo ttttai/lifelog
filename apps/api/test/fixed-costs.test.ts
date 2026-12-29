@@ -10,6 +10,10 @@ import {
   type Group,
 } from "@lifelog/contract";
 import { beforeEach, expect, test, vi } from "vitest";
+import { createD1FixedCostRepository } from "../src/modules/account-book/infrastructure/d1-fixed-cost-repository";
+import { verifyGroupAccess } from "../src/shared/application/group-access";
+import { createD1MembershipLookup } from "../src/shared/infrastructure/d1-group-access";
+import { randomIdGenerator } from "../src/shared/infrastructure/random-id-generator";
 import { interruptBefore } from "./interrupt-before";
 import { send } from "./send";
 
@@ -148,6 +152,18 @@ const rowCounts = async () => {
     );
   }
   return counts;
+};
+
+const accessOf = async ({ id, myMemberId }: Group) => {
+  const user = await env.DB.prepare(
+    "SELECT user_id FROM memberships WHERE id = ?",
+  )
+    .bind(myMemberId)
+    .first<{ user_id: string }>();
+  return verifyGroupAccess(
+    { memberships: createD1MembershipLookup(env.DB) },
+    { userId: user?.user_id ?? "", groupId: id },
+  );
 };
 
 const refusals = {
@@ -809,6 +825,24 @@ test("ほかのグループの固定費は、読めず、変えられず、消�
     { cookie: USER2 },
   );
   expect(await book.json()).toEqual({ entries: [] });
+  expect(await list()).toEqual([rent]);
+});
+
+// 変える前にも読んで確かめるので、保存の条件は直接呼んで確かめる。
+test("保存の関数は、ほかのグループの固定費を変えず、終わらせない", async () => {
+  const rent = await create();
+  const access = await accessOf(await createGroup(USER2));
+  const repository = createD1FixedCostRepository(env.DB, {
+    ids: randomIdGenerator,
+  });
+
+  await repository.update(access, rent.id, rent.version, {
+    name: "侵入",
+    revision: null,
+    keepsCategory: true,
+  });
+  await repository.setEndMonth(access, rent.id, rent.version, "2027-02");
+
   expect(await list()).toEqual([rent]);
 });
 
