@@ -43,6 +43,7 @@ export {
   occurrencesBetween,
   parseYearMonth,
   type Recurrence,
+  remainingShare,
   revisionAt,
   type Share,
   type Split,

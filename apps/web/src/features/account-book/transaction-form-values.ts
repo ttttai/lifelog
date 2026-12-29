@@ -1,6 +1,7 @@
 import {
   type Group,
   type LocalDate,
+  remainingShare,
   type Share,
   type Split,
   splitAmount,
@@ -91,14 +92,18 @@ export function customShareTexts(
 ): { memberId: string; amount: string }[] {
   const total = parseYen(amount);
   const typed = customShare && parseYen(customShare.amount);
-  // 支出の金額を超えていれば、残りはない。
   const rest =
-    total !== undefined && typed !== undefined && typed <= total
-      ? toText(total - typed)
-      : "";
+    total !== undefined && typed !== undefined
+      ? remainingShare(total, typed)
+      : undefined;
   return memberIds.map((memberId) => ({
     memberId,
-    amount: memberId === customShare?.memberId ? customShare.amount : rest,
+    amount:
+      memberId === customShare?.memberId
+        ? customShare.amount
+        : rest === undefined
+          ? ""
+          : toText(rest),
   }));
 }
 

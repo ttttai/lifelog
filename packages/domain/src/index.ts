@@ -24,6 +24,7 @@ export {
   sortByDate,
 } from "./account-book/fixed-costs";
 export {
+  remainingShare,
   type Share,
   SPLIT_METHODS,
   type Split,

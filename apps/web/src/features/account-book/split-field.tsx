@@ -21,7 +21,11 @@ const METHODS: { value: SplitMethod; label: string }[] = [
 ];
 
 const rowClass =
-  "flex min-h-11 items-center justify-between gap-3 text-sm wrap-anywhere";
+  "flex min-h-11 flex-wrap items-center justify-between gap-x-3 text-sm";
+// 文字を大きくして金額と並べられなくなったら、名前を1文字ずつ折り返さずに、金額を次の行に送る。
+const nameClass = "min-w-0 flex-[1_1_7em] wrap-anywhere";
+const amountClass =
+  "ml-auto max-w-full text-[min(1rem,8.75vw)]/normal font-bold";
 
 type Props = {
   id: string;
@@ -67,7 +71,7 @@ export function SplitField({
           onChange={(bearerId) => onChange((v) => ({ ...v, bearerId }))}
         />
       )}
-      <div className="-mx-1 my-1 rounded-[10px] bg-surface px-3.5">
+      <div className="-mx-1 my-1 rounded-[10px] bg-surface px-[14px]">
         {isCustom ? (
           <CustomShares
             id={id}
@@ -112,8 +116,8 @@ function PlannedShares({
         const share = shares?.find(({ memberId }) => memberId === id);
         return (
           <div key={id} className={rowClass}>
-            <dt>{displayName}の負担</dt>
-            <dd className="shrink-0 text-base font-bold">
+            <dt className={nameClass}>{displayName}の負担</dt>
+            <dd className={amountClass}>
               {share ? formatYen(share.amount) : "–"}
             </dd>
           </div>
@@ -175,11 +179,12 @@ function ShareInput({
   return (
     // 行のどこを押しても入力できるようにする。
     <label className={cn(rowClass, "cursor-text")}>
-      {label}
+      <span className={nameClass}>{label}</span>
       <span
         className={cn(
-          "flex shrink-0 items-center border-b border-faint text-base font-bold focus-within:border-ink focus-within:shadow-[0_1px_0_var(--color-ink)]",
-          error && "border-danger text-danger",
+          amountClass,
+          "flex items-center border-b border-faint focus-within:border-ink focus-within:shadow-[0_1px_0_var(--color-ink)]",
+          error && "border-danger-ink text-danger-ink",
         )}
       >
         <span aria-hidden="true">￥</span>

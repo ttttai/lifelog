@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Split, splitAmount, splitFrom } from "./split";
+import { remainingShare, type Split, splitAmount, splitFrom } from "./split";
 
 const memberIds = ["a", "b"];
 
@@ -219,3 +219,18 @@ test("相手が参加する前の一人の負担は、参加した後に分け�
     }),
   ).toEqual([...before, { memberId: "b", amount: 0 }]);
 });
+
+test.each([
+  [5000, 3000, 2000],
+  [5000, 0, 5000],
+  [5000, 5000, 0],
+])("%d円のうち片方が%d円なら、残りは%d円になる", (amount, typed, rest) => {
+  expect(remainingShare(amount, typed)).toBe(rest);
+});
+
+test.each([5001, -1, 0.5, Number.NaN])(
+  "片方の負担額が%d円では、5,000円の残りは決まらない",
+  (typed) => {
+    expect(remainingShare(5000, typed)).toBeUndefined();
+  },
+);

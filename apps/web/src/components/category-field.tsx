@@ -45,7 +45,7 @@ export function CategoryField({
         className={cn(
           inputClass,
           "flex flex-1 cursor-pointer items-center justify-end gap-2 py-2 pr-0.5",
-          !value && placeholder && "font-normal text-faint",
+          !value && placeholder && "font-normal text-sub",
           error && "text-danger",
         )}
       >
