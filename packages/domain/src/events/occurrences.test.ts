@@ -128,6 +128,30 @@ test("ずっと前に始まった毎日の予定でも、期間の近くから�
   expect(Date.now() - startedAt).toBeLessThan(1000);
 });
 
+// 月の長さの違いが積み重なっても、読み飛ばす回を間違えない。
+test("ずっと前に始まった毎月と毎年の予定も、前から続く回を含めて返す", () => {
+  const started = { startDate: "0001-01-31", endDate: "0001-02-02" };
+
+  expect(
+    starts(
+      occurrencesBetween(
+        event({ ...started, recurrence: "monthly" }),
+        "9999-02-02",
+        "9999-05-31",
+      ),
+    ),
+  ).toEqual(["9999-01-31", "9999-03-31", "9999-05-31"]);
+  expect(
+    starts(
+      occurrencesBetween(
+        event({ ...started, recurrence: "yearly" }),
+        "9999-02-02",
+        "9999-05-31",
+      ),
+    ),
+  ).toEqual(["9999-01-31"]);
+});
+
 test.each(RECURRENCES.filter((r) => r !== "none"))(
   "9999年12月31日で終わり、それより後の日付を作らない（%s）",
   (recurrence) => {
