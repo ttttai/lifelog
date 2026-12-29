@@ -16,7 +16,7 @@ export function SettingRow({
   label: string;
   labelClassName?: string;
   valueClassName?: string;
-  value: ReactNode;
+  value?: ReactNode;
   suffix?: string;
   className?: string;
 }) {

@@ -25,7 +25,7 @@ type Options<Values, Draft> = {
   onSave: SaveDraft<Draft>;
 };
 
-/** 予定とTodoのフォームに共通の、入力と、項目ごとの理由と、保存。 */
+/** 予定、Todo、カテゴリのフォームに共通の、入力と、項目ごとの理由と、保存。 */
 export function useDraftForm<Values, Draft extends object>({
   id,
   initialValues,

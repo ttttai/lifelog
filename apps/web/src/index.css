@@ -16,6 +16,46 @@
   --color-member-rose-soft: #ffe1e6;
   --color-everyone: #0b6b43;
   --color-everyone-soft: #d9f2e4;
+  /* 予定のカテゴリの色。softは帯の背景、inkはその上の文字。 */
+  --color-category-red: #dc2626;
+  --color-category-red-soft: #ffd9d6;
+  --color-category-red-ink: #991b1b;
+  --color-category-orange: #ea580c;
+  --color-category-orange-soft: #ffe2c6;
+  --color-category-orange-ink: #8f3009;
+  --color-category-amber: #d97706;
+  --color-category-amber-soft: #fbecae;
+  --color-category-amber-ink: #854009;
+  --color-category-lime: #65a30d;
+  --color-category-lime-soft: #e0f5b0;
+  --color-category-lime-ink: #3a5a10;
+  --color-category-green: #16a34a;
+  --color-category-green-soft: #cdf2d8;
+  --color-category-green-ink: #14572f;
+  --color-category-teal: #0d9488;
+  --color-category-teal-soft: #bff0e8;
+  --color-category-teal-ink: #11544f;
+  --color-category-sky: #0284c7;
+  --color-category-sky-soft: #c6ecfd;
+  --color-category-sky-ink: #07507a;
+  --color-category-blue: #2563eb;
+  --color-category-blue-soft: #d0deff;
+  --color-category-blue-ink: #1e3fa8;
+  --color-category-violet: #7c3aed;
+  --color-category-violet-soft: #e5dcff;
+  --color-category-violet-ink: #5520ae;
+  --color-category-fuchsia: #c026d3;
+  --color-category-fuchsia-soft: #f8d8fd;
+  --color-category-fuchsia-ink: #7f1790;
+  --color-category-pink: #db2777;
+  --color-category-pink-soft: #fcd2ea;
+  --color-category-pink-ink: #97154a;
+  --color-category-slate: #64748b;
+  --color-category-slate-soft: #ccd6e4;
+  --color-category-slate-ink: #334155;
+  /* カテゴリのない予定。slateと見分けられるように、色みを付けない。 */
+  --color-category-none-soft: #ececec;
+  --color-category-none-ink: #4b4b4b;
   /* 外部のフォントは読み込まない。 */
   /* しばらく見せてから消す。 */
   --animate-notice: notice 4s forwards;

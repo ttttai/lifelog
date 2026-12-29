@@ -12,7 +12,7 @@ import {
 import { z } from "zod";
 import { isNotFound, requestJson } from "../../lib/api-client";
 import { checkGroup } from "../../lib/query-client";
-import { eventKey, eventPath, monthsKey } from "./event-queries";
+import { eventKey, eventPath, monthsKey, singlesKey } from "./event-queries";
 
 // 予定は月をまたぎ、繰り返すこともあるので、読み込み済みのすべての月を直す。
 // どの日に出るかは画面で計算するので、かからない月に入れても何も出ない。
@@ -45,6 +45,15 @@ async function applyChange(
 // 失敗と伝わっても、サーバーでは済んでいることがあるので、いつも読み直す。
 const reloadMonths = (client: QueryClient, groupId: string) =>
   void client.invalidateQueries({ queryKey: monthsKey(groupId) });
+
+/** カテゴリが変わったときに使う。予定には、カテゴリの名前と色が付いている。 */
+export function useReloadEvents(groupId: string) {
+  const client = useQueryClient();
+  return () => {
+    reloadMonths(client, groupId);
+    void client.invalidateQueries({ queryKey: singlesKey(groupId) });
+  };
+}
 
 export function useCreateEvent(groupId: string) {
   const client = useQueryClient();

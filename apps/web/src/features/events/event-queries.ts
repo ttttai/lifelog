@@ -12,9 +12,10 @@ import { checkGroup } from "../../lib/query-client";
 
 /** 読み込み済みのすべての月の予定。 */
 export const monthsKey = (groupId: string) => ["events", groupId];
+/** 読み込み済みの、1件ずつの予定のすべて。 */
+export const singlesKey = (groupId: string) => ["event", groupId];
 export const eventKey = (groupId: string, eventId: string) => [
-  "event",
-  groupId,
+  ...singlesKey(groupId),
   eventId,
 ];
 

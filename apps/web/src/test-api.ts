@@ -1,4 +1,4 @@
-import type { Event, Group, Todo } from "@lifelog/contract";
+import type { Category, Event, Group, Todo } from "@lifelog/contract";
 import { vi } from "vitest";
 
 type Handler = (body: unknown, url: URL) => Response | Promise<Response>;
@@ -101,4 +101,13 @@ export const sampleTodo = (todo: Partial<Todo> = {}): Todo => ({
   completedAt: null,
   version: 1,
   ...todo,
+});
+
+export const sampleCategory = (category: Partial<Category> = {}): Category => ({
+  id: category.name ?? "c1",
+  kind: "event",
+  name: "カテゴリ",
+  color: "green",
+  hidden: false,
+  ...category,
 });
