@@ -6,20 +6,14 @@ import {
   type TransactionDraft,
   type TransactionKind,
 } from "@lifelog/contract";
-import {
-  and,
-  asc,
-  between,
-  eq,
-  exists,
-  isNull,
-  or,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { and, asc, between, eq, exists, or, type SQL, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { Clock } from "../../../shared/application/clock";
 import type { IdGenerator } from "../../../shared/application/id-generator";
+import {
+  memberInGroup,
+  selectableCategory,
+} from "../../../shared/infrastructure/group-references";
 import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
 import {
   categories,
@@ -123,29 +117,6 @@ export function createD1TransactionRepository(
   const read = async (where: SQL | undefined) =>
     toTransactions(...(await orm.batch([select(where), selectShares(where)])));
 
-  const member = (groupId: string, memberId: string) =>
-    orm
-      .select({ id: memberships.id })
-      .from(memberships)
-      .where(
-        and(eq(memberships.groupId, groupId), eq(memberships.id, memberId)),
-      );
-  const selectableCategory = (
-    groupId: string,
-    kind: TransactionKind,
-    categoryId: string,
-  ) =>
-    orm
-      .select({ id: categories.id })
-      .from(categories)
-      .where(
-        and(
-          eq(categories.groupId, groupId),
-          eq(categories.id, categoryId),
-          eq(categories.kind, kind),
-          isNull(categories.hiddenAt),
-        ),
-      );
   // whereに合う支出があるときだけ、負担額を足す。
   const insertShares = (
     groupId: string,
@@ -219,9 +190,14 @@ export function createD1TransactionRepository(
               // 書き込みと同じ文に入れて、確認した後に変わらないようにする。
               .where(
                 and(
-                  exists(member(groupId, draft.memberId)),
+                  exists(memberInGroup(orm, groupId, draft.memberId)),
                   exists(
-                    selectableCategory(groupId, draft.kind, draft.categoryId),
+                    selectableCategory(
+                      orm,
+                      groupId,
+                      draft.kind,
+                      draft.categoryId,
+                    ),
                   ),
                 ),
               ),
@@ -239,10 +215,12 @@ export function createD1TransactionRepository(
         const writable = and(
           target,
           eq(transactions.version, version),
-          exists(member(groupId, draft.memberId)),
+          exists(memberInGroup(orm, groupId, draft.memberId)),
           or(
             eq(transactions.categoryId, draft.categoryId),
-            exists(selectableCategory(groupId, draft.kind, draft.categoryId)),
+            exists(
+              selectableCategory(orm, groupId, draft.kind, draft.categoryId),
+            ),
           ),
         );
         // 3つの書き込みを同じ条件にそろえる。支出を先に変えると条件が合わなくなるので、
@@ -290,9 +268,9 @@ export function createD1TransactionRepository(
     findInvalidReferences: (access, { kind, memberId, categoryId }) =>
       withDbErrorLog(FAILED, async () => {
         const [foundMember, foundCategory] = await Promise.all([
-          member(access.groupId, memberId).get(),
+          memberInGroup(orm, access.groupId, memberId).get(),
           categoryId === null ||
-            selectableCategory(access.groupId, kind, categoryId).get(),
+            selectableCategory(orm, access.groupId, kind, categoryId).get(),
         ]);
         return { member: !foundMember, category: !foundCategory };
       }),

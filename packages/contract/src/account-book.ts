@@ -50,12 +50,17 @@ export function transactionProblemMessage(
 const text = (path: TransactionField, reason: TransactionProblem) =>
   z.string({ error: transactionProblemMessage(path, reason) });
 
-const shareSchema = z.object({
-  memberId: text("split", "not_member"),
-  amount: z.number({
-    error: transactionProblemMessage("split", "invalid_share"),
-  }),
-});
+const shareError = {
+  error: transactionProblemMessage("split", "invalid_share"),
+};
+
+const shareSchema = z.object(
+  {
+    memberId: text("split", "not_member"),
+    amount: z.number(shareError),
+  },
+  shareError,
+);
 
 const splitSchema = z.discriminatedUnion(
   "method",
@@ -67,9 +72,7 @@ const splitSchema = z.discriminatedUnion(
     z.object({ method: z.literal("half") }),
     z.object({
       method: z.literal("custom"),
-      shares: z.array(shareSchema, {
-        error: transactionProblemMessage("split", "invalid_share"),
-      }),
+      shares: z.array(shareSchema, shareError),
     }),
   ],
   { error: "負担の分け方を選んでください" },

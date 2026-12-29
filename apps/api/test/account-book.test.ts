@@ -11,6 +11,11 @@ import {
   transactionSchema,
 } from "@lifelog/contract";
 import { beforeEach, expect, test, vi } from "vitest";
+import { createD1TransactionRepository } from "../src/modules/account-book/infrastructure/d1-transaction-repository";
+import { verifyGroupAccess } from "../src/shared/application/group-access";
+import { createD1MembershipLookup } from "../src/shared/infrastructure/d1-group-access";
+import { randomIdGenerator } from "../src/shared/infrastructure/random-id-generator";
+import { systemClock } from "../src/shared/infrastructure/system-clock";
 import { send } from "./send";
 
 const USER1 = "lifelog_local_user=user1%40example.com";
@@ -34,7 +39,7 @@ const createGroup = async (cookie: string) =>
 const joinPartner = async () => {
   await env.DB.batch([
     env.DB.prepare(
-      "INSERT INTO users(id, email, created_at) VALUES('partner', 'user2@example.com', '2099-01-01T00:00:00.000Z')",
+      "INSERT INTO users(id, email, created_at) VALUES('partner', 'partner@example.com', '2099-01-01T00:00:00.000Z')",
     ),
     env.DB.prepare(
       "INSERT INTO memberships(id, group_id, user_id, display_name, color, created_at) VALUES('partner-member', ?, 'partner', 'はなこ', 'green', '2099-01-01T00:00:00.000Z')",
@@ -101,11 +106,12 @@ const put = (transaction: Transaction, change: object = {}, db?: D1Database) =>
   });
 const remove = (id: string) =>
   send(path(`/${id}`), { method: "DELETE", cookie: USER1 });
-const read = (id: string) => send(path(`/${id}`), { cookie: USER1 });
-const list = (query: string) =>
-  send(`/api/groups/${group.id}/account-book${query}`, { cookie: USER1 });
-const entries = async (from = "2027-01-01", to = "2027-01-31") => {
-  const res = await list(`?from=${from}&to=${to}`);
+const read = (id: string, db?: D1Database) =>
+  send(path(`/${id}`), { cookie: USER1, db });
+const list = (query: string, db?: D1Database) =>
+  send(`/api/groups/${group.id}/account-book${query}`, { cookie: USER1, db });
+const entries = async (db?: D1Database) => {
+  const res = await list("?from=2027-01-01&to=2027-01-31", db);
   expect(res.status).toBe(200);
   const body = await res.json<AccountBookResponse>();
   expect(accountBookResponseSchema.parse(body)).toEqual(body);
@@ -168,6 +174,68 @@ const interruptBefore = (start: string, run: () => unknown) => {
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
+};
+
+/** 支出を読む最初の問い合わせの直後に、ほかの操作を割り込ませる。 */
+const interruptAfterRead = (run: () => Promise<unknown>) => {
+  let done = false;
+  const originals = new WeakMap<D1PreparedStatement, D1PreparedStatement>();
+  const interrupt = async <T>(result: Promise<T>) => {
+    const value = await result;
+    if (!done) {
+      done = true;
+      await run();
+    }
+    return value;
+  };
+  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
+    const wrapped = new Proxy(statement, {
+      get(target, key) {
+        if (key === "bind") {
+          return (...values: unknown[]) => wrap(target.bind(...values));
+        }
+        const value = Reflect.get(target, key);
+        return (...args: unknown[]) => interrupt(value.apply(target, args));
+      },
+    });
+    originals.set(wrapped, statement);
+    return wrapped;
+  };
+  return new Proxy(env.DB, {
+    get(target, key) {
+      if (key === "prepare") {
+        return (sql: string) => {
+          const statement = target.prepare(sql);
+          return sql.includes('"transactions"') ? wrap(statement) : statement;
+        };
+      }
+      if (key === "batch") {
+        return (statements: D1PreparedStatement[]) =>
+          interrupt(
+            target.batch(statements.map((each) => originals.get(each) ?? each)),
+          );
+      }
+      const value = Reflect.get(target, key);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+};
+
+const repository = () =>
+  createD1TransactionRepository(env.DB, {
+    clock: systemClock,
+    ids: randomIdGenerator,
+  });
+const accessOfMe = async () => {
+  const user = await env.DB.prepare(
+    "SELECT user_id FROM memberships WHERE id = ?",
+  )
+    .bind(me)
+    .first<{ user_id: string }>();
+  return verifyGroupAccess(
+    { memberships: createD1MembershipLookup(env.DB) },
+    { userId: user?.user_id ?? "", groupId: group.id },
+  );
 };
 
 beforeEach(async () => {
@@ -478,6 +546,88 @@ test("メンバーを読んだ後に相手が参加しても、負担額の合�
   expect(created.shares).toEqual([{ memberId: me, amount: 5000 }]);
 });
 
+// 払う人は、負担額を計算するときにも確かめるので、保存の条件は直接呼んで確かめる。
+test("保存の関数は、メンバーでない人が払う更新を断り、負担額も変えない", async () => {
+  const partner = await joinPartner();
+  const created = await create(expenseDraft());
+
+  const updated = await repository().update(
+    await accessOfMe(),
+    created.id,
+    created.version,
+    {
+      kind: "expense",
+      amount: 1000,
+      date: created.date,
+      categoryId: created.categoryId,
+      memberId: "none",
+      split: { method: "half" },
+      note: null,
+    },
+    [
+      { memberId: me, amount: 500 },
+      { memberId: partner, amount: 500 },
+    ],
+  );
+
+  expect(updated).toBeUndefined();
+  expect(await (await read(created.id)).json()).toEqual(created);
+});
+
+test("メンバーと負担額は、番号や追加の順ではなく、参加した順に並ぶ", async () => {
+  const partner = await joinPartner();
+  // 先に追加した本人を、後から参加したことにする。
+  await env.DB.prepare(
+    "UPDATE memberships SET created_at = '2099-01-02T00:00:00.000Z' WHERE id = ?",
+  )
+    .bind(me)
+    .run();
+
+  expect(await repository().listMemberIds(await accessOfMe())).toEqual([
+    partner,
+    me,
+  ]);
+  const created = await create(expenseDraft());
+  // 負担額を追加した順は、参加した順と逆にしておく。
+  await env.DB.prepare("DELETE FROM transaction_shares").run();
+  for (const { memberId, amount } of created.shares.toReversed()) {
+    await env.DB.prepare("INSERT INTO transaction_shares VALUES(?, ?, ?, ?)")
+      .bind(group.id, created.id, memberId, amount)
+      .run();
+  }
+  expect((await entries())[0]?.shares).toEqual([
+    { memberId: partner, amount: 0 },
+    { memberId: me, amount: 5000 },
+  ]);
+});
+
+test("読んでいる間に更新が入っても、支出と負担額は同じときの内容になる", async () => {
+  await joinPartner();
+  const created = await create(expenseDraft());
+  const update = async (version: number, amount: number) => {
+    const res = await put(created, {
+      version,
+      amount,
+      split: { method: "half" },
+    });
+    expect(res.status).toBe(200);
+  };
+
+  const one = await read(
+    created.id,
+    interruptAfterRead(() => update(1, 1000)),
+  );
+  expect(await one.json()).toEqual(created);
+  const [entry] = await entries(interruptAfterRead(() => update(2, 2000)));
+  expect(entry?.amount).toBe(1000);
+  expect(entry?.shares.map(({ amount }) => amount)).toEqual([500, 500]);
+  // どちらの更新も、割り込んでいる。
+  expect(await (await read(created.id)).json()).toMatchObject({
+    amount: 2000,
+    version: 3,
+  });
+});
+
 test("相手がいなければ、一人だけを受け付ける", async () => {
   const created = await create(expenseDraft());
 
@@ -528,6 +678,9 @@ test("支出に、収入や予定のカテゴリを付けられない", async ()
   const income = await create(incomeDraft());
   const event = await createCategory({ kind: "event", name: "旅行" });
   const other = await createGroup(USER2);
+  await joinPartner();
+  // 断ったときに、負担額だけが入れ替わっていないことも確かめる。
+  const change = { amount: 1000, split: { method: "half" } };
   const others = await createCategory({}, { cookie: USER2, groupId: other.id });
 
   for (const { id: categoryId } of [salary, event, others, { id: "none" }]) {
@@ -535,14 +688,20 @@ test("支出に、収入や予定のカテゴリを付けられない", async ()
       await post(expenseDraft({ categoryId })),
       categoryRefused,
     );
-    await expectRefused(await put(expense, { categoryId }), categoryRefused);
+    await expectRefused(
+      await put(expense, { ...change, categoryId }),
+      categoryRefused,
+    );
   }
   for (const { id: categoryId } of [food, event]) {
     await expectRefused(
       await post(incomeDraft({ categoryId })),
       categoryRefused,
     );
-    await expectRefused(await put(income, { categoryId }), categoryRefused);
+    await expectRefused(
+      await put(income, { amount: 1000, categoryId }),
+      categoryRefused,
+    );
   }
   expect(await count()).toBe(2);
   expect(await (await read(expense.id)).json()).toEqual(expense);
@@ -564,9 +723,10 @@ test("非表示のカテゴリは、もともと付いている記録でだけ�
   });
   await expectRefused(await post(expenseDraft()), categoryRefused);
   await expectRefused(
-    await put(other, { categoryId: food.id }),
+    await put(other, { categoryId: food.id, amount: 1000 }),
     categoryRefused,
   );
+  expect(await (await read(other.id)).json()).toEqual(other);
   // 付いたままのカテゴリは、ほかの項目が正しくなくても理由にしない。
   await expectRefused(
     await put(created, { version: 2, memberId: "none" }),
@@ -589,7 +749,10 @@ test("ほかのグループのメンバーは、払う人にも負担する人�
       ),
     ]);
     await expectRefused(await post(expenseDraft({ memberId })), memberRefused);
-    await expectRefused(await put(created, { memberId }), memberRefused);
+    await expectRefused(
+      await put(created, { memberId, amount: 1000, split: { method: "half" } }),
+      memberRefused,
+    );
     await expectRefused(await post(incomeDraft({ memberId })), memberRefused);
     await expectRefused(await put(income, { memberId }), memberRefused);
     for (const split of [
@@ -612,6 +775,8 @@ test("ほかのグループのメンバーは、払う人にも負担する人�
     splitRefused,
   );
   expect(await count()).toBe(2);
+  expect(await (await read(created.id)).json()).toEqual(created);
+  expect(await (await read(income.id)).json()).toEqual(income);
 });
 
 test("ほかのグループの記録は、読めず、変えられず、消せない", async () => {
@@ -667,8 +832,20 @@ test.each<[string, object, string, string]>([
   [
     "ない分け方",
     { split: { method: "none" } },
-    "split.method",
+    "split",
     "負担の分け方を選んでください",
+  ],
+  [
+    "形の違う負担額",
+    { split: { method: "custom", shares: [1] } },
+    "split",
+    "負担額は0円以上の整数で入力してください",
+  ],
+  [
+    "文字列の負担額",
+    { split: { method: "custom", shares: [{ memberId: "a", amount: "1" }] } },
+    "split",
+    "負担額は0円以上の整数で入力してください",
   ],
   [
     "合計の違うカスタム",

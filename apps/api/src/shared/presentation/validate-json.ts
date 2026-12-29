@@ -26,6 +26,7 @@ function parse<T>(c: Context, schema: z.ZodType<T>, value: unknown) {
   // 本文全体の誤りは、指せる項目がないので除く。
   const fields = result.error.issues
     .filter((issue) => issue.path.length > 0)
-    .map(({ path, message }) => ({ path: path.join("."), message }));
+    // 画面は項目ごとに理由を出すので、項目の中のどこが誤っていても、項目の名前で返す。
+    .map(({ path, message }) => ({ path: String(path[0]), message }));
   return errorResponse(c, "validation_failed", fields);
 }
