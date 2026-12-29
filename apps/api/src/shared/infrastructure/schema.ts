@@ -106,3 +106,35 @@ export const events = sqliteTable(
     index("events_group_start_date").on(table.groupId, table.startDate),
   ],
 );
+
+export const todos = sqliteTable(
+  "todos",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id),
+    // nullは予定への紐づけなし。
+    eventId: text("event_id"),
+    // nullは全員のTodo。
+    memberId: text("member_id"),
+    title: text("title").notNull(),
+    dueDate: text("due_date"),
+    note: text("note"),
+    // nullは未完了。
+    completedAt: text("completed_at"),
+    version: integer("version").notNull().default(1),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.groupId, table.eventId],
+      foreignColumns: [events.groupId, events.id],
+    }),
+    foreignKey({
+      columns: [table.groupId, table.memberId],
+      foreignColumns: [memberships.groupId, memberships.id],
+    }),
+    index("todos_group_due_date").on(table.groupId, table.dueDate),
+    index("todos_group_event").on(table.groupId, table.eventId),
+  ],
+);

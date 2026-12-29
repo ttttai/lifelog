@@ -5,6 +5,7 @@ import { createD1GroupRepository } from "./modules/groups/infrastructure/d1-grou
 import { createD1InvitationRepository } from "./modules/groups/infrastructure/d1-invitation-repository";
 import { invitationTokens } from "./modules/groups/infrastructure/invitation-token";
 import { createD1DatabasePing } from "./modules/health/infrastructure/d1-database-ping";
+import { createD1TodoRepository } from "./modules/todos/infrastructure/d1-todo-repository";
 import { createD1MembershipLookup } from "./shared/infrastructure/d1-group-access";
 import { randomIdGenerator } from "./shared/infrastructure/random-id-generator";
 import { systemClock } from "./shared/infrastructure/system-clock";
@@ -31,6 +32,10 @@ export default {
       }),
       invitationTokens,
       events: createD1EventRepository(env.DB, { ids: randomIdGenerator }),
+      todos: createD1TodoRepository(env.DB, {
+        clock: systemClock,
+        ids: randomIdGenerator,
+      }),
       clock: systemClock,
       localLoginEnabled: env.LOCAL_LOGIN === "enabled",
     });

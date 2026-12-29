@@ -1,6 +1,6 @@
 import {
+  dateRangeQuerySchema,
   eventDraftSchema,
-  eventsQuerySchema,
   updateEventRequestSchema,
 } from "@lifelog/contract";
 import { Hono } from "hono";
@@ -19,7 +19,7 @@ import { updateEvent } from "../application/update-event";
 // 認証と所属の確認は、app.tsがパスにまとめてかける。
 export function eventRoutes(deps: { events: EventRepository }) {
   return new Hono<GroupEnv>()
-    .get("/:groupId/events", validateQuery(eventsQuerySchema), async (c) =>
+    .get("/:groupId/events", validateQuery(dateRangeQuerySchema), async (c) =>
       c.json(await listEvents(deps, c.var.access, c.req.valid("query"))),
     )
     .post("/:groupId/events", validateJson(eventDraftSchema), async (c) => {
