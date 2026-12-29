@@ -44,6 +44,12 @@ export function createApp(deps: {
   const findGroup = (userId: string) => findMyGroup(deps, userId);
   return (
     new Hono()
+      // 端末に保存すると、ログインの期限が切れた後も古い内容が出る。
+      // 断る応答にも付くように、ほかより先にかける。
+      .use("/api/*", async (c, next) => {
+        await next();
+        c.header("Cache-Control", "no-store");
+      })
       // グループ配下の確認はここだけでかける。下に足すルートも必ず通る。
       .use("/api/groups/*", signedIn)
       .use("/api/groups/:groupId/*", requireGroupAccess(deps))

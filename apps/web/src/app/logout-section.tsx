@@ -5,10 +5,13 @@ export function LogoutSection() {
   const logout = useLogout();
   return (
     <>
+      {/* disabledにするとフォーカスが外れる。二重の送信はonClickで防ぐ。 */}
       <Button
         variant="text"
-        disabled={logout.isPending}
-        onClick={() => logout.mutate()}
+        aria-disabled={logout.isPending || undefined}
+        onClick={() => {
+          if (!logout.isPending) logout.mutate();
+        }}
       >
         ログアウト
       </Button>

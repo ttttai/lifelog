@@ -54,13 +54,16 @@ export function LoginScreen() {
         ) : (
           <>
             <p className="text-xs text-sub">開発用のログイン</p>
+            {/* disabledにするとフォーカスが外れる。二重の送信はonClickで防ぐ。 */}
             {users.data?.users.map(({ email, label }) => (
               <Button
                 key={email}
                 variant="outline"
                 className="flex-col"
-                disabled={login.isPending}
-                onClick={() => login.mutate(email)}
+                aria-disabled={login.isPending || undefined}
+                onClick={() => {
+                  if (!login.isPending) login.mutate(email);
+                }}
               >
                 <span>{label}</span>
                 <span className="text-xs font-normal text-sub">{email}</span>
