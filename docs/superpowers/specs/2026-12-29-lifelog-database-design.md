@@ -2,7 +2,7 @@
 
 2026年12月29日
 
-テーブルは12個です。すべての記録をグループに属させ、支出は「払った人」と「負担額」を分けて持ちます。テーブルの項目と関係は[ER図](https://www.figma.com/design/Zlcz2wEHipsIpr4SM1T4Rh/?node-id=17-2)にあります。ER図には、予定のカテゴリ（`events`から`categories`への参照と、種類の`event`）がまだありません。
+テーブルは12個です。すべての記録をグループに属させ、支出は「払った人」と「負担額」を分けて持ちます。テーブルの項目と関係は[ER図](https://www.figma.com/design/Zlcz2wEHipsIpr4SM1T4Rh/?node-id=17-2)にあります。ER図には、予定のカテゴリ（`events`から`categories`への参照と、種類の`event`）と、`transactions`の作った日時（`created_at`）がまだありません。
 
 制約を含むDDLの下書きは[2026-12-29-lifelog-schema-draft.sql](2026-12-29-lifelog-schema-draft.sql)にあります。
 
@@ -17,13 +17,13 @@
 | 予定 | `events` | 予定。繰り返しは決まりだけを1件で持つ。カテゴリは任意で、`category_id`で指す |
 | 予定 | `todos` | Todo。予定への紐づけは任意 |
 | 予定と家計簿 | `categories` | 予定、支出、収入のカテゴリ。種類（`kind`）で分け、名前、色、並び順、非表示にした日時を持つ |
-| 家計簿 | `transactions` | 1件の支出または収入 |
-| 家計簿 | `transaction_shares` | その支出を、誰がいくら負担したか |
+| 家計簿 | `transactions` | 1件の支出または収入。同じ日の中を作った順に並べるため、作った日時も持つ |
+| 家計簿 | `transaction_shares` | その支出を、誰がいくら負担したか。保存したときのメンバー全員の分を、0円も含めて持つ |
 | 固定費 | `fixed_costs` | 「家賃」などの固定費そのもの |
 | 固定費 | `fixed_cost_revisions` | 金額や分け方が、何月からどう変わったか |
 | 固定費 | `fixed_cost_shares` | その内容での、メンバーごとの負担額 |
 
-`users`、`groups`、`memberships`、`invitations`、`events`、`todos`、`categories` は、予定のカテゴリを指す`events.category_id`も含めて作成済みです。定義は `apps/api/src/shared/infrastructure/schema.ts`、マイグレーションは `apps/api/migrations` にあります。
+`users`、`groups`、`memberships`、`invitations`、`events`、`todos`、`categories`、`transactions`、`transaction_shares` は、予定のカテゴリを指す`events.category_id`も含めて作成済みです。定義は `apps/api/src/shared/infrastructure/schema.ts`、マイグレーションは `apps/api/migrations` にあります。
 
 ## 記録の例
 
@@ -72,6 +72,7 @@
 | 同じ日の予定で、終了時刻が開始時刻より後になっていない | DB。日付と時刻を比べる |
 | 繰り返しの終了日が開始日より前になる | DB。日付を比べる |
 | 支出を消したのに負担額が残る | DB。負担額も一緒に消す |
+| 同時に編集して、支出と負担額が別々の人の内容になる | API。`version`が合ったときだけ、同じ1回の操作で両方を入れ替える |
 | 負担額の合計が支出額と合わない | API。保存する前に計算し、テストする |
 | 並び替えている間に相手が足したカテゴリを、並びから落とす | API。今あるすべてと一致するときだけ、確認と同じ1回の操作で並びを変える |
 | 別グループの記録を見る | API。所属を確認し、必ずグループで絞り込む |
