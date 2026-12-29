@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { apiError, json, offline, sampleGroup, stubSession } from "../test-api";
+import { findHome } from "../test-home";
 import { App } from "./app";
 
 beforeEach(() => {
@@ -41,15 +42,11 @@ test("所属がなければ、はじめの設定が空の状態で出る", async
   ).toBeVisible();
 });
 
-test("所属があれば、グループ名とメンバーの表示名が色付きで出る", async () => {
+test("所属があれば、カレンダーが出る", async () => {
   stubSession("user1@example.com", sampleGroup);
   render(<App />);
 
-  expect(
-    await screen.findByRole("heading", { name: "ふたりの家" }),
-  ).toBeVisible();
-  expect(screen.getByText("たろう")).toHaveClass("text-member-blue");
-  expect(screen.getByText("はなこ")).toHaveClass("text-member-rose");
+  expect(await findHome()).toBeVisible();
 });
 
 test("作ると、前後の空白を除いて送り、グループの画面になる", async () => {
@@ -161,7 +158,7 @@ test("失敗したら理由を出し、入力は残って、もう一度送れ�
   expect(submit()).not.toHaveAttribute("aria-disabled");
 });
 
-test("すでに入っていたら、自分の情報を読み直してグループの画面になる", async () => {
+test("すでに入っていたら、自分の情報を読み直してカレンダーになる", async () => {
   const { session, routes, user } = renderApp();
   routes["POST /api/groups"] = () => {
     session.group = sampleGroup;
@@ -171,9 +168,7 @@ test("すでに入っていたら、自分の情報を読み直してグルー�
 
   await user.click(submit());
 
-  expect(
-    await screen.findByRole("heading", { name: "ふたりの家" }),
-  ).toBeVisible();
+  expect(await findHome()).toBeVisible();
 });
 
 test("誤りを直し始めた項目の理由は消し、ほかの項目の理由は残す", async () => {

@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { apiError, json, offline, sampleGroup, stubSession } from "../test-api";
+import { findHome } from "../test-home";
 import { App } from "./app";
 
 const TOKEN = "t".repeat(43);
@@ -82,7 +83,7 @@ describe("グループを作った直後", () => {
 
     await user.click(button("カレンダーへ進む"));
 
-    expect(await heading("ふたりの家")).toBeVisible();
+    expect(await findHome()).toBeVisible();
     expect(window.history.length).toBe(length);
     expect(queryMenu()).toBeInTheDocument();
     expect(calls(fetch, INVITE)).toHaveLength(1);
@@ -110,7 +111,7 @@ describe("グループを作った直後", () => {
   test("開き直すとリンクは消えているので、カレンダーに移る", async () => {
     renderAt("/invite-partner", { group: alone });
 
-    expect(await heading("ふたりの家")).toBeVisible();
+    expect(await findHome()).toBeVisible();
     expect(window.location.pathname).toBe("/");
   });
 });
@@ -328,11 +329,15 @@ describe("招待されたリンクを開く", () => {
     await user.type(displayName(), "　はなこ ");
     await user.click(button("参加する"));
 
-    expect(await heading("ふたりの家")).toBeVisible();
+    expect(await findHome()).toBeVisible();
     expect(sent).toEqual({ token: TOKEN, displayName: "はなこ" });
     expect(window.location.pathname).toBe("/");
     expect(window.history.length).toBe(length);
-    expect(screen.getByText("はなこ")).toBeVisible();
+    // 参加した人として扱われる。
+    await user.click(screen.getByRole("link", { name: "設定" }));
+    expect(
+      await screen.findByRole("link", { name: /表示名/ }),
+    ).toHaveTextContent("はなこ");
   });
 
   test("表示名が空白だけなら送らず、理由を出す", async () => {
@@ -382,7 +387,7 @@ describe("招待されたリンクを開く", () => {
         await user.click(button("参加する"));
       }
 
-      expect(await heading("新しい家")).toBeVisible();
+      expect(await findHome()).toBeVisible();
       expect(window.location.pathname).toBe("/");
       expect(window.history.length).toBe(length);
     },
@@ -462,7 +467,7 @@ describe("招待されたリンクを開く", () => {
     ).toBeVisible();
     await user.click(screen.getByRole("link", { name: "カレンダーへ" }));
 
-    expect(await heading("ふたりの家")).toBeVisible();
+    expect(await findHome()).toBeVisible();
   });
 
   test("参加のときに断られても、理由の画面になる", async () => {

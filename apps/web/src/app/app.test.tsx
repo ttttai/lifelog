@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { apiError, offline, sampleGroup, stubSession } from "../test-api";
+import { findHome } from "../test-home";
 import { App } from "./app";
 
 beforeEach(() => {
@@ -33,9 +34,7 @@ test("利用者を選ぶとログイン後の画面になる", async () => {
   stubSession(undefined, sampleGroup);
   const { user } = renderApp();
   await user.click(await findLoginButton());
-  expect(
-    await screen.findByRole("heading", { name: "ふたりの家" }),
-  ).toBeVisible();
+  expect(await findHome()).toBeVisible();
 });
 
 test("ログインしてもURLは変わらず、開いていた画面が出る", async () => {
@@ -54,9 +53,7 @@ test("知らないURLではカレンダーへ戻れる", async () => {
   await user.click(
     await screen.findByRole("link", { name: "カレンダーへ戻る" }),
   );
-  expect(
-    await screen.findByRole("heading", { name: "ふたりの家" }),
-  ).toBeVisible();
+  expect(await findHome()).toBeVisible();
   expect(window.location.pathname).toBe("/");
 });
 
@@ -120,9 +117,7 @@ test("つながらないときは理由と「もう一度試す」が出て、�
   routes["GET /api/me"] = me;
   await user.click(screen.getByRole("button", { name: "もう一度試す" }));
 
-  expect(
-    await screen.findByRole("heading", { name: "ふたりの家" }),
-  ).toBeVisible();
+  expect(await findHome()).toBeVisible();
 });
 
 test("読み直している間は読み込み中と出る", async () => {
