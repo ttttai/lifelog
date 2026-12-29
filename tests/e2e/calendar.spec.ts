@@ -5,6 +5,7 @@ import { createTransactions } from "./create-transactions";
 import { homeHeading } from "./home";
 import { headingLayout, layout } from "./layout";
 import { openCalendar } from "./open-calendar";
+import { scrolledToEnd } from "./scrolled-to-end";
 import { fingerDrag } from "./touch";
 
 const SIZES = [
@@ -557,13 +558,26 @@ test.describe("Todo", () => {
 
     for (const [index, { noLanes, ...size }] of sizes.entries()) {
       await page.setViewportSize(size);
-      const more = page.getByTestId("calendar-more");
-      await expect(more).toHaveCount(noLanes ? 2 : 1);
+      await expect(page.getByTestId("calendar-more")).toHaveCount(
+        noLanes ? 2 : 1,
+      );
       expect(await wholeLayout(page)).toEqual(before[index]);
       await expect(marks(page)).toHaveCount(noLanes ? 0 : 1);
-      // 出した件数と「+N」を足すと、10件になる。
-      const shown = await page.getByTestId("calendar-bar").count();
-      expect(shown + Number(await more.first().textContent())).toBe(10);
+      // 出した件数と「+N」を足すと、10件になる。幅を変えると後から描き直すので、
+      // 一度に読み、合うまで待つ。
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const [more] = document.querySelectorAll(
+              "[data-testid=calendar-more]",
+            );
+            const shown = document.querySelectorAll(
+              "[data-testid=calendar-bar]",
+            ).length;
+            return shown + Number(more?.textContent);
+          }),
+        )
+        .toBe(10);
       if (noLanes) continue;
       // 名前もチェック欄も、その日のマスからはみ出さない。
       const cell = await page
@@ -742,7 +756,8 @@ test.describe("Todo", () => {
       };
       await page.mouse.move(size.width / 2, notice.y - 20);
       await page.mouse.wheel(0, 10_000);
-      await expect.poll(last).toBeLessThanOrEqual(notice.y);
+      await scrolledToEnd(rows.last());
+      expect(await last()).toBeLessThanOrEqual(notice.y);
       const scrolled = await positions();
       await sheet(page).getByRole("button", { name: "知らせを閉じる" }).click();
       await expect(alert).toBeHidden();
