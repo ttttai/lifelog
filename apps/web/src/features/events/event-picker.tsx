@@ -1,5 +1,6 @@
 import {
   addMonths,
+  dueDateFromEvent,
   type Group,
   type LocalDate,
   parseYearMonth,
@@ -30,7 +31,7 @@ type ListProps = {
 };
 
 type Props = ListProps & {
-  /** 最初に、この日の月を出す。省略すると、選んである予定の月か、今月。 */
+  /** 最初に、この日の月を出す。省略すると、選んである予定の次の回の月か、今月。 */
   near?: LocalDate;
   onClose: () => void;
   onReturnFocus: () => void;
@@ -43,7 +44,10 @@ export function EventPicker({ near, onClose, onReturnFocus, ...list }: Props) {
     group.id,
     near === undefined ? selected?.id : undefined,
   );
-  const start = near ?? selectedEvent.data?.startDate ?? today;
+  // 繰り返しの予定は、最初の回ではなく、次の回の月から始める。
+  const start =
+    near ??
+    (selectedEvent.data ? dueDateFromEvent(selectedEvent.data, today) : today);
   const isLocating =
     near === undefined &&
     selected !== null &&

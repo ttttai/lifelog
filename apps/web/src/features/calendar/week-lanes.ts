@@ -1,4 +1,5 @@
 import { addDays, daysBetween, type LocalDate } from "@lifelog/contract";
+import { compareText } from "../../lib/compare-text";
 import type { CalendarItem } from "./calendar-item";
 
 export type WeekBar = {
@@ -11,8 +12,6 @@ export type WeekBar = {
   continuesBefore: boolean;
   continuesAfter: boolean;
 };
-
-const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** 帯が先、チェック欄が後。それぞれ、開始日が早い順、長い順、orderの順。 */
 export const compareItems = (a: CalendarItem, b: CalendarItem) =>

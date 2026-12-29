@@ -196,3 +196,24 @@ test("読み直す前の一覧からは、判断しない", async () => {
   await client.invalidateQueries();
   expect(reloadedCompletion(client, "g1", open)).toBeUndefined();
 });
+
+test("保存する前に始まった1件の読み込みで、古い内容に戻さない", async () => {
+  const client = cached(open);
+  let answer = (_: Todo) => {};
+  const reading = client
+    .fetchQuery({
+      queryKey: todoKey("g1", "a"),
+      queryFn: () =>
+        new Promise<Todo>((resolve) => {
+          answer = resolve;
+        }),
+    })
+    .catch(() => {});
+  // 前に読んだものがあり、読み直している。
+  client.setQueryData(todoKey("g1", "a"), open);
+  await replaceTodo(client, "g1", "a", done);
+  answer(open);
+  await reading;
+
+  expect(client.getQueryData(todoKey("g1", "a"))).toEqual(done);
+});

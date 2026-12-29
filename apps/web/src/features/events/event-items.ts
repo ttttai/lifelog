@@ -8,6 +8,7 @@ import {
   toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
+import { compareText } from "../../lib/compare-text";
 import { isShownFor, ownerOf } from "../../lib/member-owner";
 import { gridRange } from "../../lib/month-range";
 import { fullPeriodLabel, periodLabel } from "./period-label";
@@ -58,7 +59,7 @@ export function dayEvents(
   { date, members, member }: Filter & { date: LocalDate },
 ) {
   return occurrencesOf(events, member, date, date)
-    .sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0))
+    .sort((a, b) => compareText(a.order, b.order))
     .map(({ event, startDate, endDate, key }) => {
       const { tone, name } = ownerOf(event.memberId, members);
       return {
@@ -89,7 +90,7 @@ export function eventsInMonth(
       ...occurrence,
       order: `${occurrence.startDate} ${occurrence.order}`,
     }))
-    .sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0))
+    .sort((a, b) => compareText(a.order, b.order))
     .filter(({ event }) => !seen.has(event.id) && seen.add(event.id))
     .map(({ event, startDate, endDate }) => {
       const { tone, name } = ownerOf(event.memberId, members);

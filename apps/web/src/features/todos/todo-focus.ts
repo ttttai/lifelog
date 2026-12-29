@@ -22,8 +22,8 @@ export function createTodoFocus() {
   let screen: HTMLElement | null = null;
   let undo: HTMLButtonElement | null = null;
   let more: HTMLButtonElement | null = null;
-  // 知らせが消えたときに戻る行。
-  let noticed: string | undefined;
+  // 知らせが消えたときに戻る行。近い順。
+  let noticed: string[] = [];
   // まだ描いていないので、描いたら移るもの。
   let awaited: string | undefined;
 
@@ -37,6 +37,17 @@ export function createTodoFocus() {
       else focusHeading();
     });
 
+  // その行と、なくなったときに移る行。次の行、前の行の順に、近いものから並べる。
+  const nearest = (id: string) => {
+    const ids = [...checkboxes]
+      .sort(([, a], [, b]) => byPosition(a, b))
+      .map(([id]) => id);
+    const index = ids.indexOf(id);
+    return [id, ...ids.slice(index + 1), ...ids.slice(0, index).reverse()];
+  };
+  const firstOf = (ids: string[]) =>
+    ids.map((id) => checkboxes.get(id)).find((checkbox) => checkbox);
+
   const createCheckboxRef =
     (id: string) => (checkbox: HTMLInputElement | null) => {
       if (!checkbox) return;
@@ -47,18 +58,9 @@ export function createTodoFocus() {
       }
       return () => {
         if (isFocused(checkbox)) {
-          const sorted = [...checkboxes.values()].sort(byPosition);
-          const index = sorted.indexOf(checkbox);
-          const nearest = [
-            ...sorted.slice(index + 1),
-            ...sorted.slice(0, index).reverse(),
-          ];
           // 別の見出しの下に移っただけなら、同じ行に戻る。
-          rescue(
-            () =>
-              checkboxes.get(id) ??
-              nearest.find(({ isConnected }) => isConnected),
-          );
+          const ids = nearest(id);
+          rescue(() => firstOf(ids));
         }
         checkboxes.delete(id);
       };
@@ -78,10 +80,12 @@ export function createTodoFocus() {
       undo = button;
       return () => {
         undo = null;
-        if (isFocused(button)) {
-          rescue(() => (noticed ? checkboxes.get(noticed) : undefined));
-        }
+        if (isFocused(button)) rescue(() => firstOf(noticed));
       };
+    },
+    /** 知らせを閉じるボタン。押した行か、その場所に来た行に移る。 */
+    closeRef: (button: HTMLButtonElement | null) => () => {
+      if (isFocused(button)) rescue(() => firstOf(noticed));
     },
     /** 「さらに表示」。読み直しで消えたら、最後の行に移る。 */
     moreRef: (button: HTMLButtonElement | null) => {
@@ -102,10 +106,11 @@ export function createTodoFocus() {
     isOnMore: () => isFocused(more),
     hasUndo: () => undo !== null,
     isOnTodo: (id: string) => isFocused(checkboxes.get(id)),
-    toUndo: (id: string) => {
-      noticed = id;
-      undo?.focus({ preventScroll: true });
+    /** 行を消す前に呼ぶ。知らせが消えたら、この行か、近い行に移る。 */
+    rememberRow: (id: string) => {
+      noticed = nearest(id);
     },
+    toUndo: () => undo?.focus({ preventScroll: true }),
     /** 行がなければ、画面の見出しへ移る。見えない所にある行は、見える所まで動かす。 */
     toTodo: (id: string) => {
       const checkbox = checkboxes.get(id);

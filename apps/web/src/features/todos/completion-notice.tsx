@@ -1,6 +1,7 @@
 import type { Todo } from "@lifelog/contract";
 import { type Ref, useId } from "react";
 import { cn } from "../../lib/cn";
+import { ignoreRepeatedTap } from "./use-repeated-tap";
 import type { CompletionFailure } from "./use-todo-completion";
 
 // 長いタイトルは1行で省略する。読み上げでは全体を読む。
@@ -24,7 +25,10 @@ function CloseButton({
       ref={ref}
       type="button"
       aria-label="知らせを閉じる"
-      onClick={onClick}
+      onClick={(event) => {
+        ignoreRepeatedTap(event);
+        onClick();
+      }}
       className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg"
     >
       <svg
@@ -79,7 +83,10 @@ export function CompletionNotice({
             ref={undoRef}
             type="button"
             aria-describedby={messageId}
-            onClick={() => onUndo(notice)}
+            onClick={(event) => {
+              ignoreRepeatedTap(event);
+              onUndo(notice);
+            }}
             className="min-h-11 shrink-0 cursor-pointer rounded-lg px-2 font-bold underline underline-offset-4"
           >
             元に戻す

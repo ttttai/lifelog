@@ -398,6 +398,37 @@ test("保存している間にシートを閉じても、開き直すと、そ�
   );
 });
 
+test("シートを閉じた後に保存できなければ、カレンダーに理由を重ねて出し、閉じられる", async () => {
+  const { user, routes } = renderAt("/?day=2027-01-22", [call]);
+  let fail = () => {};
+  routes[completion("call")] = () =>
+    new Promise((_, reject) => {
+      fail = () => reject(new TypeError("Failed to fetch"));
+    });
+  await user.click(await findCheckbox("宿に連絡"));
+  await user.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  expect(dayButton("2027-01-22")).toHaveAccessibleDescription(/（完了）/);
+  routes[DUE] = offline;
+  await act(async () => fail());
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "「宿に連絡」を完了にできませんでした",
+  );
+  expect(dayButton("2027-01-22")).not.toHaveAccessibleDescription(/（完了）/);
+  // 読み込めなかった知らせと、重ならないように並べる。
+  await skipRetries();
+  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+
+  await user.click(screen.getByRole("button", { name: "知らせを閉じる" }));
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "サーバーにつながりません",
+  );
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+});
+
 test("押した行が削除されていて次の行が同じ場所に来ても、ダブルタップの2回目では押さない", async () => {
   const { user, routes, server } = renderAt("/?day=2027-01-22", [call, pack]);
   routes[completion("call")] = () => {

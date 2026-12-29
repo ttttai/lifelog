@@ -5,6 +5,8 @@ import { afterEach, vi } from "vitest";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  // 最後のタップを、次のテストまで覚えておかないようにする。
+  globalThis.window?.dispatchEvent(new MouseEvent("click"));
 });
 
 // ルーターが画面の切り替えで呼ぶが、jsdomにはない。
