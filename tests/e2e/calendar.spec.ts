@@ -219,6 +219,13 @@ test.describe("月の移動", () => {
         document.body.dataset.clicked = "true";
       });
     });
+    // タップはclickになる。スワイプの直後は、勢いを止める操作とみなされることがあるので先に確かめる。
+    const body = page.locator("body");
+    await page.touchscreen.tap(center.x, center.y);
+    await expect(body).toHaveAttribute("data-clicked", "true");
+    await body.evaluate((element) => {
+      delete element.dataset.clicked;
+    });
 
     await drag([center], { x: -120, y: 10 });
     await expect(homeHeading(page)).toHaveText("2027年1月");
@@ -226,11 +233,8 @@ test.describe("月の移動", () => {
     await drag([center], { x: 120, y: -10 });
     await expect(homeHeading(page)).toHaveText("2026年12月");
     expect(await wholeLayout(page)).toEqual(first);
-    // スワイプは、マスのタップにならない。同じ場所のタップはclickになる。
-    const body = page.locator("body");
+    // スワイプは、マスのタップにならない。
     await expect(body).not.toHaveAttribute("data-clicked");
-    await page.touchscreen.tap(center.x, center.y);
-    await expect(body).toHaveAttribute("data-clicked", "true");
 
     // 縦の動き、2本の指、取り消し、画面の左端からの動き。
     await drag([center], { x: -60, y: -150 });
