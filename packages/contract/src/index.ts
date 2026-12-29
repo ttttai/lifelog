@@ -2,6 +2,11 @@
 export {
   addDays,
   addMonths,
+  CATEGORY_COLORS,
+  type CategoryColor,
+  type CategoryDraft,
+  type CategoryKind,
+  checkCategory,
   checkEvent,
   checkTodo,
   dayOfWeek,
@@ -44,6 +49,18 @@ export {
   type MeResponse,
   meResponseSchema,
 } from "./auth";
+export {
+  type CategoriesResponse,
+  type Category,
+  categoriesQuerySchema,
+  categoriesResponseSchema,
+  categoryOrderSchema,
+  categoryProblemMessage,
+  categorySchema,
+  categoryVisibilitySchema,
+  createCategoryRequestSchema,
+  updateCategoryRequestSchema,
+} from "./categories";
 export { dateRangeQuerySchema } from "./date-range";
 export {
   type Event,

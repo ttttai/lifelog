@@ -6,6 +6,8 @@ import {
 import { readLocalLoginEmail } from "./modules/auth/presentation/local-login-cookie";
 import { localLoginRoutes } from "./modules/auth/presentation/local-login-routes";
 import { meRoutes } from "./modules/auth/presentation/me-routes";
+import type { CategoryRepository } from "./modules/categories/application/category-repository";
+import { categoryRoutes } from "./modules/categories/presentation/category-routes";
 import type { EventRepository } from "./modules/events/application/event-repository";
 import { eventRoutes } from "./modules/events/presentation/event-routes";
 import { findMyGroup } from "./modules/groups/application/get-group";
@@ -41,6 +43,7 @@ export function createApp(deps: {
   invitationTokens: InvitationTokens;
   events: EventRepository;
   todos: TodoRepository;
+  categories: CategoryRepository;
   clock: Clock;
   localLoginEnabled: boolean;
 }) {
@@ -66,6 +69,7 @@ export function createApp(deps: {
       .route("/api/groups", groupInvitationRoutes(deps))
       .route("/api/groups", eventRoutes(deps))
       .route("/api/groups", todoRoutes(deps))
+      .route("/api/groups", categoryRoutes(deps))
       .route(
         "/api/invitations",
         invitationRoutes({ ...deps, requireUser: signedIn }),

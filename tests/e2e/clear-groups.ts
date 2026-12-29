@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 const GROUP_TABLES = [
   "todos",
   "events",
+  "categories",
   "invitations",
   "memberships",
   "groups",
