@@ -1,6 +1,6 @@
 import { isCalendarDate } from "../calendar/local-date";
 import type { LocalDate } from "../calendar/month-grid";
-import { parseName, parseOptionalText } from "../groups/parse-name";
+import { parseName, parseOptionalText } from "../text/parse-text";
 
 export const TODO_TITLE_MAX_LENGTH = 100;
 export const TODO_NOTE_MAX_LENGTH = 2000;

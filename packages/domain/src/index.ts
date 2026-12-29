@@ -54,7 +54,7 @@ export {
   type MemberColor,
   memberColor,
 } from "./groups/member-color";
-export type { ParsedName } from "./groups/parse-name";
+export type { ParsedName } from "./text/parse-text";
 export {
   checkTodo,
   isOverdue,
