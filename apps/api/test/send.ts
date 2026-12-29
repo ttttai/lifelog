@@ -11,6 +11,8 @@ export type SendOptions = {
   origin?: string;
   // nullは変数そのものがない状態。
   localLogin?: string | null;
+  // 書き込みの順番を作りたいときに、DBを差し替える。
+  db?: D1Database;
 };
 
 // index.tsの組み立てを含めて確かめるため、Workerの入口を直接呼ぶ。
@@ -27,7 +29,11 @@ export function send(path: string, options: SendOptions = {}) {
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     }) as Request<unknown, IncomingRequestCfProperties>,
-    localLogin === null ? env : { ...env, LOCAL_LOGIN: localLogin },
+    {
+      ...env,
+      DB: options.db ?? env.DB,
+      ...(localLogin === null ? {} : { LOCAL_LOGIN: localLogin }),
+    },
     createExecutionContext(),
   );
 }

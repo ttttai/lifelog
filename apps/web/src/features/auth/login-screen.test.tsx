@@ -43,19 +43,26 @@ test("ログインに失敗したら伝えて、もう一度選べる", async ()
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "ログインできませんでした",
   );
-  expect(await findLoginButton()).toBeEnabled();
+  expect(await findLoginButton()).not.toHaveAttribute("aria-disabled");
 });
 
-test("ログインしている間はボタンを押せない", async () => {
-  const { routes } = stubSession();
+test("ログインしている間はボタンを押せず、2回押しても1回しか送らない", async () => {
+  const { routes, fetch } = stubSession();
   routes["POST /api/local-login"] = () => new Promise(() => {});
   const { user } = renderWithSession(<LoginScreen />);
+  const button = await findLoginButton();
 
-  await user.click(await findLoginButton());
+  await user.dblClick(button);
 
-  for (const button of screen.getAllByRole("button")) {
-    expect(button).toBeDisabled();
+  // disabledにするとフォーカスが外れるので、aria-disabledで伝える。
+  for (const each of screen.getAllByRole("button")) {
+    expect(each).toHaveAttribute("aria-disabled", "true");
+    expect(each).toBeEnabled();
   }
+  expect(button).toHaveFocus();
+  expect(
+    fetch.mock.calls.filter(([, init]) => init.method === "POST"),
+  ).toHaveLength(1);
 });
 
 test("一覧の読み直しに失敗しても、表示中のボタンは消さない", async () => {

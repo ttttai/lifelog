@@ -88,6 +88,24 @@ test("ログアウトできなければ、そのことを伝える", async () =>
   expect(screen.getByRole("button", { name: "ログアウト" })).toBeEnabled();
 });
 
+test("ログアウトしている間は、2回押しても1回しか送らない", async () => {
+  const { routes, fetch } = stubSession("user1@example.com", sampleGroup);
+  routes["DELETE /api/local-login"] = () => new Promise(() => {});
+  window.history.replaceState(null, "", "/settings");
+  const { user } = renderApp();
+  const logout = await screen.findByRole("button", { name: "ログアウト" });
+
+  await user.dblClick(logout);
+
+  // disabledにするとフォーカスが外れるので、aria-disabledで伝える。
+  expect(logout).toHaveAttribute("aria-disabled", "true");
+  expect(logout).toBeEnabled();
+  expect(logout).toHaveFocus();
+  expect(
+    fetch.mock.calls.filter(([, init]) => init.method === "DELETE"),
+  ).toHaveLength(1);
+});
+
 test("つながらないときは理由と「もう一度試す」が出て、押すと読み直す", async () => {
   const { routes } = stubSession("user1@example.com", sampleGroup);
   const me = routes["GET /api/me"] ?? offline;
