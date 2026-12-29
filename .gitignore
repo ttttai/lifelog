@@ -13,3 +13,6 @@ playwright/.cache/
 
 .superpowers/
 .DS_Store
+
+# wrangler typesで生成する
+worker-configuration.d.ts

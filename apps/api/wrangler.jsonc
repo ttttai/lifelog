@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "lifelog",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "send_metrics": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lifelog",
+      // ローカル開発用の仮の値。本番のD1を作ったら差し替える。
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}
