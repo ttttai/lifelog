@@ -7,6 +7,7 @@ export {
   type CategoryColor,
   type CategoryDraft,
   type CategoryKind,
+  changesRevisions,
   checkCategory,
   checkEvent,
   checkFixedCost,

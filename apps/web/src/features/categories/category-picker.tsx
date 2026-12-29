@@ -156,16 +156,14 @@ export function CategoryPicker({
   );
 }
 
-/** 選べるもの。一覧を読めていない間は、付いているものだけを出す。 */
+/** 選べるもの。非表示のものは、保存してあるときだけ保存できる。一覧を読めていない間は、付いているものだけを出す。 */
 function choices(
   categories: Category[] | undefined,
   selected: CategoryChoice | null,
   saved: CategoryChoice | null,
 ): CategoryChoice[] {
   if (categories) {
-    return categories.filter(
-      ({ id, hidden }) => !hidden || id === selected?.id || id === saved?.id,
-    );
+    return categories.filter(({ id, hidden }) => !hidden || id === saved?.id);
   }
   return [saved, selected?.id === saved?.id ? null : selected].filter(
     (category) => category !== null,

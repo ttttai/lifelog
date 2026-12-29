@@ -207,8 +207,10 @@ test("明細は、新しい日から日付ごとに並べ、同じ日の中はAP
     "href",
     `/transactions/${encodeURIComponent("夕食")}/edit`,
   );
-  // 固定費の画面はまだない。
-  expect(screen.queryByRole("link", { name: /家賃/ })).toBeNull();
+  expect(screen.getByRole("link", { name: /家賃/ })).toHaveAttribute(
+    "href",
+    "/fixed-costs/rent/edit?from=2027-01",
+  );
 });
 
 test("カテゴリを押すとその明細だけになり、「戻る」でカテゴリ別に戻る", async () => {

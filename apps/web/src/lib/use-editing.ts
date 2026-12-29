@@ -17,6 +17,7 @@ export function useEditing<T>(query: UseQueryResult<T | null>) {
   ) {
     setOpened(() => query.data);
   }
+  const [loads, setLoads] = useState(0);
   const [conflicted, setConflicted] = useState(false);
   const [reload, setReload] = useState<"loading" | "failed">();
   // 読み込んでいる間に編集へ戻ったら、後から届いた内容は使わない。
@@ -30,6 +31,10 @@ export function useEditing<T>(query: UseQueryResult<T | null>) {
 
   return {
     opened,
+    /** 最新を読み込むと変わる値。入力欄のkeyにすると、入力が置き換わる。 */
+    loads,
+    /** 入力を残したまま、元にした内容とversionだけを、自分が保存したものに替える。 */
+    follow: (saved: T) => setOpened(() => saved),
     showDeleted,
     /** 保存できなかったとき。フォームで伝える理由だけを、onErrorに渡す。 */
     handleSaveError(error: unknown, onError: (error?: unknown) => void) {
@@ -63,6 +68,7 @@ export function useEditing<T>(query: UseQueryResult<T | null>) {
             setReload(isError ? "failed" : undefined);
             if (isError || data === undefined) return;
             setOpened(() => data);
+            setLoads((current) => current + 1);
             setConflicted(false);
           },
         }

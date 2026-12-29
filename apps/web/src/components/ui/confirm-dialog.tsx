@@ -1,9 +1,12 @@
 import { AlertDialog } from "radix-ui";
+import type { ReactNode } from "react";
 import { Button } from "./button";
 
 type Props = {
   title: string;
   description?: string;
+  /** 説明の下で選ぶもの。 */
+  children?: ReactNode;
   cancelLabel: string;
   actionLabel: string;
   /** 取り消せない操作は赤にする。 */
@@ -24,6 +27,7 @@ type Props = {
 export function ConfirmDialog({
   title,
   description,
+  children,
   cancelLabel,
   actionLabel,
   danger,
@@ -60,6 +64,7 @@ export function ConfirmDialog({
               {description}
             </AlertDialog.Description>
           )}
+          {children}
           {error && (
             <p
               role="alert"
