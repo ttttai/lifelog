@@ -25,11 +25,11 @@ export function MonthCalendar({ month, today, renderDay }: Props) {
   );
 
   return (
-    <div className="relative min-h-0 flex-1 [container-type:size]">
+    <div className="relative min-h-0 flex-1 [--weekday-row:1.25rem] [container-type:size] md:[--weekday-row:1.5rem]">
       <table className="absolute inset-0 size-full table-fixed border-collapse">
         <caption className="sr-only">{monthLabel(month)}</caption>
         <thead>
-          <tr className="h-5 text-[11px] md:h-6 md:text-xs">
+          <tr className="h-(--weekday-row) text-[11px] md:text-xs">
             {WEEKDAYS.map((name, weekday) => (
               <th
                 key={name}
@@ -51,7 +51,7 @@ export function MonthCalendar({ month, today, renderDay }: Props) {
             // 無視されるので、置き場所の高さ（cqh）から求める。
             <tr
               key={week[0]}
-              className="h-[calc((100cqh-1.25rem)/6)] md:h-[calc((100cqh-1.5rem)/6)]"
+              className="h-[calc((100cqh-var(--weekday-row))/6)]"
             >
               {week.map((date, weekday) => (
                 <MonthCell

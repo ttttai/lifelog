@@ -16,15 +16,18 @@ function subscribe(onChange: () => void) {
     waitForNextDay();
   };
   // 端末が眠っている間はタイマーが遅れるので、画面に戻ったときにも確かめる。
+  // PCでは、表示したまま眠るとvisibilitychangeが起きないことがあるので、focusも使う。
   const onVisibilityChange = () => {
     if (document.visibilityState === "visible") update();
   };
 
   waitForNextDay();
   document.addEventListener("visibilitychange", onVisibilityChange);
+  window.addEventListener("focus", update);
   return () => {
     clearTimeout(timer);
     document.removeEventListener("visibilitychange", onVisibilityChange);
+    window.removeEventListener("focus", update);
   };
 }
 
