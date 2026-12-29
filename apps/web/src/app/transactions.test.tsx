@@ -752,7 +752,7 @@ test("ほかの人が先に変えていたら上書きせず、最新を読み�
   await user.click(save());
 
   const dialog = await screen.findByRole("alertdialog", {
-    name: "ほかの人が先に変更しました",
+    name: "この記録は、先に変更されています",
   });
   await user.click(within(dialog).getByRole("button", { name: "編集に戻る" }));
   expect(field("金額")).toHaveValue("7,000");
