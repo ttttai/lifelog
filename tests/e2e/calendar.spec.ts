@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { homeHeading } from "./home";
+import { headingLayout, layout } from "./layout";
 import { ensureGroup, logIn } from "./login";
 
 const SIZES = [
@@ -99,5 +100,152 @@ test.describe("日本以外の時間帯の端末", () => {
       "datetime",
       "2027-01-01",
     );
+  });
+});
+
+test.describe("月の移動", () => {
+  test.use({ hasTouch: true });
+
+  const button = (page: Page, name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const wholeLayout = async (page: Page) => ({
+    ...(await layout(page)),
+    ...(await headingLayout(page)),
+  });
+
+  test("矢印と「今日」で移動しても、何も動かない", async ({ page }) => {
+    await openCalendar(page, "2026-12-29T03:00:00Z");
+    const first = await wholeLayout(page);
+    expect(first.cells).toHaveLength(42);
+    for (const box of first.buttons) {
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+
+    // 月が1桁の9月と、2桁の月をまたぐ。
+    for (const month of ["11月", "10月", "9月"]) {
+      // WebKitはクリックでボタンにフォーカスを移さないので、キーボードで押す。
+      await button(page, "前の月").press("Enter");
+      await expect(homeHeading(page)).toHaveText(`2026年${month}`);
+      await expect(button(page, "前の月")).toBeFocused();
+      expect(await wholeLayout(page)).toEqual(first);
+    }
+    await expect(page).toHaveURL("/?month=2026-09");
+    await button(page, "今日").click();
+    await expect(homeHeading(page)).toHaveText("2026年12月");
+    await expect(page).toHaveURL("/");
+    expect(await wholeLayout(page)).toEqual(first);
+
+    await button(page, "次の月").press("Enter");
+    await expect(homeHeading(page)).toHaveText("2027年1月");
+    await expect(button(page, "次の月")).toBeFocused();
+    expect(await wholeLayout(page)).toEqual(first);
+  });
+
+  test("矢印を素早く2回タップすると2か月進み、画面は拡大しない", async ({
+    page,
+  }) => {
+    await openCalendar(page, "2026-12-29T03:00:00Z");
+    const box = await button(page, "次の月").boundingBox();
+    if (!box) throw new Error("矢印がありません");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+
+    await expect(homeHeading(page)).toHaveText("2027年2月");
+    expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+    await expect(button(page, "次の月")).toHaveCSS(
+      "touch-action",
+      "manipulation",
+    );
+  });
+
+  test("表示できる端の月では、その先へ進めない", async ({ page }) => {
+    await openCalendar(page, "2026-12-29T03:00:00Z", "/?month=2099-12");
+    const next = button(page, "次の月");
+    await expect(next).toHaveAttribute("aria-disabled", "true");
+
+    await next.press("Enter");
+
+    await expect(next).toBeFocused();
+    await expect(homeHeading(page)).toHaveText("2099年12月");
+    await expect(page).toHaveURL("/?month=2099-12");
+  });
+
+  test("指のスワイプで移動し、ほかの指の動きでは移動しない", async ({
+    page,
+    browserName,
+  }) => {
+    // 指を動かす操作は、ChromiumのDevTools Protocolでしか送れない。
+    test.skip(browserName !== "chromium");
+    await openCalendar(page, "2026-12-29T03:00:00Z");
+    const first = await wholeLayout(page);
+    const table = await page.getByRole("table").boundingBox();
+    if (!table) throw new Error("表がありません");
+    const center = { x: table.x + table.width / 2, y: table.y + 200 };
+    const devtools = await page.context().newCDPSession(page);
+    // fingersは指ごとの動き始め。すべての指を同じだけ動かして離す。
+    const drag = async (
+      fingers: { x: number; y: number }[],
+      move: { x: number; y: number },
+      end: "touchEnd" | "touchCancel" = "touchEnd",
+    ) => {
+      const points = (step: number) =>
+        fingers.map(({ x, y }, id) => ({
+          id,
+          x: x + (move.x * step) / 5,
+          y: y + (move.y * step) / 5,
+        }));
+      await devtools.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: points(0),
+      });
+      for (let step = 1; step <= 5; step++) {
+        await devtools.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: points(step),
+        });
+      }
+      await devtools.send("Input.dispatchTouchEvent", {
+        type: end,
+        touchPoints: [],
+      });
+    };
+    await page.evaluate(() => {
+      document.addEventListener("click", () => {
+        document.body.dataset.clicked = "true";
+      });
+    });
+
+    await drag([center], { x: -120, y: 10 });
+    await expect(homeHeading(page)).toHaveText("2027年1月");
+    expect(await wholeLayout(page)).toEqual(first);
+    await drag([center], { x: 120, y: -10 });
+    await expect(homeHeading(page)).toHaveText("2026年12月");
+    expect(await wholeLayout(page)).toEqual(first);
+    // スワイプは、マスのタップにならない。同じ場所のタップはclickになる。
+    const body = page.locator("body");
+    await expect(body).not.toHaveAttribute("data-clicked");
+    await page.touchscreen.tap(center.x, center.y);
+    await expect(body).toHaveAttribute("data-clicked", "true");
+
+    // 縦の動き、2本の指、取り消し、画面の左端からの動き。
+    await drag([center], { x: -60, y: -150 });
+    await drag([center, { x: center.x, y: center.y + 100 }], {
+      x: -120,
+      y: 0,
+    });
+    await drag([center], { x: -120, y: 0 }, "touchCancel");
+    // PCの幅では表が左端にないので、表の外からの動きになる。
+    await drag([{ x: 10, y: center.y }], { x: 150, y: 0 });
+    // マウスのドラッグ。
+    await page.mouse.move(center.x, center.y);
+    await page.mouse.down();
+    await page.mouse.move(center.x - 120, center.y);
+    await page.mouse.up();
+    // 最後に1回だけ進むことで、ここまでの操作で動いていないことを確かめる。
+    await drag([center], { x: -120, y: 0 });
+    await expect(homeHeading(page)).toHaveText("2027年1月");
+    expect(await wholeLayout(page)).toEqual(first);
   });
 });

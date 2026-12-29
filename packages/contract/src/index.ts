@@ -1,5 +1,6 @@
 // 画面はdomainを直接読まないので、ここから渡す。
 export {
+  addMonths,
   holidayName,
   INVITATION_TTL_DAYS,
   type LocalDate,
