@@ -15,6 +15,8 @@ type SessionControl = {
   renew: () => void;
   // このセッションで最初に見た利用者と違えば、作り直してfalseを返す。
   acceptUser: (userId: string) => boolean;
+  /** ページを開いてから、ログインやログアウトで作り直したか。 */
+  isRenewed: boolean;
   /**
    * 追加の画面で入力したもの。履歴に入れると、ログアウトした後も端末に残るので、ここに置いて、
    * 履歴にはキーだけを入れる。作り直すか、ページを読み込み直すと消える。
@@ -51,7 +53,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <SessionContext value={{ renew, acceptUser, addDrafts: session.addDrafts }}>
+    <SessionContext
+      value={{
+        renew,
+        acceptUser,
+        isRenewed: session.key > 0,
+        addDrafts: session.addDrafts,
+      }}
+    >
       <QueryClientProvider key={session.key} client={session.client}>
         {children}
       </QueryClientProvider>

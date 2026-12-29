@@ -406,3 +406,39 @@ test("削除を確かめる画面で切れても、ログインしてもう一�
     ).toHaveLength(2),
   );
 });
+
+const heading = (name: string | RegExp) =>
+  screen.findByRole("heading", { level: 1, name });
+
+test.each([
+  ["カレンダー", "/", sampleGroup, /^\d+年\d+月$/],
+  ["読み込む前の予定", "/events/trip", sampleGroup, "予定"],
+  ["はじめの設定", "/", null, "はじめの設定"],
+])(
+  "切れた後に別の人がログインしたら、%sの見出しに移る",
+  async (_, path, group, name) => {
+    const { session, user } = renderAt(path, group);
+    await heading(name);
+    await expire(session);
+    await user.click(await loginButton("user2@example.com"));
+    await loginClosed();
+
+    const first = await heading(name);
+    await waitFor(() => expect(first).toHaveFocus());
+  },
+);
+
+test("ログアウトした後にログインしたら、最初の画面の見出しに移る", async () => {
+  const { user } = renderAt("/settings");
+  await user.click(await screen.findByRole("button", { name: "ログアウト" }));
+  await user.click(await loginButton());
+
+  const first = await heading("設定");
+  await waitFor(() => expect(first).toHaveFocus());
+});
+
+test("ログインしたまま開いたときは、フォーカスを動かさない", async () => {
+  renderAt("/settings");
+  await heading("設定");
+  expect(document.body).toHaveFocus();
+});
