@@ -8,9 +8,18 @@ import { localLoginRoutes } from "./modules/auth/presentation/local-login-routes
 import { meRoutes } from "./modules/auth/presentation/me-routes";
 import { findMyGroup } from "./modules/groups/application/get-group";
 import type { GroupRepository } from "./modules/groups/application/group-repository";
+import type {
+  InvitationRepository,
+  InvitationTokens,
+} from "./modules/groups/application/invitation-repository";
 import { groupRoutes } from "./modules/groups/presentation/group-routes";
+import {
+  groupInvitationRoutes,
+  invitationRoutes,
+} from "./modules/groups/presentation/invitation-routes";
 import type { DatabasePing } from "./modules/health/application/check-health";
 import { healthRoutes } from "./modules/health/presentation/routes";
+import type { Clock } from "./shared/application/clock";
 import type { MembershipLookup } from "./shared/application/group-access";
 import {
   errorResponse,
@@ -24,6 +33,9 @@ export function createApp(deps: {
   users: UserRepository;
   memberships: MembershipLookup;
   groups: GroupRepository;
+  invitations: InvitationRepository;
+  invitationTokens: InvitationTokens;
+  clock: Clock;
   localLoginEnabled: boolean;
 }) {
   const signedIn = requireUser((c) =>
@@ -39,6 +51,11 @@ export function createApp(deps: {
       .route("/api/local-login", localLoginRoutes(deps))
       .route("/api/me", meRoutes({ requireUser: signedIn, findGroup }))
       .route("/api/groups", groupRoutes(deps))
+      .route("/api/groups", groupInvitationRoutes(deps))
+      .route(
+        "/api/invitations",
+        invitationRoutes({ ...deps, requireUser: signedIn }),
+      )
       .onError(handleError)
       .notFound((c) => errorResponse(c, "not_found"))
   );

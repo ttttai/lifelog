@@ -1,6 +1,8 @@
 import { createApp } from "./app";
 import { createD1UserRepository } from "./modules/auth/infrastructure/d1-user-repository";
 import { createD1GroupRepository } from "./modules/groups/infrastructure/d1-group-repository";
+import { createD1InvitationRepository } from "./modules/groups/infrastructure/d1-invitation-repository";
+import { invitationTokens } from "./modules/groups/infrastructure/invitation-token";
 import { createD1DatabasePing } from "./modules/health/infrastructure/d1-database-ping";
 import { createD1MembershipLookup } from "./shared/infrastructure/d1-group-access";
 import { randomIdGenerator } from "./shared/infrastructure/random-id-generator";
@@ -23,6 +25,11 @@ export default {
         clock: systemClock,
         ids: randomIdGenerator,
       }),
+      invitations: createD1InvitationRepository(env.DB, {
+        ids: randomIdGenerator,
+      }),
+      invitationTokens,
+      clock: systemClock,
       localLoginEnabled: env.LOCAL_LOGIN === "enabled",
     });
     return app.fetch(request, env, ctx);

@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const BASE_URL = "http://localhost:8787";
 const SETTINGS = "**/settings.spec.ts";
+const INVITATION = "**/invitation.spec.ts";
 
 const chromium = (width: number, height: number) => ({
   ...devices["Desktop Chrome"],
@@ -18,8 +19,16 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "mobile", testIgnore: SETTINGS, use: chromium(375, 812) },
-    { name: "desktop", testIgnore: SETTINGS, use: chromium(1280, 800) },
+    {
+      name: "mobile",
+      testIgnore: [SETTINGS, INVITATION],
+      use: chromium(375, 812),
+    },
+    {
+      name: "desktop",
+      testIgnore: [SETTINGS, INVITATION],
+      use: chromium(1280, 800),
+    },
     // 設定のテストは同じ利用者の表示名を書き換えるので、幅ごとに順番に実行する。
     {
       name: "mobile-settings",
@@ -30,6 +39,19 @@ export default defineConfig({
       name: "desktop-settings",
       testMatch: SETTINGS,
       dependencies: ["mobile-settings"],
+      use: chromium(1280, 800),
+    },
+    // 招待のテストはグループを消すので、ほかのテストがすべて終わってから動かす。
+    {
+      name: "mobile-invitation",
+      testMatch: INVITATION,
+      dependencies: ["mobile", "desktop", "desktop-settings"],
+      use: chromium(375, 812),
+    },
+    {
+      name: "desktop-invitation",
+      testMatch: INVITATION,
+      dependencies: ["mobile-invitation"],
       use: chromium(1280, 800),
     },
   ],

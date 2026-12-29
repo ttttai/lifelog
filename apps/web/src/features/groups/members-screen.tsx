@@ -1,5 +1,6 @@
 import type { Group } from "@lifelog/contract";
 import { Screen } from "../../components/screen";
+import { InvitationSection } from "./invitation-section";
 import { SettingRow } from "./setting-row";
 import { SubHeader } from "./sub-header";
 
@@ -33,6 +34,7 @@ export function MembersScreen({ group }: { group: Group }) {
           </li>
         ))}
       </ul>
+      {group.members.length < 2 && <InvitationSection groupId={group.id} />}
       <p className="mt-5 text-xs text-sub">グループに入れるのは2人までです。</p>
     </Screen>
   );

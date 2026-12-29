@@ -25,48 +25,55 @@ export function AppShell() {
     select: (matches) =>
       matches.some((match) => match.staticData.hideBottomMenu),
   });
+  const hideMenu = useMatches({
+    select: (matches) => matches.some((match) => match.staticData.hideMenu),
+  });
   // グループがなければ、移れる画面がない。
-  if (!group) return <Outlet />;
+  const showMenu = group && !hideMenu;
 
+  // メニューの有無で画面が作り直されて入力や通信の状態が消えないように、枠は変えない。
   return (
     <div
       className={cn(
-        "md:flex md:[--bottom-menu:0px]",
+        showMenu && "md:flex md:[--bottom-menu:0px]",
         // 固定したメニューに内容が隠れないように、同じ高さを空ける。
-        !isSubPage &&
+        showMenu &&
+          !isSubPage &&
           "[--bottom-menu:calc(61px+env(safe-area-inset-bottom))] pb-(--bottom-menu)",
       )}
     >
-      <nav
-        aria-label="メニュー"
-        className={cn(
-          "fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]",
-          "md:sticky md:top-0 md:h-dvh md:w-[180px] md:shrink-0 md:border-t-0 md:border-r md:px-4 md:py-6",
-          isSubPage && "max-md:hidden",
-        )}
-      >
-        <p className="hidden px-2 text-xl font-bold md:block">LifeLog</p>
-        <ul className="flex md:mt-5 md:flex-col md:gap-1.5">
-          {items.map(({ to, label, exact, icon }) => (
-            <li key={to} className="flex-1 md:flex-none">
-              <Link
-                to={to}
-                activeOptions={{ exact }}
-                className="flex h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-faint aria-[current=page]:text-ink md:h-[42px] md:flex-row md:justify-start md:gap-2.5 md:rounded-[10px] md:px-3 md:text-sm md:text-sub md:aria-[current=page]:bg-surface md:aria-[current=page]:font-bold md:aria-[current=page]:text-ink"
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 22 22"
-                  className="size-[22px] fill-none stroke-current stroke-[1.8] [stroke-linecap:round] [stroke-linejoin:round]"
+      {showMenu && (
+        <nav
+          aria-label="メニュー"
+          className={cn(
+            "fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]",
+            "md:sticky md:top-0 md:h-dvh md:w-[180px] md:shrink-0 md:border-t-0 md:border-r md:px-4 md:py-6",
+            isSubPage && "max-md:hidden",
+          )}
+        >
+          <p className="hidden px-2 text-xl font-bold md:block">LifeLog</p>
+          <ul className="flex md:mt-5 md:flex-col md:gap-1.5">
+            {items.map(({ to, label, exact, icon }) => (
+              <li key={to} className="flex-1 md:flex-none">
+                <Link
+                  to={to}
+                  activeOptions={{ exact }}
+                  className="flex h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-faint aria-[current=page]:text-ink md:h-[42px] md:flex-row md:justify-start md:gap-2.5 md:rounded-[10px] md:px-3 md:text-sm md:text-sub md:aria-[current=page]:bg-surface md:aria-[current=page]:font-bold md:aria-[current=page]:text-ink"
                 >
-                  <path d={icon} />
-                </svg>
-                {label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 22 22"
+                    className="size-[22px] fill-none stroke-current stroke-[1.8] [stroke-linecap:round] [stroke-linejoin:round]"
+                  >
+                    <path d={icon} />
+                  </svg>
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
       <div className="min-w-0 flex-1">
         <Outlet />
       </div>
