@@ -13,7 +13,9 @@ export function createD1UserRepository(
 ): UserRepository {
   const orm = drizzle(db);
   return {
-    async findOrCreateByEmail(email) {
+    async findOrCreateByEmail(address) {
+      // どの呼び出し元でも同じ利用者になるように、ここで小文字にそろえる。
+      const email = address.toLowerCase();
       try {
         // 同時に呼ばれても1件になるように、追加してから読む。
         await orm

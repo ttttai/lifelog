@@ -90,7 +90,9 @@ test("メールアドレスは小文字にそろえる", async () => {
   expect(stored.results).toEqual([
     {
       email: "user1@example.com",
-      created_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
+      created_at: expect.stringMatching(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+      ),
     },
   ]);
 });
