@@ -14,22 +14,56 @@ import {
 import { buttonVariants } from "../../components/ui/button";
 import { hasFailed } from "../../lib/query-client";
 import { useRepeatedTap } from "../../lib/use-repeated-tap";
+import { categorySearch, kindTexts } from "./category-kinds";
 import { moveShown } from "./category-list";
 import { categoriesQuery } from "./category-queries";
 import { CategoryRow } from "./category-row";
+import { KindSwitch } from "./kind-switch";
 import { createRowFocus } from "./row-focus";
 import { useCategoryChanges } from "./use-category-changes";
 import { useRowDrag } from "./use-row-drag";
 
 const ADD = "カテゴリを追加";
 
-export function CategoryListScreen({
-  group,
-  kind,
-}: {
+type Props = {
   group: Group;
   kind: CategoryKind;
-}) {
+  onKindChange: (kind: CategoryKind) => void;
+};
+
+export function CategoryListScreen({ group, kind, onKindChange }: Props) {
+  const { data } = useQuery(categoriesQuery(group.id, kind));
+  const isEmpty = data?.categories.length === 0;
+
+  return (
+    <Screen className="px-5 pt-1">
+      <SubHeader
+        title="カテゴリ"
+        leading={<BackLink to="/settings" />}
+        action={
+          // 1件もなければ、下のボタンだけにする。
+          !isEmpty && (
+            <Link
+              to="/settings/categories/new"
+              search={categorySearch(kind)}
+              aria-label={ADD}
+              className={headerActionClass}
+            >
+              追加
+            </Link>
+          )
+        }
+      />
+      <div className="-mx-1 pt-2">
+        <KindSwitch value={kind} onChange={onKindChange} />
+      </div>
+      {/* 前の種類の知らせや、動かしている途中の行を残さない。 */}
+      <CategoryList key={kind} group={group} kind={kind} />
+    </Screen>
+  );
+}
+
+function CategoryList({ group, kind }: Omit<Props, "onKindChange">) {
   const query = useQuery(categoriesQuery(group.id, kind));
   const changes = useCategoryChanges(group.id, kind, query.data?.categories);
   // 動かした結果などの読み上げ。
@@ -83,27 +117,11 @@ export function CategoryListScreen({
   });
 
   return (
-    <Screen
+    <div
       ref={focus.screenRef}
-      className="px-5 pt-1"
+      className="flex flex-1 flex-col"
       onClickCapture={repeatedTap.onClickCapture}
     >
-      <SubHeader
-        title="カテゴリ"
-        leading={<BackLink to="/settings" />}
-        action={
-          // 1件もなければ、下のボタンだけにする。
-          !isEmpty && (
-            <Link
-              to="/settings/categories/new"
-              aria-label={ADD}
-              className={headerActionClass}
-            >
-              追加
-            </Link>
-          )
-        }
-      />
       <p role="status" className="sr-only">
         {message}
       </p>
@@ -118,11 +136,12 @@ export function CategoryListScreen({
       {isEmpty && (
         <div className="flex flex-1 flex-col items-center justify-center gap-5">
           <p className="text-center text-sm text-balance text-sub">
-            予定に付けるカテゴリを作ると、カレンダーを色で見分けられます
+            {kindTexts[kind].empty}
           </p>
           <Link
             ref={focus.ref("add")}
             to="/settings/categories/new"
+            search={categorySearch(kind)}
             className={buttonVariants()}
           >
             {ADD}
@@ -177,7 +196,8 @@ export function CategoryListScreen({
             </section>
           )}
           <p className="my-4 text-xs/[17px] text-pretty text-sub">
-            左の印を持って動かすと並び替え、名前をタップすると名前と色を変えられます。非表示にしても、付けてある予定は残ります。
+            左の印を持って動かすと並び替え、名前をタップすると名前と色を変えられます。非表示にしても、
+            {kindTexts[kind].keeps}。
           </p>
           {/* 長い一覧の途中でも見え、最後までスクロールすれば行に重ならない。 */}
           <div className="sticky bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 mt-auto flex flex-col gap-2">
@@ -200,6 +220,6 @@ export function CategoryListScreen({
           </div>
         </>
       )}
-    </Screen>
+    </div>
   );
 }

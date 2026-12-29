@@ -1,19 +1,15 @@
 import type { CategoryKind, Group } from "@lifelog/contract";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { CancelButton, SaveButton } from "../../components/form-header";
-import {
-  BackButton,
-  ItemDeleted,
-  ItemLoading,
-} from "../../components/item-placeholders";
+import { BackButton, ItemLoading } from "../../components/item-placeholders";
 import { Screen } from "../../components/screen";
 import { SubHeader } from "../../components/sub-header";
 import { hasFailed } from "../../lib/query-client";
 import { useEditing } from "../../lib/use-editing";
 import { CategoryForm } from "./category-form";
 import { categoriesQuery } from "./category-queries";
+import { MissingCategory } from "./missing-category";
 import { useUpdateCategory } from "./use-category-mutations";
 
 type Props = {
@@ -73,19 +69,12 @@ export function EditCategoryScreen({
         />
       )}
       {opened === null && (
-        <ItemDeleted message="このカテゴリは見つかりません">
-          <Link
-            to="/settings/categories"
-            replace
-            className="text-link underline"
-          >
-            カテゴリの一覧へ戻る
-          </Link>
-        </ItemDeleted>
+        <MissingCategory group={group} kind={kind} categoryId={categoryId} />
       )}
       {opened && (
         <CategoryForm
           id={formId}
+          kind={kind}
           initialValues={{ name: opened.name, color: opened.color }}
           onSave={(draft, onError) =>
             update.mutate(draft, {

@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { Group } from "@lifelog/contract";
+import { DEFAULT_CATEGORIES } from "@lifelog/domain";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { invitationTokens } from "../src/modules/groups/infrastructure/invitation-token";
 import { send } from "./send";
@@ -60,7 +61,7 @@ const codeOf = async (res: Response) => [
   res.status,
   (await res.json<{ error?: { code: string } }>()).error?.code,
 ];
-const count = (table: "invitations" | "memberships") =>
+const count = (table: "invitations" | "memberships" | "categories") =>
   env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first("n");
 const usedCount = () =>
   env.DB.prepare(
@@ -88,7 +89,14 @@ beforeEach(async () => {
   // 時刻を進められるように、Dateだけを止める。
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(START);
-  const tables = ["events", "invitations", "memberships", "groups", "users"];
+  const tables = [
+    "events",
+    "categories",
+    "invitations",
+    "memberships",
+    "groups",
+    "users",
+  ];
   for (const table of tables) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
@@ -131,6 +139,8 @@ test("招待から参加すると2人になり、色が分かれる", async () =
   ]);
   expect(body.myMemberId).toBe(body.members[1]?.id);
   expect(await usedCount()).toBe(1);
+  // カテゴリは、グループを作ったときの分だけ。
+  expect(await count("categories")).toBe(DEFAULT_CATEGORIES.length);
 });
 
 test("使用済み、期限切れ、作り直し前、存在しないリンクは、それぞれのcodeで断る", async () => {

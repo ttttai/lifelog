@@ -1,5 +1,5 @@
 import type { Group } from "@lifelog/contract";
-import { memberColor } from "@lifelog/domain";
+import { DEFAULT_CATEGORIES, memberColor } from "@lifelog/domain";
 import { AppError } from "../../../shared/application/app-error";
 import {
   type MembershipLookup,
@@ -15,6 +15,7 @@ export async function createGroup(
   const created = await deps.groups.create({
     ...input,
     color: memberColor(0),
+    categories: DEFAULT_CATEGORIES,
   });
   if (!created) throw new AppError("already_in_group");
   const access = await verifyGroupAccess(deps, {

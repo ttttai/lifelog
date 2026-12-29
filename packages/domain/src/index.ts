@@ -36,6 +36,7 @@ export {
   type CategoryProblem,
   checkCategory,
 } from "./categories/category-rules";
+export { DEFAULT_CATEGORIES } from "./categories/default-categories";
 export {
   checkEvent,
   EVENT_LOCATION_MAX_LENGTH,

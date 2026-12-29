@@ -105,7 +105,14 @@ const count = () =>
   env.DB.prepare("SELECT count(*) AS n FROM todos").first("n");
 
 beforeEach(async () => {
-  for (const table of ["todos", "events", "memberships", "groups", "users"]) {
+  for (const table of [
+    "todos",
+    "events",
+    "categories",
+    "memberships",
+    "groups",
+    "users",
+  ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   group = await createGroup(USER1);

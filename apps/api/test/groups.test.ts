@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
-import type { Group } from "@lifelog/contract";
-import { beforeEach, expect, test } from "vitest";
+import type { CategoriesResponse, Group } from "@lifelog/contract";
+import { CATEGORY_KINDS, DEFAULT_CATEGORIES } from "@lifelog/domain";
+import { beforeEach, expect, test, vi } from "vitest";
 import { send } from "./send";
 
 const USER1 = "lifelog_local_user=user1%40example.com";
@@ -16,11 +17,17 @@ const me = async (cookie: string) =>
     user: { id: string };
     group: Group | null;
   }>();
-const count = (table: "groups" | "memberships") =>
+const count = (table: "groups" | "memberships" | "categories") =>
   env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first("n");
 
 beforeEach(async () => {
-  for (const table of ["events", "memberships", "groups", "users"]) {
+  for (const table of [
+    "events",
+    "categories",
+    "memberships",
+    "groups",
+    "users",
+  ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
 });
@@ -69,6 +76,48 @@ test("作ったグループは、meとグループの取得で同じ内容が返
   expect((await me(USER1)).group).toEqual(created);
 });
 
+test("グループを作ると、支出と収入のカテゴリが決めた順と色で入り、予定は空", async () => {
+  // ほかのグループの分と混ざらない。
+  await createGroup(USER2);
+  const group = await createGroup(USER1);
+
+  const ids: string[] = [];
+  for (const kind of CATEGORY_KINDS) {
+    const res = await send(`/api/groups/${group.id}/categories?kind=${kind}`, {
+      cookie: USER1,
+    });
+    const { categories } = await res.json<CategoriesResponse>();
+    expect(categories).toEqual(
+      DEFAULT_CATEGORIES.filter((each) => each.kind === kind).map((each) => ({
+        ...each,
+        id: expect.any(String),
+        hidden: false,
+      })),
+    );
+    ids.push(...categories.map(({ id }) => id));
+  }
+  expect(new Set(ids).size).toBe(11);
+  expect(await count("categories")).toBe(22);
+});
+
+test("カテゴリを入れられなければ、グループも所属も残らず、もう一度作れる", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  await env.DB.prepare(
+    "CREATE TRIGGER refuse_salary BEFORE INSERT ON categories WHEN NEW.name = '給与' BEGIN SELECT RAISE(ABORT, 'refused'); END",
+  ).run();
+  try {
+    expect((await create(USER1, valid)).status).toBe(500);
+  } finally {
+    await env.DB.prepare("DROP TRIGGER refuse_salary").run();
+    log.mockRestore();
+  }
+
+  expect(await count("groups")).toBe(0);
+  expect(await count("memberships")).toBe(0);
+  expect(await count("categories")).toBe(0);
+  expect((await create(USER1, valid)).status).toBe(201);
+});
+
 test("メンバーは参加した順に並び、自分の番号は人ごとに違う", async () => {
   const created = await createGroup(USER1);
   const { user } = await me(USER2);
@@ -96,6 +145,7 @@ test("すでに入っている人は作れない", async () => {
   expect(await res.json()).toEqual({ error: { code: "already_in_group" } });
   expect(await count("groups")).toBe(1);
   expect(await count("memberships")).toBe(1);
+  expect(await count("categories")).toBe(11);
 });
 
 test("同時に2回作っても、グループも所属も1つ", async () => {
@@ -109,6 +159,7 @@ test("同時に2回作っても、グループも所属も1つ", async () => {
   expect(responses.map((res) => res.status).sort()).toEqual([201, 409]);
   expect(await count("groups")).toBe(1);
   expect(await count("memberships")).toBe(1);
+  expect(await count("categories")).toBe(11);
 });
 
 test("別の人は自分のグループを作れて、meには自分のものだけが出る", async () => {

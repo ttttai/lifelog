@@ -96,6 +96,8 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   group = await createGroup(USER1);
+  // 最初から入っているカテゴリは、groups.test.tsで確かめる。
+  await env.DB.prepare("DELETE FROM categories").run();
 });
 
 test("作成すると一番後ろに入り、種類ごとに分かれて返る", async () => {

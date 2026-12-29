@@ -462,7 +462,7 @@ test("カテゴリの名前と色を変えると、月、1日の詳細、予定�
   );
   const [settings] = await screen.findAllByRole("link", { name: "設定" });
   await user.click(settings as HTMLElement);
-  await user.click(await link("カテゴリ"));
+  await user.click(await link(/^カテゴリ/));
   await user.click(await link("旅行"));
   await user.clear(await screen.findByLabelText("名前"));
   await user.type(field("名前"), "遠出");

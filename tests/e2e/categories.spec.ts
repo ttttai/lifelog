@@ -137,6 +137,58 @@ test("追加して色を変え、並び替え、非表示にすると、読み�
   ).toContainText(clinic);
 });
 
+test("支出と収入は最初から入っていて、切り替えて足しても、ほかの種類と混ざらない", async ({
+  page,
+}) => {
+  const [trip, eatingOut] = [own("旅行"), own("外食")];
+  await openList(page, [trip]);
+  const kind = (name: string) => page.getByRole("radio", { name, exact: true });
+  const expenses = [
+    "食費",
+    "日用品",
+    "住居",
+    "水道光熱",
+    "通信",
+    "交通",
+    "娯楽",
+    "医療",
+    "その他",
+  ];
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "カテゴリ" }).click();
+  await expect(shown(page)).toHaveText([trip]);
+  await kind("支出").check();
+  await expect(shown(page)).toHaveText(expenses);
+  expect(await dotColor(page, "食費")).toBe("rgb(22, 163, 74)");
+  await kind("支出").press("ArrowRight");
+  await expect(shown(page)).toHaveText(["給与", "その他"]);
+  await expect(kind("収入")).toBeFocused();
+  await kind("支出").check();
+
+  await page.getByRole("link", { name: "カテゴリを追加" }).click();
+  await page.getByLabel("名前").fill(eatingOut);
+  const added = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.ok(),
+  );
+  await button(page, "保存").click();
+  await added;
+  await expect(shown(page)).toHaveText([...expenses, eatingOut]);
+  await page.reload();
+  await expect(kind("支出")).toBeChecked();
+  await expect(shown(page)).toHaveText([...expenses, eatingOut]);
+  // カテゴリは消せないので、次の幅のために非表示にする。
+  const hidden = page.waitForResponse(/\/visibility$/);
+  await button(page, `${eatingOut}を非表示にする`).click();
+  await hidden;
+  await expect(shown(page)).toHaveText(expenses);
+
+  await kind("予定").check();
+  await expect(shown(page)).toHaveText([trip]);
+  // 切り替えは履歴に残らず、設定に戻る。
+  await page.goBack();
+  await expect(heading(page, "設定")).toBeVisible();
+});
+
 test("動かしている間のEscapeで元に戻る", async ({ page }) => {
   const names = [own("い"), own("ろ"), own("は")];
   const [first = "", , last = ""] = names;
