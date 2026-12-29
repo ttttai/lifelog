@@ -1,6 +1,5 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { useSavedNotice } from "./saved-notice";
 
 // 左に戻る矢印、中央に見出し、右に操作を置く。
 export function SubHeader({
@@ -12,7 +11,6 @@ export function SubHeader({
   backTo: LinkProps["to"];
   action?: ReactNode;
 }) {
-  const { clear } = useSavedNotice();
   return (
     <header className="grid min-h-11 grid-cols-[3rem_1fr_3rem] items-center">
       {/* 履歴を戻ると、直接開いたときにアプリの外へ出るので、行き先を決める。 */}
@@ -20,7 +18,6 @@ export function SubHeader({
         to={backTo}
         // 親の画面への戻りは、今の画面として扱わない。
         activeOptions={{ exact: true }}
-        onClick={clear}
         aria-label="戻る"
         className="flex size-11 items-center"
       >

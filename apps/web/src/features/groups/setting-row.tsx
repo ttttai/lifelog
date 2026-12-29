@@ -1,7 +1,6 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
-import { useSavedNotice } from "./saved-notice";
 
 // 押すと次の画面に進む行。長い名前は省略する。
 export function SettingRow({
@@ -21,11 +20,9 @@ export function SettingRow({
   suffix?: string;
   className?: string;
 }) {
-  const { clear } = useSavedNotice();
   return (
     <Link
       to={to}
-      onClick={clear}
       className={cn(
         "flex min-h-14 items-center gap-3 border-b border-line",
         className,

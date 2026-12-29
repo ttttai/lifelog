@@ -1,6 +1,5 @@
 import type { Group } from "@lifelog/contract";
 import { Screen } from "../../components/screen";
-import { SavedNotice } from "./saved-notice";
 import { SettingRow } from "./setting-row";
 import { SubHeader } from "./sub-header";
 
@@ -35,7 +34,6 @@ export function MembersScreen({ group }: { group: Group }) {
         ))}
       </ul>
       <p className="mt-5 text-xs text-sub">グループに入れるのは2人までです。</p>
-      <SavedNotice path="/settings/members" />
     </Screen>
   );
 }

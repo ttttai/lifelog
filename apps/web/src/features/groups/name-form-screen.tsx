@@ -8,7 +8,7 @@ import { Screen } from "../../components/screen";
 import { TextField } from "../../components/text-field";
 import { ApiError, requestJson } from "../../lib/api-client";
 import { ME_QUERY_KEY } from "../../lib/query-client";
-import { useSavedNotice } from "./saved-notice";
+import { useShowSavedNotice } from "./saved-notice";
 import { SubHeader } from "./sub-header";
 
 // 名前を1つだけ変える画面。保存できたら親の画面に戻る。
@@ -31,7 +31,7 @@ export function NameFormScreen<Body extends Record<string, string>>({
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const notice = useSavedNotice();
+  const showSavedNotice = useShowSavedNotice();
   const [value, setValue] = useState(initialValue);
   const [error, setError] = useState<string>();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -79,8 +79,9 @@ export function NameFormScreen<Body extends Record<string, string>>({
     // ここに書いた処理は、先に画面を離れていれば呼ばれない。
     save.mutate(parsed.data, {
       onSuccess: () => {
-        notice.show(parentPath);
-        navigate({ to: parentPath });
+        showSavedNotice(parentPath);
+        // 戻る操作で入力の画面が開き直らないように、置き換える。
+        navigate({ to: parentPath, replace: true });
       },
     });
   };

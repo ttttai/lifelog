@@ -1,5 +1,12 @@
 import type { Group } from "@lifelog/contract";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { json, offline, sampleGroup, stubSession } from "../test-api";
@@ -19,6 +26,32 @@ const menuLink = (name: string) => within(menu()).getByRole("link", { name });
 const save = () => screen.getByRole("button", { name: "保存" });
 const patches = (fetch: ReturnType<typeof stubSession>["fetch"]) =>
   fetch.mock.calls.filter(([, init]) => init.method === "PATCH");
+
+// 戻る、進むは後から反映されるので、popstateまで待つ。
+const travel = (delta: number) =>
+  act(async () => {
+    const popped = new Promise((resolve) =>
+      window.addEventListener("popstate", resolve, { once: true }),
+    );
+    window.history.go(delta);
+    await popped;
+  });
+const notice = () => screen.queryByText("保存しました");
+
+async function saveGroupName() {
+  const view = renderAt("/settings");
+  view.routes["PATCH /api/groups/g1"] = () => json(renamed);
+  await heading("設定");
+  await view.user.click(screen.getByRole("link", { name: /メンバーと招待/ }));
+  await view.user.click(
+    await screen.findByRole("link", { name: /グループ名/ }),
+  );
+  await heading("グループ名");
+  await view.user.click(save());
+  await heading("メンバーと招待");
+  expect(notice()).toBeVisible();
+  return view;
+}
 
 const renamed: Group = {
   ...sampleGroup,
@@ -322,4 +355,107 @@ test("設定からログアウトできる", async () => {
   expect(
     await screen.findByRole("button", { name: /user1@example\.com/ }),
   ).toBeVisible();
+});
+
+test("戻るで離れて進むで開き直しても、「保存しました」は出ない", async () => {
+  await saveGroupName();
+
+  // 保存の後は入力の画面を置き換えるので、1つ前も同じ画面になる。
+  await travel(-1);
+  await travel(-1);
+  await heading("設定");
+  expect(notice()).not.toBeInTheDocument();
+  await travel(1);
+
+  await heading("メンバーと招待");
+  expect(notice()).not.toBeInTheDocument();
+});
+
+test("メニューで離れて戻っても、「保存しました」は出ない", async () => {
+  const { user } = await saveGroupName();
+
+  await user.click(menuLink("設定"));
+  await heading("設定");
+  expect(notice()).not.toBeInTheDocument();
+  await travel(-1);
+
+  await heading("メンバーと招待");
+  expect(notice()).not.toBeInTheDocument();
+});
+
+test("知らせる枠は入力の画面からあり、中身だけが変わる", async () => {
+  const { routes, user } = renderAt("/settings/display-name");
+  routes["PATCH /api/groups/g1/members/me"] = () => json(renamed);
+  await heading("表示名");
+  const region = screen.getByRole("status");
+  expect(region).toBeEmptyDOMElement();
+
+  await user.click(save());
+  await heading("設定");
+
+  expect(screen.getByRole("status")).toBe(region);
+  expect(region).toHaveTextContent("保存しました");
+});
+
+test("保存した後に戻っても、入力の画面は開かない", async () => {
+  const { routes, user } = renderAt("/");
+  routes["PATCH /api/groups/g1/members/me"] = () => json(renamed);
+  await heading("ふたりの家");
+  await user.click(menuLink("設定"));
+  await user.click(await screen.findByRole("link", { name: /表示名/ }));
+  await heading("表示名");
+  await user.click(save());
+  await heading("設定");
+
+  await travel(-1);
+  expect(
+    screen.queryByRole("heading", { name: "表示名" }),
+  ).not.toBeInTheDocument();
+  await travel(-1);
+
+  expect(await heading("ふたりの家")).toBeVisible();
+});
+
+test.each([
+  ["/", "ふたりの家"],
+  ["/settings", "設定"],
+  ["/settings/members", "メンバーと招待"],
+])("最初に開いたときは、見出しに移らない: %s", async (path, name) => {
+  renderAt(path);
+  await heading(name);
+
+  expect(document.body).toHaveFocus();
+});
+
+test("画面を移ると、新しい画面の見出しに移る", async () => {
+  const { routes, user } = renderAt("/");
+  routes["PATCH /api/groups/g1/members/me"] = () => json(renamed);
+  await heading("ふたりの家");
+  const focused = async (name: string) => {
+    const target = await heading(name);
+    await waitFor(() => expect(target).toHaveFocus());
+  };
+
+  await user.click(menuLink("設定"));
+  await focused("設定");
+  await user.click(screen.getByRole("link", { name: /表示名/ }));
+  await focused("表示名");
+  await user.click(save());
+  await focused("設定");
+  await user.click(screen.getByRole("link", { name: /メンバーと招待/ }));
+  await focused("メンバーと招待");
+  await user.click(screen.getByRole("link", { name: "戻る" }));
+  await focused("設定");
+  await travel(-1);
+  await focused("メンバーと招待");
+});
+
+test("見つからない画面からの移動でも、見出しに移る", async () => {
+  const { user } = renderAt("/nowhere");
+  await user.click(
+    await screen.findByRole("link", { name: "カレンダーへ戻る" }),
+  );
+
+  const target = await heading("ふたりの家");
+  await waitFor(() => expect(target).toHaveFocus());
 });

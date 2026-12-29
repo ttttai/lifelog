@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-router";
 import { Loading } from "../components/loading";
 import { AppShell } from "./app-shell";
+import { focusHeadingOnNavigation } from "./focus-heading";
 import { Home } from "./home";
 import { NotFound, RouteError } from "./route-fallbacks";
 import {
@@ -53,7 +54,7 @@ const groupNameRoute = createRoute({
 });
 
 export function createAppRouter() {
-  return createRouter({
+  const router = createRouter({
     routeTree: rootRoute.addChildren([
       homeRoute,
       settingsRoute.addChildren([
@@ -67,6 +68,8 @@ export function createAppRouter() {
     defaultErrorComponent: RouteError,
     defaultPendingComponent: Loading,
   });
+  focusHeadingOnNavigation(router);
+  return router;
 }
 
 declare module "@tanstack/react-router" {
