@@ -29,7 +29,8 @@ export function TodoRow({
   const { name } = ownerOf(todo.memberId, members);
   const details = [todo.dueDate && dateLabel(todo.dueDate, today), name];
   return (
-    <li className="flex gap-3 border-b border-line">
+    // 見える所まで動かすときに、下のメニューと知らせに隠れないようにする。
+    <li className="flex scroll-mb-[calc(var(--bottom-menu,0px)+80px)] gap-3 border-b border-line">
       <TodoCheckbox
         ref={checkboxRef}
         todo={todo}

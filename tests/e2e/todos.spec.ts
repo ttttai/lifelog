@@ -157,3 +157,40 @@ test("長いタイトルは折り返し、幅320pxでも横にはみ出さない
   await expect(page.getByText("を完了にしました")).toBeInViewport({ ratio: 1 });
   expect(await width()).toBeLessThanOrEqual(0);
 });
+
+test("ダブルクリックでは1件だけを完了にし、知らせが重なっても最後の行が見える", async ({
+  page,
+}) => {
+  const drafts = Array.from({ length: 20 }, (_, index) => ({
+    title: own(`用事${String(index).padStart(2, "0")}`),
+  }));
+  await openTodos(page, drafts);
+  const [first, second, third] = drafts.map(({ title }) => title);
+  if (!first || !second || !third) throw new Error("Todoがありません");
+
+  await checkbox(page, first).dblclick();
+  await expect(page.getByText(`「${first}」を完了にしました`)).toBeVisible();
+  await expect(checkbox(page, second)).not.toBeChecked();
+
+  // 保存できなかった理由と、読み込めなかった知らせも重ねる。
+  await page.route("**/completion", (route) => route.abort());
+  await undo(page).click();
+  await expect(page.getByRole("alert")).toContainText(first);
+  await expect(undo(page)).toBeFocused();
+  await checkbox(page, third).click();
+  await expect(page.getByRole("alert")).toContainText("2件のTodo");
+  await page.unroute("**/completion");
+  await checkbox(page, second).click();
+  await expect(undo(page)).toBeFocused();
+  await expect(page.getByRole("alert")).toContainText("2件のTodo");
+
+  await expect
+    .poll(async () => {
+      // 知らせの高さに合わせて、一覧の下の余白が後から広がる。
+      await page.keyboard.press("End");
+      const row = await page.getByRole("checkbox").last().boundingBox();
+      const notice = await page.getByRole("alert").locator("..").boundingBox();
+      return row && notice && row.y + row.height <= notice.y;
+    })
+    .toBe(true);
+});

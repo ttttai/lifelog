@@ -12,9 +12,16 @@ function Title({ todo }: { todo: Todo }) {
   );
 }
 
-function CloseButton({ onClick }: { onClick: () => void }) {
+function CloseButton({
+  ref,
+  onClick,
+}: {
+  ref?: Ref<HTMLButtonElement>;
+  onClick: () => void;
+}) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-label="知らせを閉じる"
       onClick={onClick}
@@ -40,6 +47,7 @@ type NoticeProps = {
   /** 省略すると、何も出さない。 */
   notice?: Completion;
   undoRef: Ref<HTMLButtonElement>;
+  closeRef: Ref<HTMLButtonElement>;
   onUndo: (notice: Completion) => void;
   onDismiss: () => void;
 };
@@ -48,6 +56,7 @@ type NoticeProps = {
 export function CompletionNotice({
   notice,
   undoRef,
+  closeRef,
   onUndo,
   onDismiss,
 }: NoticeProps) {
@@ -75,31 +84,62 @@ export function CompletionNotice({
           >
             元に戻す
           </button>
-          <CloseButton onClick={onDismiss} />
+          <CloseButton ref={closeRef} onClick={onDismiss} />
         </>
       )}
     </div>
   );
 }
 
-/** 保存できなかった理由。 */
-export function CompletionFailureNotice({
-  failure: { todo, completed, deleted },
-  onDismiss,
-}: {
-  failure: CompletionFailure;
-  onDismiss: () => void;
-}) {
-  const reason = deleted
-    ? "は削除されています"
-    : `${completed ? "を完了にできませんでした" : "を未完了に戻せませんでした"}。もう一度お試しください`;
-  return (
-    <div className={cn(cardClass, "border border-line bg-white")}>
-      <p role="alert" className="min-w-0 flex-1 py-1 text-danger">
+const RETRY = "もう一度お試しください";
+
+// 1件なら何ができなかったかを、2件以上なら件数と名前を出す。
+function FailureMessage({ failures }: { failures: CompletionFailure[] }) {
+  const [first] = failures;
+  if (!first) return null;
+  const { todo, completed, deleted } = first;
+  if (failures.length === 1) {
+    const reason = deleted
+      ? "は削除されています"
+      : `${completed ? "を完了にできませんでした" : "を未完了に戻せませんでした"}。${RETRY}`;
+    return (
+      <p>
         <Title todo={todo} />
         {reason}
       </p>
-      <CloseButton onClick={onDismiss} />
+    );
+  }
+  return (
+    <>
+      <p>
+        {deleted
+          ? `${failures.length}件のTodoは削除されています`
+          : `${failures.length}件のTodoを保存できませんでした。${RETRY}`}
+      </p>
+      <p className="line-clamp-2 wrap-anywhere">
+        {failures.map(({ todo }) => `「${todo.title}」`).join("")}
+      </p>
+    </>
+  );
+}
+
+/** 保存できなかった理由。 */
+export function CompletionFailureNotice({
+  failures,
+  closeRef,
+  onDismiss,
+}: {
+  failures: CompletionFailure[];
+  closeRef: Ref<HTMLButtonElement>;
+  onDismiss: () => void;
+}) {
+  return (
+    <div className={cn(cardClass, "border border-line bg-white")}>
+      <div role="alert" className="min-w-0 flex-1 py-1 text-danger">
+        <FailureMessage failures={failures.filter(({ deleted }) => !deleted)} />
+        <FailureMessage failures={failures.filter(({ deleted }) => deleted)} />
+      </div>
+      <CloseButton ref={closeRef} onClick={onDismiss} />
     </div>
   );
 }

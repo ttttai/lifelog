@@ -1,24 +1,21 @@
-import {
-  type Group,
-  type LocalDate,
-  type Todo,
-  todayInJapan,
-} from "@lifelog/contract";
-import { useRef, useState } from "react";
+import type { Group, LocalDate, Todo } from "@lifelog/contract";
+import { useState } from "react";
 import { flushSync } from "react-dom";
 import { LoadErrorNotice } from "../../components/load-error";
 import { MemberSwitch } from "../../components/member-switch";
 import { Button } from "../../components/ui/button";
 import { SegmentedControl } from "../../components/ui/segmented-control";
 import { cn } from "../../lib/cn";
-import { focusHeading } from "../../lib/focus-heading";
 import { isShownFor } from "../../lib/member-owner";
+import { observeHeight } from "../../lib/observe-height";
 import { hasFailed } from "../../lib/query-client";
+import { useToday } from "../../lib/use-today";
 import { CompletionFailureNotice, CompletionNotice } from "./completion-notice";
+import { createTodoFocus } from "./todo-focus";
 import { groupOpenTodos } from "./todo-groups";
 import { TodoRow } from "./todo-row";
+import { useRepeatedTap } from "./use-repeated-tap";
 import { useTodoCompletion } from "./use-todo-completion";
-import { useTodoFocus } from "./use-todo-focus";
 import { useCompletedTodos, useOpenTodos } from "./use-todos";
 
 /** 一覧の種類。省略すると未完了。 */
@@ -28,6 +25,8 @@ const STATUSES = [
   { value: "open", label: "未完了" },
   { value: "completed", label: "完了済み" },
 ] as const;
+
+const LOADING = "読み込み中…";
 
 type Section = { title: string; danger?: boolean; todos: Todo[] };
 
@@ -62,69 +61,106 @@ export function TodoListScreen({
   const completion = useTodoCompletion(group.id);
   // 最後に押したTodo。次に押すか、取り消すか、画面を離れるまで知らせに出す。
   const [notice, setNotice] = useState<{ todo: Todo; completed: boolean }>();
-  const screen = useRef<HTMLElement>(null);
-  const undoButton = useRef<HTMLButtonElement>(null);
-  const moreButton = useRef<HTMLButtonElement>(null);
-  const focus = useTodoFocus();
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [noticesHeight, setNoticesHeight] = useState(0);
+  // 描くたびに測り直さないように、同じ関数を渡し続ける。
+  const [measureNotices] = useState(() => observeHeight(setNoticesHeight));
+  const [focus] = useState(createTodoFocus);
+  const repeatedTap = useRepeatedTap();
+  const today = useToday();
 
   const query = isCompleted ? completedTodos : openTodos;
   const loaded = isCompleted
     ? completedTodos.data?.pages.flatMap(({ todos }) => todos)
     : openTodos.data?.todos;
-  // 画面に戻ると読み直すので、読んだ日を今日とすれば、分け方も新しくなる。
-  const today = todayInJapan(new Date(query.dataUpdatedAt));
-
   const isShown = ({ completedAt, memberId }: Todo) =>
     (completedAt !== null) === isCompleted && isShownFor(memberId, member);
   // 保存を待つ間に、この一覧へ移ってきたもの。完了済みは新しい順なので、後に押した分が先。
   const arrived = completion.pressed
     .filter(({ id }) => !loaded?.some((todo) => todo.id === id))
     .reverse();
-  const todos =
-    loaded && [...arrived, ...loaded.map(completion.withPress)].filter(isShown);
+  const current = loaded && [...arrived, ...loaded.map(completion.withPress)];
+  const todos = current?.filter(isShown);
   const sections = isCompleted
     ? [{ title: "完了済み", todos: todos ?? [] }]
     : openSections(todos ?? [], today);
   const hasMore = isCompleted && completedTodos.hasNextPage;
   const failed = hasFailed(query);
+  const lastPage = completedTodos.data?.pages.slice(1).at(-1);
+  // 続きを読んでも何も増えないと、押しても変わらないように見える。
+  const nothingAdded =
+    hasMore &&
+    lastPage &&
+    !lastPage.todos.map(completion.withPress).some(isShown);
+  const emptyMessage = hasMore
+    ? "ここまでに当てはまるTodoはありません"
+    : `${isCompleted ? "完了済み" : "未完了"}のTodoはありません`;
+  const result =
+    todos?.length === 0
+      ? emptyMessage
+      : nothingAdded && "読み込んだ続きに、当てはまるTodoはありません";
+  // 同じ文のままだと、もう一度読んだことが読み上げられない。
   const message = todos
-    ? todos.length === 0 &&
-      !hasMore &&
-      `${isCompleted ? "完了済み" : "未完了"}のTodoはありません`
-    : !failed && "読み込み中…";
+    ? result && loadingMore
+      ? LOADING
+      : result
+    : !failed && LOADING;
 
-  // 押した行や知らせが消えてもフォーカスを失わないように、先に描き直してから移す。
-  const press = async (todo: Todo, completed: boolean) => {
-    const saving = completion.setCompleted(todo, completed);
-    flushSync(() => setNotice({ todo, completed }));
-    undoButton.current?.focus({ preventScroll: true });
-    await recover(todo, saving);
-  };
-  const undo = async ({ todo, completed }: NonNullable<typeof notice>) => {
-    const saving = completion.setCompleted(todo, !completed);
-    flushSync(() => setNotice(undefined));
-    focus.moveTo(todo.id);
-    await recover(todo, saving);
-  };
-  const recover = async (todo: Todo, saving: Promise<boolean>) => {
-    if (await saving) return;
-    flushSync(() =>
+  // 相手の操作などで知らせと違う状態になったら、元に戻すものがない。
+  if (
+    notice &&
+    current?.some(
+      ({ id, completedAt }) =>
+        id === notice.todo.id && (completedAt !== null) !== notice.completed,
+    )
+  ) {
+    setNotice(undefined);
+  }
+
+  const press = (todo: Todo, completed: boolean) => {
+    if (repeatedTap.isRepeated(todo.id)) return;
+    repeatedTap.remember(todo.id);
+    completion.setCompleted(todo, completed, () =>
       setNotice((current) =>
         current?.todo.id === todo.id ? undefined : current,
       ),
     );
-    // ほかの画面に移った後や、ほかの所を操作しているときは動かさない。
-    if (screen.current && document.activeElement === document.body) {
-      focus.moveTo(todo.id);
-    }
+    // 押した行が消えてもフォーカスを失わないように、先に描き直してから移す。
+    flushSync(() => setNotice({ todo, completed }));
+    focus.toUndo(todo.id);
+  };
+  const undo = (undone: NonNullable<typeof notice>) => {
+    const { todo, completed } = undone;
+    completion.setCompleted(todo, !completed, ({ deleted }) => {
+      // 行はまた消えるので、もう一度試せるように知らせを戻す。
+      if (deleted || focus.hasUndo()) return;
+      const wasOnTodo = focus.isOnTodo(todo.id);
+      flushSync(() => setNotice(undone));
+      if (wasOnTodo) focus.toUndo(todo.id);
+    });
+    flushSync(() => setNotice(undefined));
+    focus.toTodo(todo.id);
   };
 
   const showMore = async () => {
-    const { data, hasNextPage } = await completedTodos.fetchNextPage();
+    if (loadingMore) return;
+    setLoadingMore(true);
+    const pageCount = completedTodos.data?.pages.length ?? 0;
+    let next = await completedTodos.fetchNextPage();
+    // 完了にすると読み込みが取り消されるので、その後の読み直しを待って続ける。
+    while (
+      focus.isMounted() &&
+      !next.isError &&
+      next.hasNextPage &&
+      (next.data?.pages.length ?? 0) <= pageCount
+    ) {
+      next = await completedTodos.fetchNextPage({ cancelRefetch: false });
+    }
+    setLoadingMore(false);
     // 続きがなくなるとボタンも消えるので、続きの先頭に移る。
-    if (hasNextPage || document.activeElement !== moreButton.current) return;
-    focus.moveToAdded(
-      data?.pages
+    if (next.hasNextPage || !focus.isOnMore()) return;
+    focus.toAdded(
+      next.data?.pages
         .flatMap(({ todos }) => todos)
         .filter(isShown)
         .map(({ id }) => id) ?? [],
@@ -132,12 +168,12 @@ export function TodoListScreen({
   };
   const retry = () =>
     isCompleted && completedTodos.isFetchNextPageError
-      ? completedTodos.fetchNextPage()
+      ? showMore()
       : query.refetch();
 
   return (
     <main
-      ref={screen}
+      ref={focus.screenRef}
       className="flex min-h-[calc(100dvh-var(--bottom-menu,0px))] flex-col pt-[env(safe-area-inset-top)]"
     >
       {/* カレンダーと同じ位置に、見出しと切り替えを置く。 */}
@@ -165,7 +201,11 @@ export function TodoListScreen({
         </div>
       </header>
       {/* 重ねて出す知らせに隠れた行も、最後までスクロールすれば見えるように空ける。 */}
-      <div className="px-5 pt-1 pb-20 md:px-6">
+      <div
+        className="px-5 pt-1 md:px-6"
+        style={{ paddingBottom: Math.max(80, noticesHeight + 24) }}
+        onClickCapture={repeatedTap.onClickCapture}
+      >
         {sections.map(
           ({ title, danger, todos }) =>
             todos.length > 0 && (
@@ -182,7 +222,7 @@ export function TodoListScreen({
                   {todos.map((todo) => (
                     <TodoRow
                       key={todo.id}
-                      checkboxRef={focus.register(todo.id)}
+                      checkboxRef={focus.checkboxRef(todo.id)}
                       todo={todo}
                       members={group.members}
                       today={today}
@@ -196,7 +236,10 @@ export function TodoListScreen({
         {/* 変わったことを読み上げるために、文がないときも置いておく。 */}
         <p
           role="status"
-          className="pt-10 text-center text-sm text-sub empty:hidden"
+          className={cn(
+            "text-center text-sm text-sub empty:hidden",
+            todos?.length ? "pt-4" : "pt-10",
+          )}
         >
           {message}
         </p>
@@ -204,12 +247,10 @@ export function TodoListScreen({
           <div className="flex justify-center pt-4">
             {/* disabledにするとフォーカスが外れる。 */}
             <Button
-              ref={moreButton}
+              ref={focus.moreRef}
               variant="secondary"
-              aria-disabled={completedTodos.isFetchingNextPage || undefined}
-              onClick={() => {
-                if (!completedTodos.isFetchingNextPage) showMore();
-              }}
+              aria-disabled={loadingMore || undefined}
+              onClick={showMore}
               className="w-auto px-6 text-sm"
             >
               さらに表示
@@ -219,31 +260,31 @@ export function TodoListScreen({
       </div>
       {/* 高さを持たせずに、下のメニューのすぐ上に重ねる。 */}
       <div className="sticky bottom-(--bottom-menu,0px) z-10 mt-auto h-0">
-        <div className="absolute inset-x-3 bottom-[calc(12px+max(0px,env(safe-area-inset-bottom)-var(--bottom-menu,0px)))] mx-auto flex max-w-[380px] flex-col gap-2">
+        <div
+          ref={measureNotices}
+          className="absolute inset-x-3 bottom-[calc(12px+max(0px,env(safe-area-inset-bottom)-var(--bottom-menu,0px)))] mx-auto flex max-w-[380px] flex-col gap-2"
+        >
           {failed && (
             <LoadErrorNotice
               retrying={query.isFetching}
               onRetry={retry}
+              buttonRef={focus.buttonRef}
               className="static w-full"
             />
           )}
-          {completion.failure && (
+          {completion.failures.length > 0 && (
             <CompletionFailureNotice
-              failure={completion.failure}
-              onDismiss={() => {
-                completion.dismissFailure();
-                focusHeading();
-              }}
+              failures={completion.failures}
+              closeRef={focus.buttonRef}
+              onDismiss={completion.dismissFailure}
             />
           )}
           <CompletionNotice
             notice={notice}
-            undoRef={undoButton}
+            undoRef={focus.undoRef}
+            closeRef={focus.buttonRef}
             onUndo={undo}
-            onDismiss={() => {
-              setNotice(undefined);
-              focusHeading();
-            }}
+            onDismiss={() => setNotice(undefined)}
           />
         </div>
       </div>

@@ -88,3 +88,43 @@ export async function replaceTodo(
 /** 失敗と伝わっても、サーバーでは済んでいることがあるので、いつも読み直す。 */
 export const reloadTodos = (client: QueryClient, groupId: string) =>
   void client.invalidateQueries({ queryKey: todoKeys.all(groupId) });
+
+/**
+ * 読み直した一覧からわかる、完了かどうか。読み直していないか、読んだ範囲に
+ * 出ないだけかもしれなければ、undefined。
+ */
+export function reloadedCompletion(
+  client: QueryClient,
+  groupId: string,
+  todo: Todo,
+): boolean | undefined {
+  const reloaded = client
+    .getQueryCache()
+    .findAll({ queryKey: todoKeys.all(groupId) })
+    .filter(({ state }) => state.data !== undefined && !state.isInvalidated);
+  const dataOf = (kind: string | undefined) =>
+    reloaded.find(({ queryKey }) => queryKey[2] === kind)?.state.data;
+
+  for (const { state } of reloaded) {
+    const data = state.data as TodosResponse | CompletedPages;
+    const todos =
+      "pages" in data ? data.pages.flatMap(({ todos }) => todos) : data.todos;
+    const found = todos.find(({ id }) => id === todo.id);
+    if (found) return found.completedAt !== null;
+  }
+  // 未完了の一覧には、すべての未完了がある。
+  if (dataOf(todoKeys.open(groupId)[2])) return true;
+
+  const completed = dataOf(todoKeys.completed(groupId)[2]) as
+    | CompletedPages
+    | undefined;
+  const last = completed?.pages.at(-1);
+  const oldest = last?.todos.at(-1)?.completedAt;
+  const reachesTodo =
+    last &&
+    (last.nextCursor === null ||
+      // 完了にしたばかりなら、先頭に出る。
+      todo.completedAt === null ||
+      (oldest && oldest < todo.completedAt));
+  return reachesTodo ? false : undefined;
+}

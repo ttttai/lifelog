@@ -2,7 +2,7 @@ import type { Todo } from "@lifelog/contract";
 import { QueryClient } from "@tanstack/react-query";
 import { expect, test } from "vitest";
 import { sampleTodo } from "../../test-api";
-import { replaceTodo } from "./todo-cache";
+import { reloadedCompletion, replaceTodo } from "./todo-cache";
 import { todoKeys } from "./todo-queries";
 
 const DONE = "2027-01-14T03:00:00.000Z";
@@ -74,4 +74,68 @@ test("読み込んでいない一覧は作らない", async () => {
   await replaceTodo(client, "g1", "a", done);
 
   expect(client.getQueryCache().getAll()).toEqual([]);
+});
+
+test("保存する前に始まった読み込みの、古い答えで上書きしない", async () => {
+  const client = new QueryClient();
+  let answer: (data: { todos: Todo[] }) => void = () => {};
+  client.setQueryData(todoKeys.open("g1"), { todos: [open] });
+  const reading = client.fetchQuery({
+    queryKey: todoKeys.open("g1"),
+    queryFn: () =>
+      new Promise<{ todos: Todo[] }>((resolve) => {
+        answer = resolve;
+      }),
+  });
+
+  await replaceTodo(client, "g1", "a", done);
+  answer({ todos: [open] });
+  await reading;
+
+  expect(todos(client, todoKeys.open("g1"))).toEqual([]);
+});
+
+const completedOnly = (todos: Todo[], nextCursor: string | null) => {
+  const client = new QueryClient();
+  client.setQueryData(todoKeys.completed("g1"), {
+    pages: [{ todos, nextCursor }],
+    pageParams: [undefined],
+  });
+  return client;
+};
+const EARLIER = "2027-01-01T03:00:00.000Z";
+const LATER = "2027-01-20T03:00:00.000Z";
+
+test("一覧にあれば、その状態がわかる", () => {
+  expect(reloadedCompletion(cached(open), "g1", open)).toBe(false);
+  expect(reloadedCompletion(cached(done), "g1", open)).toBe(true);
+});
+
+test("未完了の一覧になければ、完了している", () => {
+  const client = new QueryClient();
+  client.setQueryData(todoKeys.open("g1"), { todos: [other] });
+  expect(reloadedCompletion(client, "g1", open)).toBe(true);
+});
+
+test.each([
+  ["続きがなければ、未完了", [old], null, EARLIER, false],
+  ["続きにあるかもしれなければ、わからない", [old], "x", EARLIER, undefined],
+  ["読んだ範囲に出るはずなら、未完了", [old], "x", LATER, false],
+  ["完了にしたばかりなら先頭に出るはずなので、未完了", [old], "x", null, false],
+])(
+  "完了済みの一覧にないとき: %s",
+  (_, todos, nextCursor, completedAt, expected) => {
+    expect(
+      reloadedCompletion(completedOnly(todos, nextCursor), "g1", {
+        ...open,
+        completedAt,
+      }),
+    ).toBe(expected);
+  },
+);
+
+test("読み直す前の一覧からは、判断しない", async () => {
+  const client = cached(open);
+  await client.invalidateQueries();
+  expect(reloadedCompletion(client, "g1", open)).toBeUndefined();
 });

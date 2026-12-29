@@ -8,7 +8,7 @@ import {
 import { useState } from "react";
 import { isNotFound, requestJson } from "../../lib/api-client";
 import { checkGroup } from "../../lib/query-client";
-import { reloadTodos, replaceTodo } from "./todo-cache";
+import { reloadedCompletion, reloadTodos, replaceTodo } from "./todo-cache";
 
 export type CompletionFailure = {
   todo: Todo;
@@ -34,7 +34,7 @@ const lastPress = (client: QueryClient, groupId: string, todoId: string) =>
 /** 最後に押した状態を保存する。続けて押した途中の分は送らない。 */
 function save(client: QueryClient, groupId: string, pressed: Todo) {
   const isLast = () => lastPress(client, groupId, pressed.id) === pressed;
-  return new MutationObserver(client, {
+  const observer = new MutationObserver(client, {
     mutationKey: pendingFilters(groupId).mutationKey,
     // 同じTodoの分は、前の答えを待ってから送る。
     scope: { id: `todo-completion:${pressed.id}` },
@@ -60,13 +60,21 @@ function save(client: QueryClient, groupId: string, pressed: Todo) {
     onSettled: () => {
       if (isLast()) reloadTodos(client, groupId);
     },
-  }).mutate(pressed);
+  });
+  // 外さないと、終わった後もキャッシュに残り続ける。
+  return observer.mutate(pressed).finally(() => observer.reset());
 }
 
 /** Todoの完了と取り消し。どの画面から押しても、同じ状態になる。 */
 export function useTodoCompletion(groupId: string) {
   const client = useQueryClient();
-  const [failure, setFailure] = useState<CompletionFailure>();
+  const [failures, setFailures] = useState<CompletionFailure[]>([]);
+  // 答えを受け取れなかっただけで、読み直すと望んだ状態になっていれば、理由を消す。
+  const unresolved = failures.filter(
+    ({ todo, completed, deleted }) =>
+      deleted || reloadedCompletion(client, groupId, todo) !== completed,
+  );
+  if (unresolved.length < failures.length) setFailures(unresolved);
   const pending = useMutationState({
     filters: pendingFilters(groupId),
     select: ({ state }) => state.variables as Todo,
@@ -81,19 +89,27 @@ export function useTodoCompletion(groupId: string) {
   };
 
   /** 表示はすぐに変わる。最後に押した分が保存できなければ、falseになる。 */
-  const setCompleted = async (todo: Todo, completed: boolean) => {
+  const setCompleted = async (
+    todo: Todo,
+    completed: boolean,
+    onFailure?: (failure: CompletionFailure) => void,
+  ) => {
     const next = {
       ...todo,
       completedAt: completed ? new Date().toISOString() : null,
     };
-    setFailure(undefined);
+    const withoutThis = (current: CompletionFailure[]) =>
+      current.filter((failure) => failure.todo.id !== todo.id);
+    setFailures(withoutThis);
     try {
       await save(client, groupId, next);
       return true;
     } catch (error) {
       // 後に押した分が待っていれば、その結果に任せる。
       if (lastPress(client, groupId, todo.id)) return true;
-      setFailure({ todo, completed, deleted: isNotFound(error) });
+      const failure = { todo, completed, deleted: isNotFound(error) };
+      setFailures((current) => [...withoutThis(current), failure]);
+      onFailure?.(failure);
       return false;
     }
   };
@@ -103,7 +119,11 @@ export function useTodoCompletion(groupId: string) {
     pressed: [...pressed.values()],
     withPress,
     setCompleted,
-    failure,
-    dismissFailure: () => setFailure(undefined),
+    /** 保存できなかったもの。同じTodoをもう一度押すと、その分だけが消える。 */
+    failures: unresolved,
+    /** 最後に保存できなかったもの。 */
+    failure: unresolved.at(-1),
+    /** すべての理由を消す。 */
+    dismissFailure: () => setFailures([]),
   };
 }

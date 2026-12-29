@@ -117,6 +117,16 @@ const sent = (fetch: ReturnType<typeof renderAt>["fetch"]) =>
     .filter(([, init]) => init.method === "PUT")
     .map(([, init]) => JSON.parse(init.body as string).completed);
 
+type User = ReturnType<typeof renderAt>["user"];
+const tapAt = (user: User, title: string, y: number) =>
+  user.pointer([
+    {
+      keys: "[MouseLeft]",
+      target: checkbox(title),
+      coords: { clientX: 30, clientY: y },
+    },
+  ]);
+
 // 答える時を選べるようにする。
 function holdAnswers(handler: (body: unknown) => Response) {
   const waiting: (() => void)[] = [];
@@ -182,10 +192,10 @@ test("メンバーを選ぶと、その人と全員のTodoになる", async () =
     "書類を提出する1月7日・たろう",
     "写真を整理する全員",
   ]);
-  expect(window.location.search).toBe("?member=m1");
+  expect(window.location.search).toBe("?todoMember=m1");
 
   await user.click(radio("完了済み"));
-  expect(window.location.search).toBe("?member=m1&status=completed");
+  expect(window.location.search).toBe("?todoMember=m1&status=completed");
 
   await user.click(radio("全体"));
   await user.click(radio("未完了"));
@@ -195,7 +205,7 @@ test("メンバーを選ぶと、その人と全員のTodoになる", async () =
 });
 
 test("知らないmemberとstatusは、ないものとして扱う", async () => {
-  renderAt("/todos?member=unknown&status=unknown");
+  renderAt("/todos?todoMember=unknown&status=unknown");
   await findCheckbox("書類を提出する");
 
   expect(radio("全体")).toBeChecked();
@@ -225,11 +235,11 @@ test("カレンダーで選んだメンバーとは連動しない", async () =>
   expect(radio("家計簿")).toBeChecked();
 });
 
-test("カレンダーのメンバーは、Todoの画面を読み込み直しても残る", async () => {
-  const { user } = renderAt("/todos?member=m2&calendarMember=m1");
+test("URLのmemberはカレンダー、todoMemberはTodoのもので、混ざらない", async () => {
+  const { user } = renderAt("/todos?member=m1&todoMember=m2");
   await findCheckbox("家賃を振り込む");
   expect(radio("はなこ")).toBeChecked();
-  expect(window.location.search).toBe("?member=m2&calendarMember=m1");
+  expect(window.location.search).toBe("?member=m1&todoMember=m2");
 
   await user.click(menuLink("カレンダー"));
   await findHome();
@@ -300,7 +310,7 @@ test("別のTodoは、前の答えを待たずに送る", async () => {
   routes[completion("rent")] = second.route;
 
   await user.click(await findCheckbox("書類を提出する"));
-  await user.click(checkbox("家賃を振り込む"));
+  await tapAt(user, "家賃を振り込む", 300);
 
   expect([first.count(), second.count()]).toEqual([1, 1]);
   await second.answer();
@@ -333,8 +343,8 @@ test("失敗したら元に戻して理由を出し、もう一度押すとや�
   expect(button("元に戻す")).toHaveFocus();
 });
 
-test("元に戻すのに失敗したら完了のままにし、フォーカスを失わない", async () => {
-  const { user, routes } = renderAt("/todos");
+test("元に戻すのに失敗したら知らせを戻し、もう一度試せる", async () => {
+  const { user, routes, complete } = renderAt("/todos");
   await user.click(await findCheckbox("書類を提出する"));
   routes[completion("papers")] = offline;
 
@@ -344,7 +354,179 @@ test("元に戻すのに失敗したら完了のままにし、フォーカス�
     "「書類を提出する」を未完了に戻せませんでした。もう一度お試しください",
   );
   expect(queryCheckbox("書類を提出する")).not.toBeInTheDocument();
+  expect(statuses()).toContain("「書類を提出する」を完了にしました");
+  expect(button("元に戻す")).toHaveFocus();
+
+  routes[completion("papers")] = complete("papers");
+  await user.click(button("元に戻す"));
+  expect(checkbox("書類を提出する")).toHaveFocus();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("元に戻すのに失敗しても、後の知らせは残す", async () => {
+  const { user, routes, complete } = renderAt("/todos");
+  await user.click(await findCheckbox("書類を提出する"));
+  const lost = holdAnswers(() => apiError("internal_error", 500));
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  routes[completion("papers")] = lost.route;
+  await user.click(button("元に戻す"));
+  await waitFor(() => expect(lost.count()).toBe(1));
+  routes[completion("rent")] = complete("rent");
+  await tapAt(user, "家賃を振り込む", 300);
+
+  await lost.answer();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("書類を提出する");
+  expect(statuses()).toContain("「家賃を振り込む」を完了にしました");
+});
+
+test("ダブルタップの2回目では、同じ場所に来た次の行を押さない", async () => {
+  const { user, fetch } = renderAt("/todos");
+  await findCheckbox("書類を提出する");
+
+  await tapAt(user, "書類を提出する", 200);
+  await tapAt(user, "家賃を振り込む", 210);
+
+  expect(checkbox("家賃を振り込む")).not.toBeChecked();
+  expect(statuses()).toContain("「書類を提出する」を完了にしました");
+  await waitFor(() => expect(sent(fetch)).toEqual([true]));
+
+  // 続けてでも、離れた場所なら押せる。
+  await tapAt(user, "写真を整理する", 300);
+  expect(queryCheckbox("写真を整理する")).not.toBeInTheDocument();
+});
+
+test("同じ場所でも、間を空けるかキーボードなら次の行を押せる", async () => {
+  const { user } = renderAt("/todos");
+  await findCheckbox("書類を提出する");
+  await tapAt(user, "書類を提出する", 200);
+  await new Promise((resolve) => {
+    const started = performance.now();
+    const wait = () =>
+      performance.now() - started > 450 ? resolve(null) : setTimeout(wait, 20);
+    wait();
+  });
+  await tapAt(user, "家賃を振り込む", 200);
+  expect(queryCheckbox("家賃を振り込む")).not.toBeInTheDocument();
+
+  checkbox("写真を整理する").focus();
+  await user.keyboard(" ");
+  expect(queryCheckbox("写真を整理する")).not.toBeInTheDocument();
+});
+
+test("読み直しでフォーカスのある行が消えたら、近い行に移る", async () => {
+  const { server } = renderAt("/todos");
+  (await findCheckbox("家賃を振り込む")).focus();
+
+  server.delete("rent");
+  await comeBack();
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  expect(checkbox("写真を整理する")).toHaveFocus();
+
+  server.delete("photos");
+  await comeBack();
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(checkbox("書類を提出する")).toHaveFocus();
+
+  server.delete("papers");
+  await comeBack();
+  await waitFor(() => expect(rows()).toHaveLength(0));
   expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+});
+
+test("描き直すだけでは、ほかの所にあるフォーカスは動かない", async () => {
+  const { server } = renderAt("/todos");
+  await findCheckbox("家賃を振り込む");
+  radio("全体").focus();
+
+  server.delete("rent");
+  await comeBack();
+  await waitFor(() => expect(rows()).toHaveLength(2));
+
+  expect(radio("全体")).toHaveFocus();
+});
+
+test("答えを受け取れなくても保存されていれば、読み直して理由を消す", async () => {
+  const { user, routes, complete } = renderAt("/todos");
+  const reload = holdAnswers(() => json({ todos: [rent, photos] }));
+  routes[completion("papers")] = (body) => {
+    complete("papers")(body);
+    routes[OPEN] = reload.route;
+    return offline(body, new URL("http://localhost"));
+  };
+
+  await user.click(await findCheckbox("書類を提出する"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("書類を提出する");
+  await waitFor(() => expect(checkbox("書類を提出する")).toHaveFocus());
+
+  await reload.answer();
+
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+  expect(rows()).toHaveLength(2);
+  expect(checkbox("家賃を振り込む")).toHaveFocus();
+});
+
+test("いくつも失敗したら、すべての件数と名前を出し、押し直した分だけ消す", async () => {
+  const { user, routes, complete } = renderAt("/todos");
+  for (const id of ["papers", "rent", "photos"]) {
+    routes[completion(id)] = offline;
+  }
+  await findCheckbox("書類を提出する");
+  for (const [index, title] of [
+    "書類を提出する",
+    "家賃を振り込む",
+    "写真を整理する",
+  ].entries()) {
+    await tapAt(user, title, index * 100);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(title),
+    );
+  }
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "3件のTodoを保存できませんでした。もう一度お試しください「書類を提出する」「家賃を振り込む」「写真を整理する」",
+  );
+
+  routes[completion("rent")] = complete("rent");
+  await tapAt(user, "家賃を振り込む", 500);
+
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "2件のTodoを保存できませんでした。もう一度お試しください「書類を提出する」「写真を整理する」",
+  );
+});
+
+test("保存した後に読み直し、相手の変更も出す", async () => {
+  const { user, server } = renderAt("/todos");
+  await findCheckbox("書類を提出する");
+  server.set("new", sampleTodo({ id: "new", title: "相手のTodo" }));
+
+  await user.click(checkbox("書類を提出する"));
+
+  expect(await findCheckbox("相手のTodo")).toBeInTheDocument();
+});
+
+test("保存を待つものは、完了済みに後から押した順で出る", async () => {
+  const { user, routes } = renderAt("/todos?status=completed", [
+    papers,
+    rent,
+    cards,
+  ]);
+  await findCheckbox("年賀状を出す");
+  await user.click(radio("未完了"));
+  await findCheckbox("書類を提出する");
+  routes[completion("papers")] = () => new Promise(() => {});
+  routes[completion("rent")] = () => new Promise(() => {});
+  await tapAt(user, "書類を提出する", 100);
+  await tapAt(user, "家賃を振り込む", 300);
+
+  await user.click(radio("完了済み"));
+
+  expect(rows().map((row) => row?.slice(0, 2))).toEqual([
+    "家賃",
+    "書類",
+    "年賀",
+  ]);
 });
 
 test("先に押した分が失敗しても、最後に押した状態が保存できれば理由は出さない", async () => {
@@ -397,6 +579,7 @@ test("完了にすると、読み込み済みの完了済みの一覧にもす�
 
 test("完了済みのチェックを外すと未完了に戻り、取り消せる", async () => {
   const { user } = renderAt("/todos?status=completed", [cards]);
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
   const checked = await findCheckbox("年賀状を出す");
   expect(headings()).toEqual(["完了済み"]);
   expect(checked).toBeChecked();
@@ -408,6 +591,13 @@ test("完了済みのチェックを外すと未完了に戻り、取り消せ�
   await user.click(button("元に戻す"));
   expect(checkbox("年賀状を出す")).toBeChecked();
   expect(checkbox("年賀状を出す")).toHaveFocus();
+  // 先頭に戻るので、見えない所にあれば動かす。
+  expect(scroll).toHaveBeenCalledWith({
+    block: "nearest",
+    behavior: "instant",
+  });
+  expect(scroll.mock.contexts[0]).toHaveTextContent("年賀状を出す");
+  scroll.mockRestore();
 });
 
 test("知らせは閉じられ、画面を離れても消える", async () => {
@@ -417,7 +607,7 @@ test("知らせは閉じられ、画面を離れても消える", async () => {
   expect(statuses()).toEqual(["", ""]);
   expect(document.body).not.toHaveFocus();
 
-  await user.click(checkbox("家賃を振り込む"));
+  await tapAt(user, "家賃を振り込む", 300);
   expect(button("元に戻す")).toBeInTheDocument();
   await user.click(menuLink("設定"));
   await screen.findByRole("heading", { name: "設定" });
@@ -493,6 +683,7 @@ test("最初の読み込みに失敗したら理由を出し、もう一度試�
   await user.click(button("もう一度試す"));
   await findCheckbox("書類を提出する");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
 });
 
 test("読み直しに失敗しても、前に読んだものは残る", async () => {
@@ -514,7 +705,9 @@ test("開いたまま日付が変わっても、画面に戻ると今日に合�
 
   // 日本時間の1月15日0時。
   vi.setSystemTime(new Date("2027-01-14T15:00:00Z"));
-  await comeBack();
+  act(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
 
   await waitFor(() => expect(headings()).toEqual(["期限切れ", "締切なし"]));
 });
@@ -529,4 +722,69 @@ test("グループから外れていたら、はじめの設定になる", async
   expect(
     await screen.findByRole("button", { name: /グループを作る/ }),
   ).toBeInTheDocument();
+});
+
+const morePages = (pages: Todo[][]) => (_: unknown, url: URL) => {
+  const index = Number(url.searchParams.get("cursor") ?? 0);
+  return json({
+    todos: pages[index],
+    nextCursor: index + 1 < pages.length ? `${index + 1}` : null,
+  });
+};
+const mine = (id: string) =>
+  sampleTodo({ id, title: id, memberId: "m1", completedAt: DONE });
+
+test("読んだ分に当てはまるものがなければ、そのことを出し、続きを読むたびに伝える", async () => {
+  const { user, routes } = renderAt(
+    "/todos?status=completed&todoMember=m2",
+    [],
+  );
+  routes[COMPLETED] = morePages([[mine("a")], [mine("b")], [cards]]);
+  const none = "ここまでに当てはまるTodoはありません";
+  await screen.findByRole("button", { name: "さらに表示" });
+  expect(statuses()).toContain(none);
+
+  const held = holdAnswers(() => json({ todos: [mine("b")], nextCursor: "2" }));
+  routes[COMPLETED] = held.route;
+  await user.click(button("さらに表示"));
+  expect(statuses()).toContain("読み込み中…");
+  await held.answer();
+  await waitFor(() => expect(statuses()).toContain(none));
+
+  routes[COMPLETED] = morePages([[mine("a")], [mine("b")], [cards]]);
+  await user.click(button("さらに表示"));
+  expect(await findCheckbox("年賀状を出す")).toHaveFocus();
+  expect(statuses()).not.toContain(none);
+});
+
+test("出ているものがあっても、続きで増えなければそのことを出す", async () => {
+  const { user, routes } = renderAt(
+    "/todos?status=completed&todoMember=m2",
+    [],
+  );
+  routes[COMPLETED] = morePages([[cards], [mine("b")], [mine("c")]]);
+  await findCheckbox("年賀状を出す");
+  await user.click(button("さらに表示"));
+
+  await waitFor(() =>
+    expect(statuses()).toContain(
+      "読み込んだ続きに、当てはまるTodoはありません",
+    ),
+  );
+});
+
+test("続きを読んでいる間にチェックを外しても、続きが出る", async () => {
+  const { user, routes } = renderAt("/todos?status=completed", [cards]);
+  const pages = morePages([[cards, mine("a")], [mine("b")]]);
+  routes[COMPLETED] = pages;
+  await findCheckbox("年賀状を出す");
+  const held = holdAnswers(() => json({ todos: [], nextCursor: null }));
+  routes[COMPLETED] = held.route;
+  await user.click(button("さらに表示"));
+  routes[COMPLETED] = morePages([[mine("a")], [mine("b")]]);
+
+  await user.click(checkbox("年賀状を出す"));
+
+  expect(await findCheckbox("b")).toBeInTheDocument();
+  expect(rows()).toHaveLength(2);
 });
