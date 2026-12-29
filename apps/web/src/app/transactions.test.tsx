@@ -22,6 +22,7 @@ import {
   json,
   offline,
   sampleCategory,
+  sampleEntry,
   sampleExpense,
   sampleGroup,
   sampleIncome,
@@ -407,7 +408,8 @@ test.each([
 });
 
 test.each([
-  ["", "金額を整数で入力してください"],
+  ["", "金額を入力してください"],
+  ["　", "金額を入力してください"],
   ["0", "金額は1円以上で入力してください"],
   ["100000000", "金額は99,999,999円以下で入力してください"],
   ["-500", "金額を整数で入力してください"],
@@ -731,9 +733,34 @@ test.each(["保存", "削除"])(
       "この記録は削除されています",
     );
     expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
-    await user.click(screen.getByRole("link", { name: "カレンダーへ戻る" }));
+    await user.click(screen.getByRole("button", { name: "カレンダーへ戻る" }));
     await findHome();
     expect(window.location.search).toBe("?view=account-book");
+  },
+);
+
+test.each([
+  ["家計簿へ戻る", "/account-book?month=2026-12&tab=entries"],
+  ["カレンダーへ戻る", "/?month=2026-12&day=2026-12-27"],
+])(
+  "開いた記録が削除されていたら、「%s」で開く前の画面に戻る",
+  async (name, path) => {
+    const { user, routes, server } = renderAt(path, { initial: [dinner] });
+    routes["GET /api/groups/g1/account-book"] = () =>
+      json({
+        entries: [
+          sampleEntry({
+            source: { type: "transaction", id: "dinner" },
+            date: "2026-12-27",
+            note: "記念日",
+          }),
+        ],
+      });
+    server.transactions.clear();
+    await user.click(await screen.findByRole("link", { name: /記念日/ }));
+    await user.click(await screen.findByRole("button", { name }));
+    await screen.findByRole("link", { name: /記念日/ });
+    expect(window.location.pathname + window.location.search).toBe(path);
   },
 );
 

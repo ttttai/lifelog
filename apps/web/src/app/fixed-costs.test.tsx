@@ -436,9 +436,7 @@ test("足りない項目の理由を一度に出し、最初の項目に移る",
     "固定費の名前を入力してください",
   );
   expect(field("名前")).toHaveFocus();
-  expect(field("金額")).toHaveAccessibleDescription(
-    "金額を整数で入力してください",
-  );
+  expect(field("金額")).toHaveAccessibleDescription("金額を入力してください");
   expect(button(/^カテゴリ: /)).toHaveAccessibleDescription(
     "カテゴリを選んでください",
   );
@@ -534,8 +532,8 @@ test("過去の月から変えると、過去の記録も変わることを書�
 test.each([
   ["まだ始まっていなければ始まる月", phone, undefined, "2027年4月"],
   ["終わっていれば最後の月", gym, undefined, "2026年12月"],
-  ["明細から開けばその月", rent, "2026-11", "2026年11月"],
-  ["明細の月から変えられなければ、いつもの月", rent, "2026-09", "2027年1月"],
+  ["先の月から開けばその月", rent, "2027-03", "2027年3月"],
+  ["その月から変えられなければ、いつもの月", rent, "2026-09", "2027年1月"],
 ])("最初の月は、%sにする", async (_, cost, from, month) => {
   await openEdit(cost, { from });
   expect(monthOf(EFFECTIVE)).toBe(month);
@@ -792,7 +790,7 @@ test.each(["保存", "終了", "削除"])(
       "この固定費は削除されています",
     );
     expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
-    await user.click(screen.getByRole("link", { name: "家計簿へ戻る" }));
+    await user.click(screen.getByRole("button", { name: "家計簿へ戻る" }));
     await heading("2027年1月");
     expect(url()).toBe(TAB);
   },
@@ -804,26 +802,61 @@ test("1人のグループでは、分け方を出さない", async () => {
   expect(screen.queryByRole("group", { name: "負担の分け方" })).toBeNull();
 });
 
-test("明細の固定費の行から、その月を選んだ編集に進み、同じ明細に戻る", async () => {
-  const { user, routes } = renderAt("/account-book?month=2026-12&tab=entries", {
-    initial: [rent],
+const rentOn = (date: string) =>
+  json({
+    entries: [
+      sampleEntry({
+        source: { type: "fixedCost", id: "rent", name: "家賃" },
+        date,
+      }),
+    ],
   });
-  routes["GET /api/groups/g1/account-book"] = () =>
-    json({
-      entries: [
-        sampleEntry({
-          source: { type: "fixedCost", id: "rent", name: "家賃" },
-          date: "2026-12-27",
-        }),
-      ],
-    });
-  await user.click(await screen.findByRole("link", { name: /家賃/ }));
-  await heading("固定費を編集");
-  await screen.findByLabelText("金額");
-  expect(monthOf(EFFECTIVE)).toBe("2026年12月");
-  await user.click(button("キャンセル"));
-  await screen.findByRole("link", { name: /家賃/ });
-  expect(url()).toBe("/account-book?month=2026-12&tab=entries");
+const ENTRIES = "GET /api/groups/g1/account-book";
+
+test.each([
+  ["明細", "/account-book?month=2026-12&tab=entries", "2026-12-27", "1月"],
+  ["明細", "/account-book?month=2027-03&tab=entries", "2027-03-27", "3月"],
+  ["1日の詳細", "/?month=2027-03&day=2027-03-27", "2027-03-27", "3月"],
+])(
+  "%sから開くと、先の月ならその月、ほかは今月を選んだ編集に進み、元に戻る: %s",
+  async (_, path, date, month) => {
+    const { user, routes } = renderAt(path, { initial: [rent] });
+    routes[ENTRIES] = () => rentOn(date);
+    await user.click(await screen.findByRole("link", { name: /家賃/ }));
+    await heading("固定費を編集");
+    await screen.findByLabelText("金額");
+    expect(monthOf(EFFECTIVE)).toBe(`2027年${month}`);
+    await user.click(button("キャンセル"));
+    await screen.findByRole("link", { name: /家賃/ });
+    expect(url()).toBe(path);
+  },
+);
+
+test.each([
+  ["家計簿へ戻る", "/account-book?month=2026-12&tab=entries"],
+  ["カレンダーへ戻る", "/?month=2026-12&day=2026-12-27"],
+])(
+  "開いた固定費が削除されていたら、「%s」で開く前の画面に戻る",
+  async (name, path) => {
+    const { user, routes } = renderAt(path);
+    routes[ENTRIES] = () => rentOn("2026-12-27");
+    await user.click(await screen.findByRole("link", { name: /家賃/ }));
+    await user.click(await screen.findByRole("button", { name }));
+    await screen.findByRole("link", { name: /家賃/ });
+    expect(url()).toBe(path);
+  },
+);
+
+test.each([
+  ["2027-03", "2027年3月"],
+  ["2026-12", "2027年1月"],
+])("%sの家計簿から固定費を追加すると、%sから始める", async (month, start) => {
+  const { user } = renderAt(`${TAB}&month=${month}`);
+  await user.click(
+    await screen.findByRole("link", { name: "＋ 固定費を追加" }),
+  );
+  await heading("固定費を追加");
+  expect(monthOf("いつから")).toBe(start);
 });
 
 // 画面を開き直しても読み直すので、変更で頼んだことを直接確かめる。

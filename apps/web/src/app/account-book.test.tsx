@@ -209,7 +209,7 @@ test("明細は、新しい日から日付ごとに並べ、同じ日の中はAP
   );
   expect(screen.getByRole("link", { name: /家賃/ })).toHaveAttribute(
     "href",
-    "/fixed-costs/rent/edit?from=2027-01",
+    "/fixed-costs/rent/edit",
   );
 });
 
@@ -270,7 +270,7 @@ test("月を移っても、メンバー、表示、絞り込みは変わらず�
 
   await month("2026年12月");
   await waitFor(() =>
-    expect(status()).toBe("この月に「外食」の記録はありません"),
+    expect(status()).toBe("この月に、たろうの「外食」の記録はありません"),
   );
   expect(sections()).toEqual([]);
   expect(radio("たろう")).toBeChecked();

@@ -11,7 +11,6 @@ export {
   type FixedCostContent,
   type FixedCostDraft,
   type FixedCostEnd,
-  type FixedCostError,
   type FixedCostField,
   type FixedCostProblem,
 } from "./account-book/fixed-cost-rules";
@@ -39,12 +38,9 @@ export { amountFor, totalsOf } from "./account-book/totals";
 export {
   AMOUNT_MAX,
   checkTransaction,
-  type ExpenseDraft,
-  type IncomeDraft,
   TRANSACTION_KINDS,
   TRANSACTION_NOTE_MAX_LENGTH,
   type TransactionDraft,
-  type TransactionError,
   type TransactionField,
   type TransactionKind,
   type TransactionProblem,

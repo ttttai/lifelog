@@ -80,7 +80,10 @@ export const splitSchema = z.discriminatedUnion(
 
 export const commonFields = z.object({
   amount: z.number({
-    error: transactionProblemMessage("amount", "not_integer"),
+    error: ({ input }) =>
+      input === undefined
+        ? "金額を入力してください"
+        : transactionProblemMessage("amount", "not_integer"),
   }),
   date: text("date", "invalid_date"),
   categoryId: z.string({ error: "カテゴリを選んでください" }),

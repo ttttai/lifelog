@@ -6,6 +6,7 @@ import { buttonVariants } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { ownerName } from "../../lib/member-owner";
 import { formatYen } from "../../lib/yen";
+import { FixedCostLink } from "./entry-link";
 import { EntryRowContent, entryRowClass } from "./entry-row";
 import { type FixedCostItem, fixedCostSections } from "./fixed-cost-items";
 
@@ -13,7 +14,6 @@ type Props = {
   /** 読み終わるまで省略する。 */
   costs?: FixedCost[];
   month: YearMonth;
-  thisMonth: YearMonth;
   members: Group["members"];
   /** 省略すると全体。 */
   member?: string;
@@ -25,7 +25,6 @@ type Props = {
 export function FixedCostList({
   costs,
   month,
-  thisMonth,
   members,
   member,
   failed,
@@ -33,8 +32,6 @@ export function FixedCostList({
   const sections =
     costs && fixedCostSections(costs, { month, members, member });
   const memberName = member && ownerName(member, members);
-  // 先の月からは、行に出している内容で編集を開く。今月までなら、いつもの月にする。
-  const opensShownMonth = month > thisMonth;
   const isEmpty = sections?.current.length === 0;
 
   return (
@@ -43,7 +40,6 @@ export function FixedCostList({
         <Section
           name="毎月の固定費"
           items={sections.current}
-          opensShownMonth={opensShownMonth}
           aside={
             <p className="shrink-0 text-sm font-bold text-expense tabular-nums">
               合計 {formatYen(sections.total)}
@@ -78,16 +74,8 @@ export function FixedCostList({
             登録すると、毎月の合計とカテゴリ別に自動で入ります。
           </p>
           <div className="flex flex-col gap-1 pt-6 empty:hidden">
-            <Section
-              name="これから始まる固定費"
-              items={sections.upcoming}
-              opensShownMonth={opensShownMonth}
-            />
-            <Section
-              name="終了した固定費"
-              items={sections.ended}
-              opensShownMonth={opensShownMonth}
-            />
+            <Section name="これから始まる固定費" items={sections.upcoming} />
+            <Section name="終了した固定費" items={sections.ended} />
           </div>
         </>
       )}
@@ -98,12 +86,10 @@ export function FixedCostList({
 function Section({
   name,
   items,
-  opensShownMonth,
   aside,
 }: {
   name: string;
   items: FixedCostItem[];
-  opensShownMonth: boolean;
   /** 見出しの右に出すもの。 */
   aside?: ReactNode;
 }) {
@@ -120,10 +106,9 @@ function Section({
       <ul className="flex flex-col gap-1.5 pt-1.5 pb-4">
         {items.map((item) => (
           <li key={item.id}>
-            <Link
-              to="/fixed-costs/$fixedCostId/edit"
-              params={{ fixedCostId: item.id }}
-              search={opensShownMonth ? { from: item.month } : {}}
+            <FixedCostLink
+              id={item.id}
+              month={item.month}
               className={cn(entryRowClass, "items-stretch")}
             >
               <EntryRowContent {...item}>
@@ -134,7 +119,7 @@ function Section({
                 )}
               </EntryRowContent>
               <Chevron className="self-center" />
-            </Link>
+            </FixedCostLink>
           </li>
         ))}
       </ul>

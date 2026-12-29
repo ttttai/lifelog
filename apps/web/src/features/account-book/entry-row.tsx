@@ -1,9 +1,8 @@
-import { toYearMonth } from "@lifelog/contract";
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { formatSignedYen, formatYen } from "../../lib/yen";
 import type { EntryItem } from "./entry-items";
+import { EntryLink } from "./entry-link";
 
 /** 押すと編集に進む行の見た目。 */
 export const entryRowClass =
@@ -49,28 +48,11 @@ export function EntryRowContent({
   );
 }
 
-/** 明細の1行。固定費では、その月から変える編集に進む。 */
+/** 明細の1行。 */
 export function EntryRow({ item }: { item: EntryItem }) {
-  const { source, date } = item;
-  if (source.type === "fixedCost") {
-    return (
-      <Link
-        to="/fixed-costs/$fixedCostId/edit"
-        params={{ fixedCostId: source.id }}
-        search={{ from: toYearMonth(date) }}
-        className={entryRowClass}
-      >
-        <EntryRowContent {...item} />
-      </Link>
-    );
-  }
   return (
-    <Link
-      to="/transactions/$transactionId/edit"
-      params={{ transactionId: source.id }}
-      className={entryRowClass}
-    >
+    <EntryLink source={item.source} date={item.date} className={entryRowClass}>
       <EntryRowContent {...item} />
-    </Link>
+    </EntryLink>
   );
 }

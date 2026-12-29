@@ -8,7 +8,6 @@ import {
 } from "@lifelog/contract";
 import type { TransactionInput } from "../../lib/add-draft";
 import type { ParsedDraft } from "../../lib/parse-draft";
-import { parseYen } from "../../lib/yen";
 import { parseFilled } from "./parse-filled";
 import { splitDraft, splitValues, toText } from "./split-values";
 
@@ -46,7 +45,7 @@ export function checkValues(
 ): ParsedDraft<TransactionDraft> {
   return parseFilled(transactionDraftSchema, {
     kind,
-    amount: parseYen(values.amount),
+    amount: values.amount,
     date: values.date,
     categoryId: values.categories[kind]?.id,
     memberId: values.memberId,

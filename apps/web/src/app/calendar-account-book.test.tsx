@@ -313,7 +313,7 @@ test.each(["/?day=2027-01-22", "/?view=account-book&day=2027-01-22"])(
     expect(dialog.getByText("収入 ￥260,000")).toBeInTheDocument();
     expect(
       dialog.getByRole("link", { name: /駐車場/ }).getAttribute("href"),
-    ).toMatch(/^\/fixed-costs\/[^/]+\/edit\?.*from=2027-01/);
+    ).toMatch(/^\/fixed-costs\/rent\/edit(\?view=account-book)?$/);
     // 行の印は、カテゴリの色にする。
     expect(
       dialog

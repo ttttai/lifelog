@@ -34,7 +34,7 @@ async function applyChange(
 const reloadRanges = (client: QueryClient, groupId: string) =>
   void client.invalidateQueries({ queryKey: rangesKey(groupId) });
 
-/** カテゴリが変わったときに使う。支出と収入には、カテゴリの名前と色が付いている。 */
+/** 固定費か、支出と収入のカテゴリが変わったときに使う。明細には、固定費も、カテゴリの名前と色も入っている。 */
 export function useReloadAccountBook(groupId: string) {
   const client = useQueryClient();
   return () =>

@@ -9,7 +9,7 @@ import { EditTransactionScreen } from "../features/account-book/edit-transaction
 import { useToday } from "../lib/use-today";
 import { AddKindSwitch, useAddDraft } from "./add-kind-switch";
 import { useCategoryPicker } from "./use-category-picker";
-import { useLeave } from "./use-leave";
+import { useLeave, useLeaveLabel } from "./use-leave";
 import { withGroup } from "./with-group";
 
 export const AddTransaction = withGroup(function AddTransaction({ group }) {
@@ -50,6 +50,7 @@ export const EditTransaction = withGroup(function EditTransaction({ group }) {
       group={group}
       transactionId={transactionId}
       categoryPicker={categoryPicker}
+      backLabel={useLeaveLabel("/")}
       onClose={leave}
     />
   );
