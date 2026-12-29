@@ -9,6 +9,7 @@ import {
   type LocalDate,
   type Recurrence,
 } from "@lifelog/contract";
+import { type ParsedDraft, parseDraft } from "../../lib/parse-draft";
 
 /** 入力欄の値。空の日付や時刻は空文字になる。 */
 export type EventFormValues = {
@@ -30,8 +31,6 @@ export type EventFormValues = {
       終了時刻を23:59で止めても、元の間隔を覚えておく。 */
   duration: number;
 };
-
-export type EventFormErrors = Partial<Record<keyof EventDraft, string>>;
 
 const LAST_MINUTE = 23 * 60 + 59;
 
@@ -157,19 +156,12 @@ export function checkValues({
   anchorDate: _anchorDate,
   duration: _duration,
   ...values
-}: EventFormValues):
-  | { draft: EventDraft; errors?: undefined }
-  | { errors: EventFormErrors } {
-  const parsed = eventDraftSchema.safeParse({
+}: EventFormValues): ParsedDraft<EventDraft> {
+  return parseDraft(eventDraftSchema, {
     ...values,
     startTime: allDay ? null : values.startTime,
     endTime: allDay ? null : values.endTime,
     recurrenceUntil:
       values.recurrence === "none" ? null : values.recurrenceUntil || null,
   });
-  const errors: EventFormErrors = {};
-  for (const { path, message } of parsed.error?.issues ?? []) {
-    errors[path[0] as keyof EventDraft] ??= message;
-  }
-  return parsed.success ? { draft: parsed.data } : { errors };
 }

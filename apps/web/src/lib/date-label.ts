@@ -1,8 +1,11 @@
-import { dayOfWeek, type LocalDate } from "@lifelog/contract";
+import { dayOfWeek, type LocalDate, type YearMonth } from "@lifelog/contract";
 
 export const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"] as const;
 
 export const weekdayName = (date: LocalDate) => WEEKDAYS[dayOfWeek(date)];
+
+export const monthLabel = (month: YearMonth) =>
+  `${month.slice(0, 4)}年${Number(month.slice(5))}月`;
 
 export const monthDayLabel = (date: LocalDate) =>
   `${Number(date.slice(5, 7))}月${Number(date.slice(8))}日`;
