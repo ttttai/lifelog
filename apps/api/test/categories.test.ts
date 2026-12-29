@@ -309,6 +309,19 @@ test("101件目は断る", async () => {
   await create({ kind: "expense" });
 });
 
+test("ほかのグループの件数は、上限に数えない", async () => {
+  await fill(100);
+  const other = await createGroup(USER2);
+
+  const res = await send(path("", other.id), {
+    method: "POST",
+    cookie: USER2,
+    body: draft,
+  });
+
+  expect(res.status).toBe(201);
+});
+
 test("同時に作っても、100件を超えない", async () => {
   await fill(98);
 
