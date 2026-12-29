@@ -4,7 +4,7 @@ import type {
   LocalDate,
   Transaction,
 } from "@lifelog/contract";
-import { fixedCostEntries } from "@lifelog/domain";
+import { fixedCostEntries, sortByDate } from "@lifelog/domain";
 import type { GroupAccess } from "../../../shared/application/group-access";
 import type { FixedCostRepository } from "./fixed-cost-repository";
 import type { TransactionRepository } from "./transaction-repository";
@@ -21,8 +21,6 @@ const toEntry = (transaction: Transaction): AccountBookEntry => ({
   note: transaction.note,
 });
 
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
 export async function listAccountBook(
   deps: {
     transactions: TransactionRepository;
@@ -35,15 +33,11 @@ export async function listAccountBook(
     deps.transactions.list(access, range),
     deps.fixedCosts.list(access),
   ]);
-  // 並べ替えても、同じ日の同じ種類の中の順は変わらない。固定費を先に置く。
-  const entries = [
+  // 同じ日は、固定費、支出、収入の順になる。それぞれの中の順と、支出が収入より先に
+  // なることは、listが返す順による。
+  const entries = sortByDate([
     ...fixedCostEntries(fixedCosts, range),
     ...transactions.map(toEntry),
-  ].sort(
-    (a, b) =>
-      compare(a.date, b.date) ||
-      // 文字の順で、expenseがincomeより先になる。
-      compare(a.kind, b.kind),
-  );
+  ]);
   return { entries };
 }

@@ -386,16 +386,41 @@ test("名前だけを変えると、すべての月の名前が変わり、履�
   ).toEqual([{ type: "fixedCost", id: rent.id, name: "駐車場" }]);
 });
 
-test("同じ内容でも、後の変更があれば、選んだ月から先をその内容にする", async () => {
+test("名前だけを変えても、後の変更は消えず、どの月の金額も変わらない", async () => {
   let rent = await create();
-  rent = await saved(put(rent, "2027-04", { amount: 4 }));
+  rent = await saved(put(rent, "2027-04", { amount: 100_000 }));
+  const { revisions } = rent;
+  const monthly = async () =>
+    (await entries("2027-01-01", "2027-04-10"))
+      .concat(await entries("2027-04-11", "2027-06-30"))
+      .map(({ date, amount }) => [date, amount]);
+  const before = await monthly();
 
-  rent = await saved(put(rent, "2027-03"));
+  rent = await saved(put(rent, "2027-01", { name: "新しい家賃" }));
+  expect(rent).toMatchObject({ name: "新しい家賃", version: 3, revisions });
+  expect(await monthly()).toEqual(before);
 
-  expect(amounts(rent)).toEqual([
-    ["2027-01", 98_000],
-    ["2027-03", 98_000],
-  ]);
+  // 終わった後に名前を変え、終わりを取り消しても、4月からの金額が残る。
+  rent = await saved(end(rent, "2027-03"));
+  rent = await saved(put(rent, "2027-03", { name: "前の家賃" }));
+  expect(rent).toMatchObject({ name: "前の家賃", revisions });
+  rent = await saved(end(rent, null));
+  expect(rent.revisions).toEqual(revisions);
+  expect(await monthly()).toEqual(before);
+});
+
+test("固定費の一覧と明細は、絵文字や全角の名前でも同じ順に並ぶ", async () => {
+  // UTF-8のバイトとUTF-16の単位では、この2つの順が逆になる。
+  for (const name of ["🏠", "Ａ", "a"]) await create({ name });
+
+  const names = (await list()).map(({ name }) => name);
+
+  expect(names).toEqual(["a", "Ａ", "🏠"]);
+  expect(
+    (await entries("2027-01-01", "2027-01-31")).map(
+      ({ source }) => source.type === "fixedCost" && source.name,
+    ),
+  ).toEqual(names);
 });
 
 test("相手が参加した後に変えても、前の変更の負担額は変わらない", async () => {

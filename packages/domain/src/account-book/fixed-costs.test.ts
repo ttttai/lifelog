@@ -113,18 +113,17 @@ test("カレンダーの最後の月より後には出さない", () => {
   expect(dates(onDay(31), "9999-12-01", "9999-12-31")).toEqual([]);
 });
 
-test("日付、名前、番号の順に並ぶ", () => {
+test("日付の順に並び、同じ日は渡した順のままになる", () => {
   const costs = [
-    onDay(5, { id: "f4", name: "a" }),
+    onDay(5, { id: "f1" }),
     onDay(3, { id: "f3", name: "b" }),
-    onDay(3, { id: "f2", name: "b" }),
-    onDay(3, { id: "f1", name: "c" }),
+    onDay(3, { id: "f2", name: "a" }),
   ];
   expect(
     fixedCostEntries(costs, { from: "2027-01-01", to: "2027-01-31" }).map(
       ({ source }) => source.id,
     ),
-  ).toEqual(["f2", "f3", "f1", "f4"]);
+  ).toEqual(["f3", "f2", "f1"]);
 });
 
 test("1日ずつ調べた結果と同じになり、1か月に2回出ない", () => {
@@ -219,9 +218,22 @@ const contentOf = (
   { category, ...rest }: FixedCostRevision = revision(effectiveMonth),
 ): RevisionContent => ({ ...rest, categoryId: category.id, effectiveMonth });
 
-test("同じ内容で、消える変更もなければ、変更の履歴を足さない", () => {
+test("その月と同じ内容なら、後の変更や終わりがあっても、履歴を変えない", () => {
+  const raised = cost({
+    revisions: [revision("2027-01"), revision("2027-04", { amount: 1 })],
+  });
+
   expect(changesRevisions(cost(), contentOf("2027-01"))).toBe(false);
   expect(changesRevisions(cost(), contentOf("2027-05"))).toBe(false);
+  for (const endMonth of [null, "2027-03"]) {
+    for (const month of ["2027-01", "2027-03"]) {
+      expect(changesRevisions({ ...raised, endMonth }, contentOf(month))).toBe(
+        false,
+      );
+    }
+  }
+  // 4月からは、金額が違う。
+  expect(changesRevisions(raised, contentOf("2027-04"))).toBe(true);
 });
 
 test("相手が参加する前の内容は、参加した後に0円の負担が増えても同じとみなす", () => {
@@ -264,16 +276,5 @@ test.each<[string, Partial<RevisionContent>]>([
 ])("%sが違えば、変更の履歴を足す", (_, change) => {
   expect(changesRevisions(cost(), { ...contentOf("2027-05"), ...change })).toBe(
     true,
-  );
-});
-
-test("同じ内容でも、先の変更が消えるなら、履歴を書き直す", () => {
-  const rent = cost({
-    revisions: [revision("2027-01"), revision("2027-04", { amount: 1 })],
-  });
-
-  expect(changesRevisions(rent, contentOf("2027-03"))).toBe(true);
-  expect(changesRevisions(rent, { ...contentOf("2027-04"), amount: 1 })).toBe(
-    false,
   );
 });

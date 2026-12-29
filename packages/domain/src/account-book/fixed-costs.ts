@@ -62,7 +62,13 @@ export function revisionAt<Revision extends { effectiveMonth: YearMonth }>(
   );
 }
 
-/** 期間（両端を含む）に入る固定費を、日付、名前、番号の順に返す。 */
+/** 日付の順に並べる。同じ日のものは、元の順のままになる。 */
+export const sortByDate = <Entry extends { date: LocalDate }>(
+  entries: Entry[],
+): Entry[] =>
+  entries.toSorted((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+
+/** 期間（両端を含む）に入る固定費を、日付の順に返す。同じ日は、costsの順にする。 */
 export function fixedCostEntries(
   costs: FixedCost[],
   range: { from: LocalDate; to: LocalDate },
@@ -71,7 +77,7 @@ export function fixedCostEntries(
   // 支出と同じく、カレンダーに出せる日までにする。
   if (to > LAST_DATE) return fixedCostEntries(costs, { from, to: LAST_DATE });
 
-  const entries: (AccountBookEntry & { source: { name: string } })[] = [];
+  const entries: AccountBookEntry[] = [];
   for (
     let month = toYearMonth(from);
     month <= toYearMonth(to);
@@ -92,15 +98,8 @@ export function fixedCostEntries(
       });
     }
   }
-  return entries.sort(
-    (a, b) =>
-      compare(a.date, b.date) ||
-      compare(a.source.name, b.source.name) ||
-      compare(a.source.id, b.source.id),
-  );
+  return sortByDate(entries);
 }
-
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 function dateIn(month: YearMonth, dayOfMonth: number): LocalDate {
   // 翌月の0日は、その月の最後の日になる。
@@ -112,38 +111,34 @@ function dateIn(month: YearMonth, dayOfMonth: number): LocalDate {
 }
 
 /**
- * nextを保存すると、変更の履歴が変わるかどうか。名前だけを変えたときに、
- * 同じ内容の変更を増やさないために使う。
+ * nextが、その月の今の内容と違うかどうか。違わなければ名前だけの変更なので、
+ * 後の変更も含めて履歴を変えない。
  */
 export function changesRevisions(
   cost: FixedCost,
   next: RevisionContent,
 ): boolean {
-  const removesLater = cost.revisions.some(
-    ({ effectiveMonth }) => effectiveMonth > next.effectiveMonth,
-  );
   const current = revisionAt(cost, next.effectiveMonth);
-  return removesLater || !current || !hasSameContent(current, next);
+  return !current || !hasSameContent(current, next);
 }
 
 function hasSameContent(
   current: FixedCostRevision,
   next: RevisionContent,
 ): boolean {
-  // 保存した後に参加したメンバーは、負担額がない。0円と同じとみなす。
-  const covers = (shares: Share[], others: Share[]) =>
-    shares.every(
-      ({ memberId, amount }) =>
-        amount ===
-        (others.find((other) => other.memberId === memberId)?.amount ?? 0),
-    );
+  const nextAmounts = new Map(
+    next.shares.map(({ memberId, amount }) => [memberId, amount]),
+  );
   return (
     current.amount === next.amount &&
     current.category.id === next.categoryId &&
     current.memberId === next.memberId &&
     current.splitMethod === next.splitMethod &&
     current.dayOfMonth === next.dayOfMonth &&
-    covers(current.shares, next.shares) &&
-    covers(next.shares, current.shares)
+    // 負担額の合計は金額と同じなので、保存した分が同じなら、後から参加した
+    // メンバーの分は0円に決まる。
+    current.shares.every(
+      ({ memberId, amount }) => nextAmounts.get(memberId) === amount,
+    )
   );
 }
