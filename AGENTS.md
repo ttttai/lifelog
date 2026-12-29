@@ -34,3 +34,9 @@ APIは機能ごとにフォルダを分け、その中を3層にする。
 割り勘の計算などの業務ルールは `packages/domain` に置く。
 
 家計簿の機能名は `account-book` とする。ファイル名は `create-expense.ts` のように、何をするかがわかる名前にする。
+
+## Code Review Rules
+
+- `application` と `packages/domain` はHonoやD1に依存させない。
+- `presentation` から `infrastructure` を直接呼び出さず、`application` を経由する。
+- 業務ルールは `packages/domain` に置き、`presentation` と `infrastructure` には書かない。
