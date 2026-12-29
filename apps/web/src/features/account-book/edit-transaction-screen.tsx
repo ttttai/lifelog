@@ -1,15 +1,10 @@
 import type { Group, LocalDate } from "@lifelog/contract";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useId, useRef } from "react";
 import { ConflictDialog } from "../../components/conflict-dialog";
 import { DeleteAction } from "../../components/delete-action";
 import { CancelButton, SaveButton } from "../../components/form-header";
-import {
-  BackButton,
-  ItemDeleted,
-  ItemLoading,
-} from "../../components/item-placeholders";
+import { BackButton, ItemLoading } from "../../components/item-placeholders";
 import { Screen } from "../../components/screen";
 import { SubHeader } from "../../components/sub-header";
 import { isNotFound } from "../../lib/api-client";
@@ -17,6 +12,7 @@ import type { CategoryPickerSlot } from "../../lib/category-choice";
 import { hasFailed } from "../../lib/query-client";
 import { useEditing } from "../../lib/use-editing";
 import { formatYen } from "../../lib/yen";
+import { EntryDeleted } from "./entry-deleted";
 import { TransactionForm } from "./transaction-form";
 import { editValues } from "./transaction-form-values";
 import { transactionQuery } from "./transaction-queries";
@@ -31,6 +27,8 @@ type Props = {
   group: Group;
   transactionId: string;
   categoryPicker: CategoryPickerSlot;
+  /** 削除されていたときに、onCloseで戻るボタンの名前。 */
+  backLabel: string;
   /** 日付がわかっていれば渡す。 */
   onClose: (date?: LocalDate) => void;
 };
@@ -39,6 +37,7 @@ export function EditTransactionScreen({
   group,
   transactionId,
   categoryPicker,
+  backLabel,
   onClose,
 }: Props) {
   const formId = useId();
@@ -81,16 +80,11 @@ export function EditTransactionScreen({
         />
       )}
       {opened === null && (
-        <ItemDeleted message="この記録は削除されています">
-          <Link
-            to="/"
-            search={{ view: "account-book" }}
-            replace
-            className="text-link underline"
-          >
-            カレンダーへ戻る
-          </Link>
-        </ItemDeleted>
+        <EntryDeleted
+          message="この記録は削除されています"
+          backLabel={backLabel}
+          onBack={() => onClose()}
+        />
       )}
       {opened && (
         <>

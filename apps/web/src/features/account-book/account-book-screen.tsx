@@ -5,7 +5,6 @@ import {
   type Group,
   type LocalDate,
   totalsOf,
-  toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
 import { Link } from "@tanstack/react-router";
@@ -92,11 +91,14 @@ export function AccountBookScreen({
   const isReady = breakdown !== undefined && !findingCategory;
   const isEmpty = isReady && breakdown.length === 0;
   const memberName = member && ownerName(member, members);
-  const emptyMessage = category
-    ? `この月に「${category.name}」の記録はありません`
-    : memberName
-      ? `この月に、${memberName}の記録はありません`
-      : "この月の記録はありません";
+  const emptyMessage =
+    category && memberName
+      ? `この月に、${memberName}の「${category.name}」の記録はありません`
+      : category
+        ? `この月に「${category.name}」の記録はありません`
+        : memberName
+          ? `この月に、${memberName}の記録はありません`
+          : "この月の記録はありません";
 
   return (
     <main className="flex min-h-[calc(100dvh-var(--bottom-menu,0px))] flex-col pt-[env(safe-area-inset-top)]">
@@ -147,7 +149,6 @@ export function AccountBookScreen({
           <FixedCostList
             costs={fixedCosts}
             month={month}
-            thisMonth={toYearMonth(today)}
             members={members}
             member={member}
             failed={failure !== undefined}

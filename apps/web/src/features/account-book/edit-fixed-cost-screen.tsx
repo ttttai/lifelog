@@ -5,16 +5,11 @@ import {
   type YearMonth,
 } from "@lifelog/contract";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useId, useRef } from "react";
 import { ConflictDialog } from "../../components/conflict-dialog";
 import { DeleteAction } from "../../components/delete-action";
 import { CancelButton, SaveButton } from "../../components/form-header";
-import {
-  BackButton,
-  ItemDeleted,
-  ItemLoading,
-} from "../../components/item-placeholders";
+import { BackButton, ItemLoading } from "../../components/item-placeholders";
 import { clampMonth } from "../../components/month-field";
 import { Screen } from "../../components/screen";
 import { SubHeader } from "../../components/sub-header";
@@ -23,6 +18,7 @@ import type { CategoryPickerSlot } from "../../lib/category-choice";
 import { hasFailed } from "../../lib/query-client";
 import { useEditing } from "../../lib/use-editing";
 import { EndFixedCost } from "./end-fixed-cost";
+import { EntryDeleted } from "./entry-deleted";
 import { FixedCostForm } from "./fixed-cost-form";
 import { changeNotes, contentAt } from "./fixed-cost-form-values";
 import { fixedCostsQuery } from "./fixed-cost-queries";
@@ -39,6 +35,8 @@ type Props = {
   /** 最初に選んでおく月。省略するか、変えられない月なら、今月に一番近い月。 */
   from?: YearMonth;
   categoryPicker: CategoryPickerSlot;
+  /** 削除されていたときに、onCloseで戻るボタンの名前。 */
+  backLabel: string;
   onClose: () => void;
 };
 
@@ -48,6 +46,7 @@ export function EditFixedCostScreen({
   thisMonth,
   from,
   categoryPicker,
+  backLabel,
   onClose,
 }: Props) {
   const formId = useId();
@@ -101,16 +100,11 @@ export function EditFixedCostScreen({
         />
       )}
       {opened === null && (
-        <ItemDeleted message="この固定費は削除されています">
-          <Link
-            to="/account-book"
-            search={{ tab: "fixed-costs" }}
-            replace
-            className="text-link underline"
-          >
-            家計簿へ戻る
-          </Link>
-        </ItemDeleted>
+        <EntryDeleted
+          message="この固定費は削除されています"
+          backLabel={backLabel}
+          onBack={() => onClose()}
+        />
       )}
       {opened && months && (
         <>

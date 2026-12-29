@@ -13,7 +13,7 @@ import type { CategoryChoice } from "../../lib/category-choice";
 import { monthLabel, shortMonthLabel } from "../../lib/date-label";
 import { selfFirst } from "../../lib/member-owner";
 import type { ParsedDraft } from "../../lib/parse-draft";
-import { formatYen, parseYen } from "../../lib/yen";
+import { formatYen } from "../../lib/yen";
 import { parseFilled } from "./parse-filled";
 import {
   type SplitInput,
@@ -171,7 +171,7 @@ export const checkFixedCostValues = (
 ): ParsedDraft<FixedCostDraft> =>
   parseFilled(fixedCostDraftSchema, {
     name,
-    amount: parseYen(content.amount),
+    amount: content.amount,
     categoryId: content.category?.id,
     split: splitDraft(content, memberIdsOf(group)),
     dayOfMonth: content.dayOfMonth,
