@@ -1,8 +1,4 @@
-import {
-  createGroupRequestSchema,
-  groupSchema,
-  type MeResponse,
-} from "@lifelog/contract";
+import { createGroupRequestSchema, groupSchema } from "@lifelog/contract";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
@@ -13,11 +9,13 @@ import { Button } from "../../components/ui/button";
 import { ApiError, requestJson } from "../../lib/api-client";
 import { ME_QUERY_KEY } from "../../lib/query-client";
 import { useInvitePartner } from "./invite-partner";
+import { useSetMyGroup } from "./use-set-my-group";
 
 type Errors = { displayName?: string; name?: string };
 
 export function OnboardingScreen({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const setMyGroup = useSetMyGroup();
   const navigate = useNavigate();
   const invitePartner = useInvitePartner();
   const [values, setValues] = useState({ displayName: "", name: "" });
@@ -42,18 +40,13 @@ export function OnboardingScreen({ children }: { children: ReactNode }) {
         body,
         schema: groupSchema,
       }),
-    onSuccess: async (group) => {
-      // 実行中の読み直しが、作る前の内容で上書きしないようにする。
-      await queryClient.cancelQueries({ queryKey: ME_QUERY_KEY });
-      // リンクはここで1回だけ作る。画面を開き直しても増えない。
-      invitePartner.start(group.id);
-      // 所属を入れると先にカレンダーが出るので、招待の画面に移ってから入れる。
-      await navigate({ to: "/invite-partner" });
-      queryClient.setQueryData<MeResponse>(
-        ME_QUERY_KEY,
-        (me) => me && { ...me, group },
-      );
-    },
+    onSuccess: (group) =>
+      setMyGroup(group, async () => {
+        // リンクはここで1回だけ作る。画面を開き直しても増えない。
+        invitePartner.start(group.id);
+        // 所属を入れると先にカレンダーが出るので、招待の画面に移ってから入れる。
+        await navigate({ to: "/invite-partner" });
+      }),
     onError: (error) => {
       if (!(error instanceof ApiError)) return;
       // 別の画面で作成や参加が済んでいるので、今の所属を読み直す。

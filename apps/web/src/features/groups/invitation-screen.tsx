@@ -14,9 +14,10 @@ import { Loading } from "../../components/loading";
 import { Screen } from "../../components/screen";
 import { TextField } from "../../components/text-field";
 import { Button } from "../../components/ui/button";
-import { ApiError, requestJson } from "../../lib/api-client";
+import { ApiError, rejectedField, requestJson } from "../../lib/api-client";
 import { ME_QUERY_KEY } from "../../lib/query-client";
 import { InvitationRefusal, refusalOf } from "./invitation-refusal";
+import { useSetMyGroup } from "./use-set-my-group";
 
 // 参加できたのに応答が届かなかったときに起こる失敗。
 const mayHaveJoined = (error: unknown) =>
@@ -115,7 +116,7 @@ function JoinForm({
   accept: ReturnType<typeof useAcceptInvitation>;
   logout: ReactNode;
 }) {
-  const queryClient = useQueryClient();
+  const setMyGroup = useSetMyGroup();
   const navigate = useNavigate();
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string>();
@@ -125,10 +126,6 @@ function JoinForm({
     flushSync(() => setError(message));
     inputRef.current?.focus();
   };
-  const rejectedField = (failure: unknown) =>
-    failure instanceof ApiError
-      ? failure.fields.find((item) => item.path === "displayName")
-      : undefined;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -145,16 +142,11 @@ function JoinForm({
     setError(undefined);
     accept.mutate(parsed.data, {
       onSuccess: async (group) => {
-        // 実行中の読み直しが、参加する前の内容で上書きしないようにする。
-        await queryClient.cancelQueries({ queryKey: ME_QUERY_KEY });
-        queryClient.setQueryData<MeResponse>(
-          ME_QUERY_KEY,
-          (me) => me && { ...me, group },
-        );
+        await setMyGroup(group);
         navigate({ to: "/", replace: true });
       },
       onError: (failure) => {
-        const rejected = rejectedField(failure);
+        const rejected = rejectedField(failure, "displayName");
         if (rejected) showError(rejected.message);
       },
     });
@@ -183,7 +175,7 @@ function JoinForm({
           }}
         />
         <div className="mt-auto pt-8 md:mt-0">
-          {accept.isError && !rejectedField(accept.error) && (
+          {accept.isError && !rejectedField(accept.error, "displayName") && (
             <p role="alert" className="mb-3 text-sm text-danger">
               参加できませんでした。もう一度お試しください
             </p>

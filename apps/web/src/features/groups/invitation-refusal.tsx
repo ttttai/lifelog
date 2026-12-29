@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Screen } from "../../components/screen";
 import { ApiError } from "../../lib/api-client";
+import { GROUP_FULL_MESSAGE } from "./group-full-message";
 
 const messages = {
   invitation_used:
@@ -12,7 +13,7 @@ const messages = {
   invitation_not_found:
     "招待リンクが正しくありません。リンクをもう一度確かめてください",
   already_in_group: "すでにグループに入っているため、参加できません",
-  group_full: "このグループには、すでに2人が参加しています",
+  group_full: GROUP_FULL_MESSAGE,
 };
 
 export type Refusal = keyof typeof messages;

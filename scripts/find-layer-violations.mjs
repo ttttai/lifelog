@@ -149,6 +149,14 @@ function boundaryRule(file, source) {
     return "shared-imports-module";
   }
 
+  if (
+    WEB_SHARED.test(file) &&
+    (isInside(target, "apps/web/src/features") ||
+      isInside(target, "apps/web/src/app"))
+  ) {
+    return "shared-imports-feature";
+  }
+
   if (file.startsWith("packages/domain/") && !isInside(target, DOMAIN)) {
     return "domain-boundary";
   }
@@ -168,6 +176,7 @@ function boundaryRule(file, source) {
 }
 
 const DOMAIN = "packages/domain";
+const WEB_SHARED = /^apps\/web\/src\/(components|lib)\//;
 const LAYERED = /^(packages\/domain|apps\/api\/src)\//;
 const API_APPLICATION = /^apps\/api\/src\/(.*\/)?application\//;
 // 機能と共通コードは、層のフォルダに置く。

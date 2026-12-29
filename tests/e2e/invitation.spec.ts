@@ -1,30 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
+import { clearGroups } from "./clear-groups";
 import { logIn } from "./login";
 
-// 利用者は3人だけで、グループは画面から消せないので、DBを空にしてから始める。
-// ほかのテストの後に1つずつ動かすように、playwright.config.tsで順番を決めている。
-function clearGroups() {
-  execFileSync(
-    "pnpm",
-    [
-      "--filter",
-      "@lifelog/api",
-      "exec",
-      "wrangler",
-      "d1",
-      "execute",
-      "DB",
-      "--local",
-      "--persist-to",
-      ".wrangler/e2e",
-      "--command",
-      "DELETE FROM invitations; DELETE FROM memberships; DELETE FROM groups;",
-    ],
-    { stdio: "pipe", env: { ...process.env, WRANGLER_HIDE_BANNER: "true" } },
-  );
-}
-
+// グループを消すので、ほかのテストの後に1つずつ動かすように、
+// playwright.config.tsで順番を決めている。
 test("招待リンクを開いた人がログインして参加でき、使ったリンクは断られる", async ({
   browser,
   page,

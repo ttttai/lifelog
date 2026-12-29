@@ -1,6 +1,7 @@
 import { MAX_GROUP_MEMBERS } from "./member-color";
 
-export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const INVITATION_TTL_DAYS = 7;
+export const INVITATION_TTL_MS = INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000;
 
 export type InvitationState = {
   expiresAt: Date;
