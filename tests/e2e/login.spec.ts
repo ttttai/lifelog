@@ -7,6 +7,7 @@ test("ログインして、ログアウトするとログイン画面に戻る",
   await ensureGroup(page);
   await expect(page.getByRole("heading", { name: "テストの家" })).toBeVisible();
 
+  await page.getByRole("link", { name: "設定" }).click();
   await page.getByRole("button", { name: "ログアウト" }).click();
   await expect(page.getByText("開発用のログイン")).toBeVisible();
 

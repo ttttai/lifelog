@@ -190,3 +190,150 @@ test.each([
   expect(await res.json()).toEqual({ error: { code: "unauthenticated" } });
   expect(await count("groups")).toBe(0);
 });
+
+const patch = (path: string, cookie: string | undefined, body: unknown) =>
+  send(path, { method: "PATCH", cookie, body });
+const renameMe = (cookie: string, groupId: string, displayName: unknown) =>
+  patch(`/api/groups/${groupId}/members/me`, cookie, { displayName });
+const renameGroup = (cookie: string, groupId: string, name: unknown) =>
+  patch(`/api/groups/${groupId}`, cookie, { name });
+
+// USER2を2人目として入れる。招待はまだないので、DBに直接足す。
+async function createPair() {
+  const group = await createGroup(USER1);
+  const { user } = await me(USER2);
+  await env.DB.prepare(
+    "INSERT INTO memberships (id, group_id, user_id, display_name, color, created_at) VALUES ('0-second', ?, ?, 'はなこ', 'rose', '2999-01-01T00:00:00.000Z')",
+  )
+    .bind(group.id, user.id)
+    .run();
+  return group;
+}
+const names = async () => {
+  const group = (await me(USER1)).group;
+  return [group?.name, ...(group?.members.map((m) => m.displayName) ?? [])];
+};
+
+test("自分の表示名が変わり、相手の表示名は変わらない", async () => {
+  const group = await createPair();
+
+  const res = await renameMe(USER2, group.id, "　はな ");
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual((await me(USER2)).group);
+  expect(await names()).toEqual(["ふたりの家", "たろう", "はな"]);
+});
+
+test("本文でメンバーの番号を指定しても、変わるのは自分だけ", async () => {
+  const group = await createPair();
+
+  await patch(`/api/groups/${group.id}/members/me`, USER2, {
+    displayName: "はな",
+    memberId: group.myMemberId,
+  });
+
+  expect(await names()).toEqual(["ふたりの家", "たろう", "はな"]);
+});
+
+test("相手と同じ表示名にできる", async () => {
+  const group = await createPair();
+
+  const res = await renameMe(USER2, group.id, "たろう");
+
+  expect(res.status).toBe(200);
+  expect(await names()).toEqual(["ふたりの家", "たろう", "たろう"]);
+});
+
+test("同じ名前のまま保存しても成功する", async () => {
+  const group = await createGroup(USER1);
+
+  expect((await renameMe(USER1, group.id, "たろう")).status).toBe(200);
+  expect((await renameGroup(USER1, group.id, "ふたりの家")).status).toBe(200);
+});
+
+test("21文字は断り、前の表示名が残る", async () => {
+  const group = await createPair();
+
+  const res = await renameMe(USER1, group.id, "あ".repeat(21));
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({
+    error: {
+      code: "validation_failed",
+      fields: [
+        {
+          path: "displayName",
+          message: "表示名は20文字以内で入力してください",
+        },
+      ],
+    },
+  });
+  expect(await names()).toEqual(["ふたりの家", "たろう", "はなこ"]);
+});
+
+test("空白だけの表示名は断る", async () => {
+  const group = await createGroup(USER1);
+
+  const res = await renameMe(USER1, group.id, " 　 ");
+
+  expect(res.status).toBe(400);
+  expect(await names()).toEqual(["ふたりの家", "たろう"]);
+});
+
+test("別のグループの番号では404で、何も変わらない", async () => {
+  await createPair();
+  const other = await createGroup("lifelog_local_user=user3%40example.com", {
+    name: "別の家",
+    displayName: "さぶろう",
+  });
+
+  for (const res of [
+    await renameMe(USER1, other.id, "侵入"),
+    await renameGroup(USER1, other.id, "侵入"),
+  ]) {
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: { code: "not_found" } });
+  }
+  expect(await names()).toEqual(["ふたりの家", "たろう", "はなこ"]);
+  const stored = await env.DB.prepare(
+    "SELECT g.name, m.display_name FROM groups g JOIN memberships m ON m.group_id = g.id WHERE g.id = ?",
+  )
+    .bind(other.id)
+    .all();
+  expect(stored.results).toEqual([
+    { name: "別の家", display_name: "さぶろう" },
+  ]);
+});
+
+test("グループ名はどちらのメンバーも変えられる", async () => {
+  const group = await createPair();
+
+  const first = await renameGroup(USER1, group.id, " 一人目の家　");
+  expect(first.status).toBe(200);
+  expect((await names())[0]).toBe("一人目の家");
+
+  const second = await renameGroup(USER2, group.id, "二人目の家");
+  expect(second.status).toBe(200);
+  expect(await second.json()).toEqual((await me(USER2)).group);
+  expect(await names()).toEqual(["二人目の家", "たろう", "はなこ"]);
+});
+
+test("31文字のグループ名は断る", async () => {
+  const group = await createGroup(USER1);
+
+  const res = await renameGroup(USER1, group.id, "あ".repeat(31));
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({
+    error: {
+      code: "validation_failed",
+      fields: [
+        {
+          path: "name",
+          message: "グループ名は30文字以内で入力してください",
+        },
+      ],
+    },
+  });
+  expect((await names())[0]).toBe("ふたりの家");
+});
