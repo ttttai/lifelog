@@ -106,9 +106,9 @@ export function findLayerViolations(root, file) {
   }).visit(program);
 
   // 層のフォルダの外に置くと、どの層のルールもかからない。
-  if (API_MODULES.test(file) && !API_MODULE_LAYER.test(file)) {
+  if (API_GROUPED.test(file) && !API_GROUPED_LAYER.test(file)) {
     // 違反ファイルに@expectを書けるように、最初の文の位置で知らせる。
-    report(program.body[0] ?? program, "module-layer-folder");
+    report(program.body[0] ?? program, "layer-folder");
   }
 
   const forbidsReference =
@@ -141,6 +141,14 @@ function boundaryRule(file, source) {
     return "api-infrastructure";
   }
 
+  // 共通コードが機能を読み込むと、機能どうしがつながってしまう。
+  if (
+    file.startsWith("apps/api/src/shared/") &&
+    isInside(target, "apps/api/src/modules")
+  ) {
+    return "shared-imports-module";
+  }
+
   if (file.startsWith("packages/domain/") && !isInside(target, DOMAIN)) {
     return "domain-boundary";
   }
@@ -162,9 +170,10 @@ function boundaryRule(file, source) {
 const DOMAIN = "packages/domain";
 const LAYERED = /^(packages\/domain|apps\/api\/src)\//;
 const API_APPLICATION = /^apps\/api\/src\/(.*\/)?application\//;
-const API_MODULES = /^apps\/api\/src\/modules\//;
-const API_MODULE_LAYER =
-  /^apps\/api\/src\/modules\/[^/]+\/(presentation|application|infrastructure)\//;
+// 機能と共通コードは、層のフォルダに置く。
+const API_GROUPED = /^apps\/api\/src\/(modules|shared)\//;
+const API_GROUPED_LAYER =
+  /^apps\/api\/src\/(modules\/[^/]+|shared)\/(presentation|application|infrastructure)\//;
 const API_LAYER =
   /^apps\/api\/src\/(.*\/)?(presentation|application|infrastructure)\//;
 // apps/api/srcそのものは、index.tsの読み込みになる。
