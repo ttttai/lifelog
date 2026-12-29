@@ -48,7 +48,7 @@ Workersの型を新しく使い始めるときは、`biome.json`の`deniedGlobal
 
 ### 読み込み先がわかる書き方
 
-次の書き方はBiomeが読み込み先を調べられないので、テスト以外では使えません。
+次の書き方はBiomeが読み込み先を調べられないので使えません。例外は、`packages/domain` と `apps/api/src` 以外のテストだけです。
 
 - `require()`、`import x = require()`
 - 型の位置の `import("...")`
