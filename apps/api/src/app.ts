@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import type { TransactionRepository } from "./modules/account-book/application/transaction-repository";
+import { accountBookRoutes } from "./modules/account-book/presentation/account-book-routes";
 import {
   identifyUser,
   type UserRepository,
@@ -44,6 +46,7 @@ export function createApp(deps: {
   events: EventRepository;
   todos: TodoRepository;
   categories: CategoryRepository;
+  transactions: TransactionRepository;
   clock: Clock;
   localLoginEnabled: boolean;
 }) {
@@ -70,6 +73,7 @@ export function createApp(deps: {
       .route("/api/groups", eventRoutes(deps))
       .route("/api/groups", todoRoutes(deps))
       .route("/api/groups", categoryRoutes(deps))
+      .route("/api/groups", accountBookRoutes(deps))
       .route(
         "/api/invitations",
         invitationRoutes({ ...deps, requireUser: signedIn }),

@@ -3,6 +3,8 @@ import {
   CATEGORY_KINDS,
   MEMBER_COLORS,
   RECURRENCES,
+  SPLIT_METHODS,
+  TRANSACTION_KINDS,
 } from "@lifelog/domain";
 import { sql } from "drizzle-orm";
 import {
@@ -10,6 +12,7 @@ import {
   foreignKey,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   unique,
@@ -180,5 +183,74 @@ export const todos = sqliteTable(
     }),
     index("todos_group_due_date").on(table.groupId, table.dueDate),
     index("todos_group_event").on(table.groupId, table.eventId),
+  ],
+);
+
+// 金額は円の整数で持つ。
+export const transactions = sqliteTable(
+  "transactions",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id),
+    kind: text("kind", { enum: TRANSACTION_KINDS }).notNull(),
+    // 払った人か、受け取った人。
+    memberId: text("member_id").notNull(),
+    categoryId: text("category_id").notNull(),
+    amount: integer("amount").notNull(),
+    date: text("date").notNull(),
+    // 収入はnull。
+    splitMethod: text("split_method", { enum: SPLIT_METHODS }),
+    note: text("note"),
+    // 同じ日の記録を、作った順に並べる。
+    createdAt: text("created_at").notNull(),
+    version: integer("version").notNull().default(1),
+  },
+  (table) => [
+    check("transactions_kind", sql`${table.kind} IN ('expense', 'income')`),
+    check("transactions_amount", sql`${table.amount} > 0`),
+    check(
+      "transactions_split_method",
+      sql`${table.splitMethod} IN ('single', 'half', 'custom')`,
+    ),
+    check(
+      "transactions_split_of_expense",
+      sql`(${table.kind} = 'expense') = (${table.splitMethod} IS NOT NULL)`,
+    ),
+    // 負担額が、グループの番号と組で支出を参照する。
+    unique().on(table.groupId, table.id),
+    foreignKey({
+      columns: [table.groupId, table.memberId],
+      foreignColumns: [memberships.groupId, memberships.id],
+    }),
+    foreignKey({
+      columns: [table.groupId, table.categoryId, table.kind],
+      foreignColumns: [categories.groupId, categories.id, categories.kind],
+    }),
+    index("transactions_group_date").on(table.groupId, table.date),
+  ],
+);
+
+// 支出を、誰がいくら負担したか。
+export const transactionShares = sqliteTable(
+  "transaction_shares",
+  {
+    groupId: text("group_id").notNull(),
+    transactionId: text("transaction_id").notNull(),
+    memberId: text("member_id").notNull(),
+    amount: integer("amount").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.transactionId, table.memberId] }),
+    check("transaction_shares_amount", sql`${table.amount} >= 0`),
+    foreignKey({
+      columns: [table.groupId, table.transactionId],
+      foreignColumns: [transactions.groupId, transactions.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.groupId, table.memberId],
+      foreignColumns: [memberships.groupId, memberships.id],
+    }),
   ],
 );
