@@ -28,6 +28,7 @@ export async function createTransactions(page: Page, drafts: Draft[]) {
     const memberId = group.myMemberId;
     const response = await page.request.post(path, {
       data: {
+        id: crypto.randomUUID(),
         kind,
         date,
         amount,

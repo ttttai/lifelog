@@ -82,7 +82,12 @@ const post = (change: object = {}, db?: D1Database) =>
   send(path(), {
     method: "POST",
     cookie: USER1,
-    body: { ...content(), startMonth: "2027-01", ...change },
+    body: {
+      id: crypto.randomUUID(),
+      ...content(),
+      startMonth: "2027-01",
+      ...change,
+    },
     db,
   });
 const put = (
@@ -247,6 +252,7 @@ test("同じ日の明細は、固定費、支出、収入の順に並ぶ", async
       method: "POST",
       cookie: USER1,
       body: {
+        id: crypto.randomUUID(),
         kind,
         amount: 1,
         date,
@@ -725,7 +731,7 @@ test("保存の関数は、メンバーでない人が払う内容を断り、�
   };
 
   expect(
-    await repository.create(access, { name: "変更", revision }),
+    await repository.create(access, "new", { name: "変更", revision }),
   ).toBeUndefined();
   expect(
     await repository.update(access, rent.id, rent.version, {

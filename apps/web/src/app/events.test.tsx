@@ -209,6 +209,7 @@ test("詳細を開いた日に追加し、保存すると同じ詳細に戻っ�
   expect(within(dialog).getByText("12:00〜13:00・たろう")).toBeInTheDocument();
   expect(sent("POST")).toEqual([
     {
+      id: expect.any(String),
       title: "友人とランチ",
       memberId: "m1",
       categoryId: null,

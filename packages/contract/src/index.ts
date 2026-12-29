@@ -62,6 +62,7 @@ export {
   type AccountBookEntry,
   type AccountBookResponse,
   accountBookResponseSchema,
+  createTransactionRequestSchema,
   type Transaction,
   transactionDraftSchema,
   transactionProblemMessage,
@@ -96,6 +97,7 @@ export {
 } from "./categories";
 export { dateRangeQuerySchema } from "./date-range";
 export {
+  createEventRequestSchema,
   type Event,
   type EventsResponse,
   eventDraftSchema,
@@ -106,6 +108,7 @@ export {
 } from "./events";
 export {
   changeFixedCostRequestSchema,
+  createFixedCostRequestSchema,
   endFixedCostRequestSchema,
   type FixedCost,
   type FixedCostsResponse,
@@ -130,9 +133,11 @@ export {
   previewInvitationRequestSchema,
   previewInvitationResponseSchema,
 } from "./invitations";
+export type { NewRecord } from "./new-record";
 export {
   type CompletedTodosResponse,
   completedTodosResponseSchema,
+  createTodoRequestSchema,
   type Todo,
   type TodosResponse,
   todoCompletionSchema,

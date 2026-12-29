@@ -29,6 +29,8 @@ type Props = {
   loading: ReactNode;
   kindSwitch: KindSwitch;
   eventPicker: EventPickerSlot;
+  /** 保存する記録の番号。画面を開いている間は変わらない。 */
+  takeId: () => string;
   onCancel: () => void;
   onSaved: () => void;
 };
@@ -40,6 +42,7 @@ export function AddTodoScreen({
   loading,
   kindSwitch,
   eventPicker,
+  takeId,
   onCancel,
   onSaved,
 }: Props) {
@@ -67,7 +70,10 @@ export function AddTodoScreen({
           header={(draft) => kindSwitch({ draft, saving })}
           eventPicker={eventPicker}
           onSave={(draft, onError) =>
-            create.mutate(draft, { onSuccess: () => onSaved(), onError })
+            create.mutate(
+              { ...draft, id: takeId() },
+              { onSuccess: () => onSaved(), onError },
+            )
           }
         />
       ) : (

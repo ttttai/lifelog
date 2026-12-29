@@ -8,11 +8,15 @@ export interface FixedCostRepository {
     access: GroupAccess,
     fixedCostId: string,
   ): Promise<FixedCost | undefined>;
-  // メンバーがグループにいないか、カテゴリを選べなければ、何も作らずにundefinedを返す。
+  // idが使われているか、メンバーがグループにいないか、カテゴリを選べなければ、
+  // 何も作らずにundefinedを返す。
   create(
     access: GroupAccess,
+    fixedCostId: string,
     draft: { name: string; revision: RevisionContent },
   ): Promise<FixedCost | undefined>;
+  // ほかのグループが、このidを使っているか。
+  isIdTaken(access: GroupAccess, fixedCostId: string): Promise<boolean>;
   // versionが違うか、メンバーがグループにいないか、カテゴリを選べなければ、何も変えずに
   // undefinedを返す。
   update(
@@ -26,6 +30,8 @@ export interface FixedCostRepository {
       // versionのときの内容にもともと付いているカテゴリなら、trueにする。
       // 非表示でも保存できる。
       keepsCategory: boolean;
+      // trueなら、その月より前の履歴も消す。
+      replacesAll?: boolean;
     },
   ): Promise<FixedCost | undefined>;
   // versionが違えば、何も変えずにundefinedを返す。

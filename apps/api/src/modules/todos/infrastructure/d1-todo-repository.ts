@@ -10,15 +10,19 @@ import {
   isNotNull,
   isNull,
   lt,
+  notExists,
   or,
   type SQL,
   sql,
 } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { Clock } from "../../../shared/application/clock";
-import type { IdGenerator } from "../../../shared/application/id-generator";
 import { memberInGroup } from "../../../shared/infrastructure/group-references";
 import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
+import {
+  isIdInOtherGroup,
+  recordWithId,
+} from "../../../shared/infrastructure/record-id";
 import { events, todos } from "../../../shared/infrastructure/schema";
 import type { TodoRepository } from "../application/todo-repository";
 
@@ -47,7 +51,7 @@ const byDueDate = [
 
 export function createD1TodoRepository(
   db: D1Database,
-  deps: { clock: Clock; ids: IdGenerator },
+  deps: { clock: Clock },
 ): TodoRepository {
   const orm = drizzle(db);
   const byId = (groupId: string, todoId: string) =>
@@ -124,31 +128,42 @@ export function createD1TodoRepository(
       }),
     find: (access, todoId) =>
       withDbErrorLog(FAILED, () => select(byId(access.groupId, todoId)).get()),
-    create: (access, draft) =>
+    create: (access, todoId, draft) =>
       withDbErrorLog(FAILED, async () => {
-        const id = deps.ids.next();
-        const [, created] = await orm.batch([
-          orm.insert(todos).select(
-            orm
-              // 項目の順番がテーブルの定義と違うと、Drizzleがエラーにする。
-              .select({
-                id: sql`${id}`.as("id"),
-                groupId: sql`${access.groupId}`.as("group_id"),
-                eventId: sql`${draft.eventId}`.as("event_id"),
-                memberId: sql`${draft.memberId}`.as("member_id"),
-                title: sql`${draft.title}`.as("title"),
-                dueDate: sql`${draft.dueDate}`.as("due_date"),
-                note: sql`${draft.note}`.as("note"),
-                completedAt: sql`NULL`.as("completed_at"),
-                version: sql`1`.as("version"),
-              })
-              .from(sql`(SELECT 1)`)
-              .where(referencesExist(access.groupId, draft)),
-          ),
-          select(byId(access.groupId, id)),
+        const [inserted, created] = await orm.batch([
+          orm
+            .insert(todos)
+            .select(
+              orm
+                // 項目の順番がテーブルの定義と違うと、Drizzleがエラーにする。
+                .select({
+                  id: sql`${todoId}`.as("id"),
+                  groupId: sql`${access.groupId}`.as("group_id"),
+                  eventId: sql`${draft.eventId}`.as("event_id"),
+                  memberId: sql`${draft.memberId}`.as("member_id"),
+                  title: sql`${draft.title}`.as("title"),
+                  dueDate: sql`${draft.dueDate}`.as("due_date"),
+                  note: sql`${draft.note}`.as("note"),
+                  completedAt: sql`NULL`.as("completed_at"),
+                  version: sql`1`.as("version"),
+                })
+                .from(sql`(SELECT 1)`)
+                .where(
+                  and(
+                    notExists(recordWithId(orm, todos, todoId)),
+                    referencesExist(access.groupId, draft),
+                  ),
+                ),
+            )
+            .returning({ id: todos.id }),
+          select(byId(access.groupId, todoId)),
         ]);
-        return created[0];
+        return inserted.length > 0 ? created[0] : undefined;
       }),
+    isIdTaken: (access, todoId) =>
+      withDbErrorLog(FAILED, () =>
+        isIdInOtherGroup(orm, todos, todoId, access.groupId),
+      ),
     update: (access, todoId, version, draft) =>
       withDbErrorLog(FAILED, async () => {
         const [updated, current] = await orm.batch([

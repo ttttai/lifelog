@@ -4,7 +4,16 @@ import type {
   RevisionContent,
   Share,
 } from "@lifelog/domain";
-import { and, asc, eq, exists, gte, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gte,
+  notExists,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { IdGenerator } from "../../../shared/application/id-generator";
 import {
@@ -12,6 +21,10 @@ import {
   selectableCategory,
 } from "../../../shared/infrastructure/group-references";
 import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
+import {
+  isIdInOtherGroup,
+  recordWithId,
+} from "../../../shared/infrastructure/record-id";
 import {
   categories,
   fixedCostRevisions,
@@ -143,7 +156,6 @@ export function createD1FixedCostRepository(
     where: SQL | undefined,
   ) => {
     const id = deps.ids.next();
-    const isTarget = exists(orm.select().from(fixedCosts).where(where));
     return [
       orm.insert(fixedCostRevisions).select(
         orm
@@ -163,7 +175,7 @@ export function createD1FixedCostRepository(
             dayOfMonth: sql`${revision.dayOfMonth}`.as("day_of_month"),
           })
           .from(sql`(SELECT 1)`)
-          .where(isTarget),
+          .where(exists(orm.select().from(fixedCosts).where(where))),
       ),
       orm.insert(fixedCostShares).select(
         orm
@@ -174,7 +186,15 @@ export function createD1FixedCostRepository(
             amount: sql`value ->> 'amount'`.as("amount"),
           })
           .from(sql`json_each(${JSON.stringify(revision.shares)})`)
-          .where(isTarget),
+          // 内容を足せたときだけ、負担額も足す。
+          .where(
+            exists(
+              orm
+                .select()
+                .from(fixedCostRevisions)
+                .where(eq(fixedCostRevisions.id, id)),
+            ),
+          ),
       ),
     ] as const;
   };
@@ -189,42 +209,64 @@ export function createD1FixedCostRepository(
         const rows = await orm.batch(selects(access.groupId, fixedCostId));
         return toFixedCosts(...rows)[0];
       }),
-    create: (access, { name, revision }) =>
+    create: (access, fixedCostId, { name, revision }) =>
       withDbErrorLog(FAILED, async () => {
         const { groupId } = access;
-        const id = deps.ids.next();
-        const [, , , ...rows] = await orm.batch([
-          orm.insert(fixedCosts).select(
+        // 前からある固定費には必ず履歴があるので、いま作ったものだけに足せる。
+        const justCreated = and(
+          byId(groupId, fixedCostId),
+          notExists(
             orm
-              .select({
-                id: sql`${id}`.as("id"),
-                groupId: sql`${groupId}`.as("group_id"),
-                name: sql`${name}`.as("name"),
-                endMonth: sql`NULL`.as("end_month"),
-                version: sql`1`.as("version"),
-              })
-              .from(sql`(SELECT 1)`)
-              // 書き込みと同じ文に入れて、確認した後に変わらないようにする。
-              .where(
-                and(
-                  exists(memberInGroup(orm, groupId, revision.memberId)),
-                  exists(
-                    selectableCategory(
-                      orm,
-                      groupId,
-                      "expense",
-                      revision.categoryId,
+              .select()
+              .from(fixedCostRevisions)
+              .where(eq(fixedCostRevisions.fixedCostId, fixedCostId)),
+          ),
+        );
+        const [inserted, , , ...rows] = await orm.batch([
+          orm
+            .insert(fixedCosts)
+            .select(
+              orm
+                .select({
+                  id: sql`${fixedCostId}`.as("id"),
+                  groupId: sql`${groupId}`.as("group_id"),
+                  name: sql`${name}`.as("name"),
+                  endMonth: sql`NULL`.as("end_month"),
+                  version: sql`1`.as("version"),
+                })
+                .from(sql`(SELECT 1)`)
+                // 書き込みと同じ文に入れて、確認した後に変わらないようにする。
+                .where(
+                  and(
+                    notExists(recordWithId(orm, fixedCosts, fixedCostId)),
+                    exists(memberInGroup(orm, groupId, revision.memberId)),
+                    exists(
+                      selectableCategory(
+                        orm,
+                        groupId,
+                        "expense",
+                        revision.categoryId,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ),
-          ...insertRevision(groupId, id, revision, byId(groupId, id)),
-          ...selects(groupId, id),
+            )
+            .returning({ id: fixedCosts.id }),
+          ...insertRevision(groupId, fixedCostId, revision, justCreated),
+          ...selects(groupId, fixedCostId),
         ]);
-        return toFixedCosts(...rows)[0];
+        return inserted.length > 0 ? toFixedCosts(...rows)[0] : undefined;
       }),
-    update: (access, fixedCostId, version, { name, revision, keepsCategory }) =>
+    isIdTaken: (access, fixedCostId) =>
+      withDbErrorLog(FAILED, () =>
+        isIdInOtherGroup(orm, fixedCosts, fixedCostId, access.groupId),
+      ),
+    update: (
+      access,
+      fixedCostId,
+      version,
+      { name, revision, keepsCategory, replacesAll },
+    ) =>
       withDbErrorLog(FAILED, async () => {
         const { groupId } = access;
         const sameVersion = and(
@@ -272,7 +314,12 @@ export function createD1FixedCostRepository(
               and(
                 eq(fixedCostRevisions.groupId, groupId),
                 eq(fixedCostRevisions.fixedCostId, fixedCostId),
-                gte(fixedCostRevisions.effectiveMonth, revision.effectiveMonth),
+                replacesAll
+                  ? undefined
+                  : gte(
+                      fixedCostRevisions.effectiveMonth,
+                      revision.effectiveMonth,
+                    ),
                 exists(orm.select().from(fixedCosts).where(writable)),
               ),
             ),

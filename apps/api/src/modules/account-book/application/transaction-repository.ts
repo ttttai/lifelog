@@ -18,12 +18,16 @@ export interface TransactionRepository {
   ): Promise<Transaction | undefined>;
   // 参加した順に返す。
   listMemberIds(access: GroupAccess): Promise<string[]>;
-  // メンバーがグループにいないか、カテゴリを選べなければ、何も作らずにundefinedを返す。
+  // idが使われているか、メンバーがグループにいないか、カテゴリを選べなければ、
+  // 何も作らずにundefinedを返す。
   create(
     access: GroupAccess,
+    transactionId: string,
     draft: TransactionDraft,
     shares: Share[],
   ): Promise<Transaction | undefined>;
+  // ほかのグループが、このidを使っているか。
+  isIdTaken(access: GroupAccess, transactionId: string): Promise<boolean>;
   // versionが違うか、メンバーがグループにいないか、カテゴリを選べなければ、負担額も
   // 含めて何も変えずにundefinedを返す。もともと付いているカテゴリは、非表示でも選べる。
   // draftのkindは、保存済みの種類と同じであること。

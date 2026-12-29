@@ -14,7 +14,6 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { createD1TransactionRepository } from "../src/modules/account-book/infrastructure/d1-transaction-repository";
 import { verifyGroupAccess } from "../src/shared/application/group-access";
 import { createD1MembershipLookup } from "../src/shared/infrastructure/d1-group-access";
-import { randomIdGenerator } from "../src/shared/infrastructure/random-id-generator";
 import { systemClock } from "../src/shared/infrastructure/system-clock";
 import { interruptBefore } from "./interrupt-before";
 import { send } from "./send";
@@ -73,6 +72,7 @@ const path = (rest = "", groupId = group.id) =>
   `/api/groups/${groupId}/transactions${rest}`;
 const single = (memberId: string) => ({ method: "single", memberId });
 const expenseDraft = (change: object = {}) => ({
+  id: crypto.randomUUID(),
   kind: "expense",
   amount: 5000,
   date: "2027-01-22",
@@ -83,6 +83,7 @@ const expenseDraft = (change: object = {}) => ({
   ...change,
 });
 const incomeDraft = (change: object = {}) => ({
+  id: crypto.randomUUID(),
   kind: "income",
   amount: 300_000,
   date: "2027-01-22",
@@ -199,7 +200,6 @@ const interruptAfterRead = (run: () => Promise<unknown>) => {
 const repository = () =>
   createD1TransactionRepository(env.DB, {
     clock: systemClock,
-    ids: randomIdGenerator,
   });
 const accessOfMe = async () => {
   const user = await env.DB.prepare(

@@ -7,6 +7,7 @@ export const apiErrorCodes = [
   "already_in_group",
   "group_full",
   "version_conflict",
+  "id_taken",
   "invitation_not_found",
   "invitation_used",
   "invitation_expired",

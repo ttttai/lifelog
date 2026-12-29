@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import { categorySchema } from "./categories";
 import { checkDraft } from "./check-draft";
+import { newRecordFields } from "./new-record";
 
 /** APIと画面が同じ文言を使う。 */
 export function transactionProblemMessage(
@@ -106,6 +107,17 @@ const check = checkDraft(checkTransaction, transactionProblemMessage);
 
 export const transactionDraftSchema = z
   .discriminatedUnion("kind", [expenseFields, incomeFields], kindError)
+  .transform(check);
+
+export const createTransactionRequestSchema = z
+  .discriminatedUnion(
+    "kind",
+    [
+      expenseFields.extend(newRecordFields),
+      incomeFields.extend(newRecordFields),
+    ],
+    kindError,
+  )
   .transform(check);
 
 export const updateTransactionRequestSchema = z

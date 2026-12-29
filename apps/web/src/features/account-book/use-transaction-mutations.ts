@@ -1,4 +1,5 @@
 import {
+  type NewRecord,
   type Transaction,
   type TransactionDraft,
   transactionSchema,
@@ -54,10 +55,10 @@ async function markDeleted(
 export function useCreateTransaction(groupId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (draft: TransactionDraft) =>
+    mutationFn: (body: NewRecord<TransactionDraft>) =>
       requestJson(transactionsPath(groupId), {
         method: "POST",
-        body: draft,
+        body,
         schema: transactionSchema,
       }),
     onSuccess: (transaction) =>

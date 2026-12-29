@@ -90,6 +90,25 @@ export function remainingShare(
     : undefined;
 }
 
+/**
+ * 選んだ分け方が同じか。書いていないメンバーの負担は0円とみなすので、
+ * 保存した後にメンバーが増えても変わらない。
+ */
+export function hasSameSplit(a: Split, b: Split): boolean {
+  if (a.method === "single") {
+    return b.method === "single" && a.memberId === b.memberId;
+  }
+  if (a.method === "half" || b.method !== "custom") {
+    return a.method === b.method;
+  }
+  const amountIn = (shares: Share[], memberId: string) =>
+    shares.find((share) => share.memberId === memberId)?.amount ?? 0;
+  return [...a.shares, ...b.shares].every(
+    ({ memberId }) =>
+      amountIn(a.shares, memberId) === amountIn(b.shares, memberId),
+  );
+}
+
 /** 保存した分け方と負担額を、splitAmountに渡せる形に戻す。 */
 export function splitFrom(method: SplitMethod, shares: Share[]): Split {
   switch (method) {

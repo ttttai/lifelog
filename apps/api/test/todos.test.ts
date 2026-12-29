@@ -35,6 +35,7 @@ const createEvent = async (cookie = USER1, groupId = group.id) => {
     method: "POST",
     cookie,
     body: {
+      id: crypto.randomUUID(),
       title: "温泉旅行",
       memberId: null,
       categoryId: null,
@@ -61,7 +62,7 @@ const post = (change: object = {}) =>
   send(path(), {
     method: "POST",
     cookie: USER1,
-    body: { ...draft, ...change },
+    body: { id: crypto.randomUUID(), ...draft, ...change },
   });
 const create = async (change: object = {}) => {
   const res = await post(change);

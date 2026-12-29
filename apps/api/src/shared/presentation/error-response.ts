@@ -11,6 +11,7 @@ const statusByCode: Record<ApiErrorCode, ContentfulStatusCode> = {
   already_in_group: 409,
   group_full: 409,
   version_conflict: 409,
+  id_taken: 409,
   invitation_not_found: 404,
   invitation_used: 410,
   invitation_expired: 410,

@@ -34,7 +34,11 @@ const createGroup = async (cookie: string) =>
 const path = (rest = "", groupId = group.id) =>
   `/api/groups/${groupId}/events${rest}`;
 const post = (change: object = {}, cookie = USER1, url = path()) =>
-  send(url, { method: "POST", cookie, body: { ...draft, ...change } });
+  send(url, {
+    method: "POST",
+    cookie,
+    body: { id: crypto.randomUUID(), ...draft, ...change },
+  });
 const create = async (change: object = {}) => {
   const res = await post(change);
   expect(res.status).toBe(201);
@@ -532,7 +536,7 @@ test("項目がなければ、項目ごとの理由を返す", async () => {
     error: { fields: { path: string; message: string }[] };
   }>();
   expect(error.fields.map((field) => field.path).sort()).toEqual(
-    Object.keys(draft).sort(),
+    ["id", ...Object.keys(draft)].sort(),
   );
   expect(error.fields).toContainEqual({
     path: "title",
@@ -622,7 +626,7 @@ test("DBで失敗しても、予定の内容はログに出さない", async () 
   const res = await send(path(), {
     method: "POST",
     cookie: USER1,
-    body: { ...draft, title: "内緒の予定" },
+    body: { id: crypto.randomUUID(), ...draft, title: "内緒の予定" },
     db: failing,
   });
 

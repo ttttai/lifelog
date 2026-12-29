@@ -417,6 +417,7 @@ test("固定費を追加すると、一覧に戻って出る", async () => {
   expect(sections()[0]?.[1]).toMatch(/^家賃住居・毎月31日/);
   expect(sent("POST")).toEqual([
     {
+      id: expect.any(String),
       name: "家賃",
       amount: 98_000,
       categoryId: "housing",

@@ -6,7 +6,7 @@ import { AddTodoScreen } from "../features/todos/add-todo-screen";
 import { EditTodoScreen } from "../features/todos/edit-todo-screen";
 import { hasFailed } from "../lib/query-client";
 import { useToday } from "../lib/use-today";
-import { AddKindSwitch, useAddDraft } from "./add-kind-switch";
+import { AddKindSwitch, useAddDraft, useAddIds } from "./add-kind-switch";
 import { useEventPicker } from "./use-event-picker";
 import { useLeave } from "./use-leave";
 import { withGroup } from "./with-group";
@@ -15,6 +15,7 @@ export const AddTodo = withGroup(function AddTodo({ group }) {
   const { day, event: eventId, member } = useSearch({ from: "/todos/new" });
   const today = useToday();
   const draft = useAddDraft(group, member);
+  const { ids, takeId } = useAddIds("todo");
   const eventPicker = useEventPicker(group);
   const leave = useLeave("/todos");
   // 予定の画面から来たら、その予定に紐づける。
@@ -45,8 +46,11 @@ export const AddTodo = withGroup(function AddTodo({ group }) {
           onRetry={() => event.refetch()}
         />
       }
-      kindSwitch={(current) => <AddKindSwitch kind="todo" {...current} />}
+      kindSwitch={(current) => (
+        <AddKindSwitch kind="todo" ids={ids} {...current} />
+      )}
       eventPicker={eventPicker}
+      takeId={takeId}
       onCancel={leave}
       onSaved={leave}
     />
