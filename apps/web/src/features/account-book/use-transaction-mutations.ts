@@ -52,7 +52,7 @@ async function markDeleted(
   checkGroup(client);
 }
 
-export function useCreateTransaction(groupId: string) {
+export function useCreateTransaction(groupId: string, onCreated?: () => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: NewRecord<TransactionDraft>) =>
@@ -61,8 +61,10 @@ export function useCreateTransaction(groupId: string) {
         body,
         schema: transactionSchema,
       }),
-    onSuccess: (transaction) =>
-      applyChange(client, groupId, transaction.id, transaction),
+    onSuccess: (transaction) => {
+      onCreated?.();
+      return applyChange(client, groupId, transaction.id, transaction);
+    },
     onError: (error) => {
       if (isNotFound(error)) checkGroup(client);
     },

@@ -22,7 +22,7 @@ function AddOfKind({ group, kind }: { group: Group; kind: TransactionKind }) {
   const { day } = useSearch({ from: "/transactions/new" });
   const today = useToday();
   const draft = useAddDraft(group);
-  const { ids, takeId } = useAddIds(kind);
+  const { ids, dropDraft } = useAddIds();
   const categoryPicker = useCategoryPicker(group);
   const leave = useLeave("/", "account-book");
   return (
@@ -35,7 +35,8 @@ function AddOfKind({ group, kind }: { group: Group; kind: TransactionKind }) {
         <AddKindSwitch kind={kind} ids={ids} {...current} />
       )}
       categoryPicker={categoryPicker}
-      takeId={takeId}
+      recordId={ids[kind]}
+      onCreated={dropDraft}
       onCancel={leave}
       onSaved={leave}
     />
