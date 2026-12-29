@@ -19,7 +19,7 @@ export function isIncompleteDate(form: HTMLFormElement, name: string) {
 // 編集の画面では、先にダイアログで伝えるので、ここに来るのは追加のときだけ。
 const failureMessage = (error: unknown) =>
   error instanceof ApiError && error.code === "version_conflict"
-    ? "この記録は、もう保存されていて、ほかの人が変更しました"
+    ? "この記録は、もう保存されていて、いまの入力とは内容が違います。キャンセルして、保存された内容を確かめてください"
     : "保存できませんでした。もう一度お試しください";
 
 type Options<Values, Draft> = {

@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { SegmentedControl } from "../components/ui/segmented-control";
 import type { AddDraft } from "../lib/add-draft";
+import { newId } from "../lib/new-id";
 import { useSession } from "../lib/session";
 
 /** 種類ごとの、追加する記録の番号。 */
@@ -121,7 +122,7 @@ export function useAddDraft(group: Group, member?: string): AddDraft {
 export function useAddIds(kind: AddKind) {
   const { history } = useRouter();
   const handed = useLocation({ select: ({ state }) => state.addIds });
-  const [id] = useState(() => handed?.[kind] ?? crypto.randomUUID());
+  const [id] = useState(() => handed?.[kind] ?? newId());
   const [ids] = useState((): AddIds => ({ ...handed, [kind]: id }));
   return {
     ids,
