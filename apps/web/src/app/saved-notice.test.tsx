@@ -246,6 +246,22 @@ test("1日の詳細に戻ったら、その中に出し、読み上げの対象�
   expect(region().closest("[aria-hidden=true]")).toBeNull();
 });
 
+test("知らせが出ている間に1日の詳細を閉じても、カレンダーの中に出し続ける", async () => {
+  const { user } = renderAt("/?day=2026-10-14");
+  await user.click(
+    await screen.findByRole("link", { name: "＋ この日に追加" }),
+  );
+  await user.type(await screen.findByLabelText("予定名"), "美容院");
+  change("開始日", "2026-10-20");
+  await save(user);
+  await expectNotice("2026年10月20日に保存しました");
+
+  await user.click(button("閉じる"));
+  await closed();
+  await expectNotice("2026年10月20日に保存しました");
+  expect(screen.getByRole("main")).toContainElement(card());
+});
+
 test.each([
   {
     name: "Todo",
@@ -391,6 +407,6 @@ test("別の人がログインしたら、前の人の知らせは残らない",
   await waitFor(() =>
     expect(screen.queryByText(/期限が切れました/)).toBeNull(),
   );
-  await screen.findByRole("table");
+  await screen.findByRole("heading", { level: 1, name: "2026年10月" });
   await expectNoNotice();
 });

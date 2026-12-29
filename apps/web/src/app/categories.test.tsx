@@ -227,6 +227,10 @@ test("1件もなければ、何に使うかを伝え、そこから追加でき�
   expect(names()).toEqual(["旅行"]);
   expect(sent("POST")).toEqual([{ kind: "event", name: "旅行", color: "sky" }]);
   expect(said()).toContain("保存しました");
+  // 見える知らせ。
+  expect(
+    screen.getByText("保存しました", { ignore: "[role=status]" }),
+  ).toBeInTheDocument();
 });
 
 test("追加では、まだ使っていない一番前の色を選んでおき、12色の名前を読み上げる", async () => {

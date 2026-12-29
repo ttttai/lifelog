@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { SegmentedControl } from "../components/ui/segmented-control";
 import type { AddDraft, AddKind } from "../lib/add-draft";
+import { knownMember } from "../lib/member-owner";
 import { newId } from "../lib/new-id";
 import { useSession } from "../lib/session";
 
@@ -99,7 +100,7 @@ export function useAddDraft(group: Group, member?: string): AddDraft {
     transaction,
     transactionDate,
     // 知らないメンバーは、カレンダーと同じく全体として扱う。
-    memberId: group.members.find(({ id }) => id === memberId)?.id ?? null,
+    memberId: knownMember(group, memberId) ?? null,
   };
 }
 
