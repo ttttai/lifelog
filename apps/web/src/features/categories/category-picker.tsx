@@ -10,7 +10,10 @@ import { Sheet } from "../../components/ui/sheet";
 import type { CategoryChoice } from "../../lib/category-choice";
 import { hasFailed } from "../../lib/query-client";
 import { retryWithFocus } from "../../lib/retry-with-focus";
-import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
+import {
+  ignoreOpeningTap,
+  ignoreRepeatedTap,
+} from "../../lib/use-repeated-tap";
 import { CategoryForm } from "./category-form";
 import { newValues } from "./category-form-values";
 import { categoriesQuery } from "./category-queries";
@@ -61,6 +64,8 @@ export function CategoryPicker({
     if (!form) return;
     cameBack.current = true;
     focusSheet(form);
+    // 押したボタンと同じ場所に、色の並びが出てくる。
+    return ignoreOpeningTap(form);
   });
   const [enterChoices] = useState(() => (addButton: HTMLElement | null) => {
     if (!addButton || !cameBack.current) return;
