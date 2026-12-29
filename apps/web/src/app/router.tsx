@@ -8,7 +8,10 @@ import { Loading } from "../components/loading";
 import { InvitePartnerProvider } from "../features/groups/invite-partner";
 import { InvitePartnerScreen } from "../features/groups/invite-partner-screen";
 import { AccountBook } from "./account-book-page";
-import { validateAccountBookSearch } from "./account-book-search";
+import {
+  validateAccountBookSearch,
+  validateEditFixedCostSearch,
+} from "./account-book-search";
 import { AppShell } from "./app-shell";
 import {
   type CalendarSearch,
@@ -20,6 +23,7 @@ import {
 import { AddCategory, Categories, EditCategory } from "./category-routes";
 import { validateCategorySearch } from "./category-search";
 import { AddEvent, EditEvent, EventDetail } from "./event-routes";
+import { AddFixedCost, EditFixedCost } from "./fixed-cost-routes";
 import { focusHeadingOnNavigation } from "./focus-heading";
 import { Home } from "./home";
 import { Invitation } from "./invitation-routes";
@@ -116,6 +120,19 @@ const editTransactionRoute = createRoute({
   component: EditTransaction,
   staticData: subPage,
 });
+const addFixedCostRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/fixed-costs/new",
+  component: AddFixedCost,
+  staticData: subPage,
+});
+const editFixedCostRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/fixed-costs/$fixedCostId/edit",
+  validateSearch: validateEditFixedCostSearch,
+  component: EditFixedCost,
+  staticData: subPage,
+});
 const invitePartnerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/invite-partner",
@@ -190,6 +207,8 @@ export function createAppRouter() {
       accountBookRoute,
       addTransactionRoute,
       editTransactionRoute,
+      addFixedCostRoute,
+      editFixedCostRoute,
       invitePartnerRoute,
       invitationRoute,
       settingsRoute.addChildren([

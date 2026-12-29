@@ -1,0 +1,65 @@
+import {
+  FIRST_DATE,
+  type Group,
+  LAST_DATE,
+  toYearMonth,
+  type YearMonth,
+} from "@lifelog/contract";
+import { useId } from "react";
+import { CancelButton, SaveButton } from "../../components/form-header";
+import { Screen } from "../../components/screen";
+import { SubHeader } from "../../components/sub-header";
+import type { CategoryPickerSlot } from "../../lib/category-choice";
+import { FixedCostForm } from "./fixed-cost-form";
+import { newContent } from "./fixed-cost-form-values";
+import { useCreateFixedCost } from "./use-fixed-cost-mutations";
+
+const MONTHS = {
+  label: "いつから",
+  min: toYearMonth(FIRST_DATE),
+  max: toYearMonth(LAST_DATE),
+};
+
+type Props = {
+  group: Group;
+  thisMonth: YearMonth;
+  categoryPicker: CategoryPickerSlot;
+  onClose: () => void;
+};
+
+export function AddFixedCostScreen({
+  group,
+  thisMonth,
+  categoryPicker,
+  onClose,
+}: Props) {
+  const formId = useId();
+  const create = useCreateFixedCost(group.id);
+
+  return (
+    <Screen className="px-5 pt-1">
+      <SubHeader
+        title="固定費を追加"
+        leading={<CancelButton onCancel={onClose} />}
+        action={
+          <SaveButton
+            form={formId}
+            saving={create.isPending || create.isSuccess}
+          />
+        }
+      />
+      <FixedCostForm
+        id={formId}
+        group={group}
+        initialName=""
+        initialMonth={thisMonth}
+        months={MONTHS}
+        contentAt={() => newContent(group)}
+        categoryPicker={categoryPicker}
+        onSave={(draft, onError) =>
+          create.mutate(draft, { onSuccess: () => onClose(), onError })
+        }
+      />
+    </Screen>
+  );
+}

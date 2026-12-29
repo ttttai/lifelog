@@ -667,3 +667,177 @@ test("カテゴリを押して選び直すのを繰り返し、読み込み直�
   await expect(page).toHaveURL(`/?month=${month}`);
   await remove();
 });
+
+// 固定費だけで使う年。先の月にも出続けるので、テストの終わりに必ず消す。
+const inFixedCostYear = (monthAndDay: string) =>
+  `${test.info().project.name.startsWith("mobile") ? 2085 : 2086}-${monthAndDay}`;
+const FIXED_COSTS_TAB = "/account-book?tab=fixed-costs";
+
+async function pickMonth(page: Page, name: string, month: string) {
+  const [year = "", number = ""] = month.split("-");
+  const selects = page.getByRole("group", { name, exact: true });
+  await selects.getByLabel("年").selectOption(year);
+  await selects.getByLabel("月").selectOption(number);
+}
+
+// 押した後、固定費の書き込みの答えを待つ。
+async function pressAndWait(page: Page, name: string, method: string) {
+  const answered = page.waitForResponse(
+    (response) =>
+      response.request().method() === method &&
+      response.url().includes("/fixed-costs"),
+  );
+  await button(page, name).click();
+  const response = await answered;
+  expect(response.ok()).toBe(true);
+  return response;
+}
+
+test("毎月31日の家賃が、カレンダー、合計、カテゴリ別に入り、途中の月から変えても前の月は変わらない", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  await page.goto(FIXED_COSTS_TAB);
+  await page.getByRole("link", { name: "＋ 固定費を追加" }).click();
+  await expect(heading(page, "固定費を追加")).toBeVisible();
+  await field(page, "名前").fill("家賃");
+  await field(page, "金額").fill("98000");
+  await pickCategory(page, "住居");
+  await field(page, "毎月の日付").selectOption("31日");
+  await choice(page, "負担の分け方", "割り勘").check();
+  await pickMonth(page, "いつから", inFixedCostYear("01"));
+  await pressAndWait(page, "保存", "POST");
+  await expect(page).toHaveURL(FIXED_COSTS_TAB);
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("region", { name: "これから始まる固定費" }),
+  ).toContainText("家賃");
+
+  // カレンダーでは、31日のない月は月末に出る。
+  const summary = page.getByTestId("month-summary");
+  const cell = (name: string) =>
+    page.getByRole("button", { name: new RegExp(`^${name}`) });
+  await page.goto(`/?month=${inFixedCostYear("01")}&view=account-book`);
+  await expect(cell("1月31日")).toContainText("98,000");
+  await button(page, "次の月").click();
+  await expect(cell("2月28日")).toContainText("98,000");
+  await expect(summary).toContainText("支出￥98,000");
+  await choice(page, "表示するメンバー", "はなこ").check();
+  await expect(cell("2月28日")).toContainText("49,000");
+
+  // 4月の詳細から開くと、4月から変える編集になる。
+  await page.goto(`/?month=${inFixedCostYear("04")}&view=account-book`);
+  await cell("4月30日").click();
+  await page.getByRole("dialog").getByRole("link", { name: /家賃/ }).click();
+  await expect(heading(page, "固定費を編集")).toBeVisible();
+  await field(page, "金額").fill("100000");
+  await expect(
+    page.getByText("3月までの金額は￥98,000のまま変わりません"),
+  ).toBeVisible();
+  await pressAndWait(page, "保存", "PUT");
+  await expect(page.getByRole("dialog")).toContainText("￥100,000");
+  await page.keyboard.press("Escape");
+  await expect(cell("4月30日")).toContainText("100,000");
+  await button(page, "前の月").click();
+  await expect(cell("3月31日")).toContainText("98,000");
+
+  await page.goto(`/account-book?month=${inFixedCostYear("03")}`);
+  await expect(main.getByRole("listitem")).toHaveText([/住居.*￥98,000/]);
+  await choice(page, "表示する内容", "固定費").check();
+  await expect(main.getByRole("listitem")).toContainText("4月から￥100,000");
+  await expect(main.getByText("合計 ￥98,000")).toBeVisible();
+
+  // 3月で終わると、4月には出ない。取り消すと、前の変更も戻る。
+  await main.getByRole("link", { name: /家賃/ }).click();
+  await button(page, "この固定費を終了").click();
+  await pickMonth(page, "最後の月", inFixedCostYear("03"));
+  await pressAndWait(page, "終了する", "PUT");
+  await expect(button(page, "終了を取り消す")).toBeFocused();
+  await button(page, "キャンセル").click();
+  await button(page, "次の月").click();
+  await expect(
+    main.getByRole("region", { name: "終了した固定費" }),
+  ).toContainText("年3月まで");
+  await expect(summary).toContainText("支出￥0");
+  await main.getByRole("link", { name: /家賃/ }).click();
+  await pressAndWait(page, "終了を取り消す", "PUT");
+  await button(page, "キャンセル").click();
+  await expect(main.getByText("合計 ￥100,000")).toBeVisible();
+
+  await main.getByRole("link", { name: /家賃/ }).click();
+  await button(page, "固定費を削除").click();
+  await pressAndWait(page, "削除する", "DELETE");
+  await expect(main.getByRole("status")).toHaveText(
+    "この月の固定費はありません",
+  );
+  await expect(summary).toContainText("支出￥0");
+});
+
+test("固定費の一覧とフォームは、幅320pxでも、文字を200%にしても、はみ出さない", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["あ".repeat(20), "W".repeat(20)]);
+  const { group } = await (await page.request.get("/api/me")).json();
+  const { categories } = await (
+    await page.request.get(`/api/groups/${group.id}/categories?kind=expense`)
+  ).json();
+  const path = `/api/groups/${group.id}/fixed-costs`;
+  const created = await page.request.post(path, {
+    data: {
+      name: "W".repeat(100),
+      amount: 99_999_999,
+      categoryId: categories[0].id,
+      memberId: group.myMemberId,
+      split: { method: "half" },
+      dayOfMonth: 31,
+      startMonth: inFixedCostYear("01"),
+    },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = await created.json();
+  await page.setViewportSize({ width: 320, height: 568 });
+  // 横にはみ出した要素と、中身が隠れた選択欄。
+  const measure = () =>
+    page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      outside: [...document.querySelectorAll("main *")]
+        .filter((element) => {
+          const { left, right, width } = element.getBoundingClientRect();
+          return width > 1 && (left < 0 || right > innerWidth);
+        })
+        .map(({ textContent }) => textContent),
+      clipped: [...document.querySelectorAll("select")].filter(
+        (select) => select.scrollWidth > select.clientWidth,
+      ).length,
+    }));
+  const fits = { width: 320, outside: [], clipped: 0 };
+
+  await page.goto(`${FIXED_COSTS_TAB}&month=${inFixedCostYear("01")}`);
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
+  await expect(async () => expect(await measure()).toEqual(fits)).toPass();
+
+  await page.goto(`/fixed-costs/${id}/edit`);
+  await expect(field(page, "金額")).toHaveValue("99,999,999");
+  await field(page, "金額").fill("99999998");
+  await expect(async () => expect(await measure()).toEqual(fits)).toPass();
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await expect(async () => expect(await measure()).toEqual(fits)).toPass();
+
+  await page.request.delete(`${path}/${id}`);
+});
+
+test("PCでは、家計簿の表示の切り替えの名前が省略されない", async ({ page }) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto("/account-book");
+  await expect(async () =>
+    expect(
+      await page
+        .getByRole("main")
+        .locator("header .truncate")
+        .evaluateAll((names) =>
+          names.map((name) => name.scrollWidth <= name.clientWidth),
+        ),
+    ).toEqual(Array(6).fill(true)),
+  ).toPass();
+});

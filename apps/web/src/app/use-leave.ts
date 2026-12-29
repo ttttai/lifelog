@@ -7,10 +7,10 @@ import { calendarMonth } from "./calendar-search";
 
 /**
  * 開く前の画面に戻る。URLを直接開いていたら、homeに移る。
- * viewを渡すと、そのときのカレンダーはその内容になる。日付を渡すと、その月になる。
+ * 家計簿は、固定費を開く。viewを渡すと、そのときのカレンダーはその内容になる。日付を渡すと、その月になる。
  */
 export function useLeave(
-  home: "/" | "/todos" | "/settings/categories" = "/",
+  home: "/" | "/todos" | "/account-book" | "/settings/categories" = "/",
   view?: CalendarView,
 ) {
   const router = useRouter();
@@ -32,6 +32,10 @@ export function useLeave(
         event: undefined,
         ...(home === "/" && { kind: undefined }),
         ...(home === "/todos" && { day: undefined }),
+        ...(home === "/account-book" && {
+          tab: "fixed-costs",
+          from: undefined,
+        }),
         ...(view && { view }),
         ...(date && { month: calendarMonth(date, today) }),
       }),

@@ -2,16 +2,16 @@ import type { Group, SplitMethod } from "@lifelog/contract";
 import { ChoiceField } from "../../components/choice-field";
 import { FieldError, invalidProps } from "../../components/form-row";
 import { MemberField } from "../../components/member-field";
-import type { TransactionInput } from "../../lib/add-draft";
 import { cn } from "../../lib/cn";
 import { selfFirst } from "../../lib/member-owner";
 import { formatYen } from "../../lib/yen";
 import {
   bearerOf,
-  changeShare,
   customShareTexts,
   plannedShares,
-} from "./transaction-form-values";
+  type SplitInput,
+  typedShare,
+} from "./split-values";
 import { useYenInput } from "./use-yen-input";
 
 export const SPLIT_OPTIONS: { value: SplitMethod; label: string }[] = [
@@ -30,10 +30,10 @@ const amountClass =
 type Props = {
   id: string;
   group: Group;
-  values: TransactionInput;
+  values: SplitInput;
   error?: string;
   readOnly: boolean;
-  onChange: (update: (current: TransactionInput) => TransactionInput) => void;
+  onChange: (changed: Partial<SplitInput>) => void;
 };
 
 /** 負担の分け方と、それぞれの負担額。 */
@@ -59,7 +59,7 @@ export function SplitField({
         // 「カスタム」では、入力した欄に理由を付ける。
         error={isCustom ? undefined : error}
         readOnly={readOnly}
-        onChange={(splitMethod) => onChange((v) => ({ ...v, splitMethod }))}
+        onChange={(splitMethod) => onChange({ splitMethod })}
       />
       {values.splitMethod === "single" && (
         <MemberField
@@ -68,7 +68,7 @@ export function SplitField({
           group={group}
           value={bearerOf(values)}
           readOnly={readOnly}
-          onChange={(bearerId) => onChange((v) => ({ ...v, bearerId }))}
+          onChange={(bearerId) => onChange({ bearerId })}
         />
       )}
       <div className="-mx-1 my-1 rounded-[10px] bg-surface px-[14px]">
@@ -80,7 +80,7 @@ export function SplitField({
             error={error}
             readOnly={readOnly}
             onChange={(memberId, amount) =>
-              onChange((v) => changeShare(v, memberId, amount))
+              onChange({ customShare: typedShare(memberId, amount) })
             }
           />
         ) : (
@@ -104,7 +104,7 @@ function PlannedShares({
   values,
 }: {
   members: Group["members"];
-  values: TransactionInput;
+  values: SplitInput;
 }) {
   const shares = plannedShares(
     values,
@@ -137,7 +137,7 @@ function CustomShares({
 }: {
   id: string;
   members: Group["members"];
-  values: TransactionInput;
+  values: SplitInput;
   error?: string;
   readOnly: boolean;
   onChange: (memberId: string, amount: string) => void;

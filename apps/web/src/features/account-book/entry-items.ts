@@ -11,8 +11,12 @@ import { SPLIT_OPTIONS } from "./split-field";
 type Members = Group["members"];
 
 // 参加したばかりの相手は、メンバーを読み直すまで名前がわからないので、省く。
-function splitLabel(
-  { splitMethod, memberId, shares }: AccountBookEntry,
+export function splitLabel(
+  {
+    splitMethod,
+    memberId,
+    shares,
+  }: Pick<AccountBookEntry, "splitMethod" | "memberId" | "shares">,
   members: Members,
 ) {
   const label = SPLIT_OPTIONS.find(({ value }) => value === splitMethod)?.label;
@@ -31,8 +35,8 @@ function toItem(entry: AccountBookEntry, members: Members, member?: string) {
   const person = ownerName(entry.memberId, members);
   return {
     key: `${source.type}:${source.id}`,
-    /** 固定費は、支出と同じ画面では編集できない。 */
-    transactionId: isFixedCost ? undefined : source.id,
+    source,
+    date: entry.date,
     kind,
     title: title || category.name,
     colorClass: categoryColors[category.color].dot,

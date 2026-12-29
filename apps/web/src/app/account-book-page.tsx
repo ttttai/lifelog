@@ -3,8 +3,9 @@ import {
   type Group,
   toYearMonth,
 } from "@lifelog/contract";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { AccountBookScreen } from "../features/account-book/account-book-screen";
+import { fixedCostsQuery } from "../features/account-book/fixed-cost-queries";
 import { useMonthEntries } from "../features/account-book/use-account-book";
 import { categoriesQuery } from "../features/categories/category-queries";
 import { hasFailed } from "../lib/query-client";
@@ -58,7 +59,16 @@ export const AccountBook = withGroup(function AccountBook({ group }) {
     search.category,
     entries,
   );
-  const failures = [entriesQuery, ...unread].filter(hasFailed);
+  const showsFixedCosts = search.tab === "fixed-costs";
+  const costsQuery = useQuery({
+    ...fixedCostsQuery(group.id),
+    enabled: showsFixedCosts,
+  });
+  const failures = [
+    entriesQuery,
+    ...unread,
+    ...(showsFixedCosts ? [costsQuery] : []),
+  ].filter(hasFailed);
 
   return (
     <AccountBookScreen
@@ -71,6 +81,7 @@ export const AccountBook = withGroup(function AccountBook({ group }) {
       category={category}
       findingCategory={unread.length > 0}
       entries={entries}
+      fixedCosts={costsQuery.data?.fixedCosts}
       addDay={dayToAdd(month, today)}
       failure={
         failures.length > 0

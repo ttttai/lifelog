@@ -311,8 +311,9 @@ test.each(["/?day=2027-01-22", "/?view=account-book&day=2027-01-22"])(
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByText("支出 ￥55,101")).toBeInTheDocument();
     expect(dialog.getByText("収入 ￥260,000")).toBeInTheDocument();
-    // 固定費の画面はまだないので、押せない。
-    expect(dialog.queryByRole("link", { name: /駐車場/ })).toBeNull();
+    expect(
+      dialog.getByRole("link", { name: /駐車場/ }).getAttribute("href"),
+    ).toMatch(/^\/fixed-costs\/[^/]+\/edit\?.*from=2027-01/);
     // 行の印は、カテゴリの色にする。
     expect(
       dialog

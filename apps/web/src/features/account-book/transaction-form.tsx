@@ -128,7 +128,7 @@ export function TransactionForm({
             values={values}
             error={errors.split}
             readOnly={readOnly}
-            onChange={(update) => change(update, "split")}
+            onChange={(split) => change((v) => ({ ...v, ...split }), "split")}
           />
         )}
         <NoteField
