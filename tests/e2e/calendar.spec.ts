@@ -741,4 +741,62 @@ test.describe("Todo", () => {
       expect(await positions()).toEqual(scrolled);
     }
   });
+
+  test("保存できない理由を閉じるダブルクリックで、下にあるものを押さない。カレンダーも動かない", async ({
+    page,
+  }) => {
+    const month = inYear("04");
+    const date = `${month}-12`;
+    await openCalendar(page, "2026-12-29T03:00:00Z", `/?month=${month}`);
+    cleanUp = [
+      await createTodos(
+        page,
+        Array.from({ length: 12 }, (_, i) => ({
+          title: `用事${i}`,
+          dueDate: date,
+        })),
+      ),
+    ];
+    await page.reload();
+    await expect(marks(page)).not.toHaveCount(0);
+    const before = await wholeLayout(page);
+    let fail = () => {};
+    await page.route("**/completion", async (route) => {
+      await new Promise<void>((resolve) => {
+        fail = resolve;
+      });
+      await route.abort();
+    });
+    const close = page.getByRole("button", { name: "知らせを閉じる" });
+    const box = page.getByRole("checkbox", { name: "用事0を完了にする" });
+    const press = async () => {
+      const sent = page.waitForRequest("**/completion");
+      await box.click();
+      await sent;
+    };
+
+    // シートの中では、行の上に重なる。
+    await openDay(page, date);
+    await settled(page);
+    await press();
+    fail();
+    await expect(close).toBeVisible();
+    await close.dblclick();
+    await expect(close).toBeHidden();
+    await expect(sheet(page)).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`day=${date}`));
+
+    // シートを閉じていれば、カレンダーの日付の上に重なる。
+    await press();
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toBeHidden();
+    fail();
+    await expect(page.getByRole("alert")).toContainText("「用事0」");
+    await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    expect(await wholeLayout(page)).toEqual(before);
+    await close.dblclick();
+    await expect(close).toBeHidden();
+    await expect(sheet(page)).toBeHidden();
+    expect(await wholeLayout(page)).toEqual(before);
+  });
 });

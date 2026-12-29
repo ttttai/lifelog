@@ -15,9 +15,7 @@ export function useLeave(home: "/" | "/todos" = "/") {
   // 戻るのは後から反映されるので、その間に続けて呼ばれても2つ戻らないようにする。
   const left = useRef(false);
 
-  return (date?: LocalDate) => {
-    if (left.current) return;
-    left.current = true;
+  const leave = (date?: LocalDate) => {
     if (router.history.canGoBack()) {
       router.history.back();
       return;
@@ -33,5 +31,20 @@ export function useLeave(home: "/" | "/todos" = "/") {
       }),
       replace: true,
     });
+  };
+
+  return (date?: LocalDate) => {
+    if (left.current) return;
+    left.current = true;
+    if (!router.history.location.state.pickingEvent) {
+      leave(date);
+      return;
+    }
+    // 保存を待つ間に「進む」で選ぶ画面を開き直していたら、フォームに戻ってから離れる。
+    const stop = router.history.subscribe(() => {
+      stop();
+      leave(date);
+    });
+    router.history.back();
   };
 }

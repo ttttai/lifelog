@@ -1,12 +1,11 @@
 import { isOverdue, type LocalDate, type Todo } from "@lifelog/contract";
-
-export const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+import { compareText } from "../../lib/compare-text";
 
 // APIと同じ順にして、読み直したときに並びが変わらないようにする。
 const byDueDate = (a: Todo, b: Todo) =>
-  compare(a.dueDate ?? "", b.dueDate ?? "") ||
-  compare(a.title, b.title) ||
-  compare(a.id, b.id);
+  compareText(a.dueDate ?? "", b.dueDate ?? "") ||
+  compareText(a.title, b.title) ||
+  compareText(a.id, b.id);
 
 /** 未完了のTodoを、期限切れ、これから、締切なしに分ける。 */
 export function groupOpenTodos(
@@ -27,7 +26,7 @@ export const sortEventTodos = (todos: Todo[]): Todo[] =>
   [...todos].sort(
     (a, b) =>
       Number(a.completedAt !== null) - Number(b.completedAt !== null) ||
-      compare(b.completedAt ?? "", a.completedAt ?? "") ||
+      compareText(b.completedAt ?? "", a.completedAt ?? "") ||
       Number(a.dueDate === null) - Number(b.dueDate === null) ||
       byDueDate(a, b),
   );
