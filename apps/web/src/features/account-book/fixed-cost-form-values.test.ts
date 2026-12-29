@@ -16,8 +16,6 @@ const twice = sampleFixedCost({
     sampleRevision({ amount: 110_000, effectiveMonth: "2028-02" }),
   ],
 });
-const PAST = "始めの月から変えるので、過去の月の金額も変わります";
-
 const notes = (
   cost: typeof rent,
   month: string,
@@ -49,12 +47,25 @@ describe("changeNotes", () => {
         "8月からの￥105,000への変更は、なくなります",
       ],
     ],
-    [rent, "2027-08", ["7月までの金額は￥98,000のまま変わりません"]],
-    [rent, "2027-09", ["8月までの金額は￥105,000のまま変わりません"]],
     [
       rent,
-      "2026-10",
-      [PAST, "2027年8月からの￥105,000への変更は、なくなります"],
+      "2027-08",
+      [
+        "7月までの金額は￥98,000のまま変わりません",
+        "8月からの￥105,000への変更は、置き換わります",
+      ],
+    ],
+    // 前の月の金額が1つでなければ、金額を書かない。
+    [rent, "2027-09", ["8月までの金額は変わりません"]],
+    [twice, "2028-03", ["2月までの金額は変わりません"]],
+    [
+      twice,
+      "2027-08",
+      [
+        "7月までの金額は￥98,000のまま変わりません",
+        "8月からの￥105,000への変更は、置き換わります",
+        "2028年2月からの￥110,000への変更は、なくなります",
+      ],
     ],
     [
       twice,
@@ -64,8 +75,49 @@ describe("changeNotes", () => {
         "8月以降の変更は、なくなります",
       ],
     ],
-  ])("変わらない月と、なくなる変更を書く %#", (cost, month, expected) => {
-    expect(notes(cost, month)).toEqual(expected);
+    [
+      rent,
+      "2026-10",
+      [
+        "2027年8月からの￥105,000への変更は、なくなります",
+        "2026年10月から変えるので、過去の月の記録も変わります",
+      ],
+    ],
+    [
+      rent,
+      "2026-11",
+      [
+        "10月までの金額は￥98,000のまま変わりません",
+        "2027年8月からの￥105,000への変更は、なくなります",
+        "2026年11月から変えるので、過去の月の記録も変わります",
+      ],
+    ],
+  ])(
+    "変わらない月、なくなる変更、過去の月の順に書く %#",
+    (cost, month, expected) => {
+      expect(notes(cost, month)).toEqual(expected);
+    },
+  );
+
+  test("日付だけを変えても、過去の月の記録が変わることを書く", () => {
+    const [first] = rent.revisions;
+    expect(
+      changeNotes({
+        cost: { ...rent, revisions: first ? [first] : [] },
+        month: "2026-10",
+        content: {
+          ...contentAt(rent, "2026-10", sampleGroup),
+          dayOfMonth: 5,
+        },
+        thisMonth: "2027-01",
+        group: sampleGroup,
+      }),
+    ).toEqual([
+      {
+        text: "2026年10月から変えるので、過去の月の記録も変わります",
+        warning: true,
+      },
+    ]);
   });
 
   test("始めの月から変えても、過去の月がなければ書かない", () => {
@@ -75,7 +127,7 @@ describe("changeNotes", () => {
     expect(notes(next, "2027-01")).toEqual([]);
   });
 
-  test("なくなる変更で金額が変わらないなら、金額を書かない", () => {
+  test("なくなる変更や置き換わる変更で金額が変わらないなら、金額を書かない", () => {
     const moved = sampleFixedCost({
       revisions: [
         sampleRevision({ effectiveMonth: "2027-01" }),
@@ -83,6 +135,10 @@ describe("changeNotes", () => {
       ],
     });
     expect(notes(moved, "2027-01")).toEqual(["8月からの変更は、なくなります"]);
+    expect(notes(moved, "2027-08")).toEqual([
+      "7月までの金額は￥1,000のまま変わりません",
+      "8月からの変更は、置き換わります",
+    ]);
   });
 
   test("その月の内容のままなら、名前だけの変更なので何も書かない", () => {
@@ -104,7 +160,7 @@ describe("changeNotes", () => {
 
   test("金額を消した途中でも、変わらない月を書く", () => {
     expect(notes(rent, "2027-09", { amount: "" })).toEqual([
-      "8月までの金額は￥105,000のまま変わりません",
+      "8月までの金額は変わりません",
     ]);
   });
 });

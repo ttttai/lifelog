@@ -1,7 +1,6 @@
 import {
+  endableMonths,
   type FixedCost,
-  LAST_DATE,
-  toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
 import { useRef, useState } from "react";
@@ -24,9 +23,8 @@ type Props = {
 
 /** 最後の月を選んで終了するか、終了を取り消す。 */
 export function EndFixedCost({ cost, thisMonth, pending, onChange }: Props) {
-  const { name, endMonth, revisions } = cost;
-  const last = toYearMonth(LAST_DATE);
-  const range = { min: revisions[0]?.effectiveMonth ?? last, max: last };
+  const { name, endMonth } = cost;
+  const range = endableMonths(cost);
   // 選んでいる間だけある。
   const [month, setMonth] = useState<YearMonth>();
   const [failed, setFailed] = useState(false);

@@ -39,7 +39,7 @@ export function MonthField({
   return (
     <FormRow label={label} wraps>
       <fieldset
-        className="ml-auto flex gap-3"
+        className="ml-auto flex min-w-0 flex-wrap justify-end gap-x-3"
         aria-disabled={readOnly || undefined}
       >
         <legend className="sr-only">{label}</legend>

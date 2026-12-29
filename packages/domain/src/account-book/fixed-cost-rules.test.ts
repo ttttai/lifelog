@@ -1,9 +1,11 @@
 import { expect, test } from "vitest";
 import {
+  changeableMonths,
   checkFixedCost,
   checkFixedCostChange,
   checkFixedCostEnd,
   effectiveMonthProblem,
+  endableMonths,
   endMonthProblem,
   type FixedCostContent,
 } from "./fixed-cost-rules";
@@ -83,6 +85,14 @@ test("変える月は、始まる月から終わる月までにする", () => {
     { effectiveMonth: "2027-02" },
     { effectiveMonth: "2027-04" },
   ];
+  expect(changeableMonths({ endMonth: null, revisions })).toEqual({
+    min: "2027-02",
+    max: "2099-12",
+  });
+  expect(changeableMonths({ endMonth: "2027-05", revisions })).toEqual({
+    min: "2027-02",
+    max: "2027-05",
+  });
   const problem = (month: string, endMonth: string | null) =>
     effectiveMonthProblem({ endMonth, revisions }, month);
 
@@ -98,6 +108,10 @@ test("終わる月は、始まる月以降にする", () => {
     { effectiveMonth: "2027-02" },
     { effectiveMonth: "2027-04" },
   ];
+  expect(endableMonths({ revisions })).toEqual({
+    min: "2027-02",
+    max: "2099-12",
+  });
   expect(endMonthProblem({ revisions }, "2027-01")).toBe("before_start");
   expect(endMonthProblem({ revisions }, "2027-02")).toBeUndefined();
   expect(endMonthProblem({ revisions }, null)).toBeUndefined();
