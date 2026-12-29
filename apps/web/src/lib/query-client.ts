@@ -28,11 +28,23 @@ export function createQueryClient() {
       client.invalidateQueries({ queryKey: ME_QUERY_KEY });
     }
   };
+  let expired = false;
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
         // 自分の情報の401で取り直すと、繰り返しになる。
         if (query.queryKey[0] !== ME_QUERY_KEY[0]) checkSession(error);
+        else if (isUnauthenticated(error)) expired = true;
+      },
+      onSuccess: (_, query) => {
+        if (query.queryKey[0] !== ME_QUERY_KEY[0] || !expired) return;
+        // 同じ人がログインし直したので、切れている間に失敗したものを読み直す。
+        // 切れていないときにも読み直すと、401を返し続けるものがあれば止まらなくなる。
+        expired = false;
+        void client.refetchQueries({
+          type: "active",
+          predicate: ({ state }) => state.status === "error",
+        });
       },
     }),
     mutationCache: new MutationCache({ onError: checkSession }),

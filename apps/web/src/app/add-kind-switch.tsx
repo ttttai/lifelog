@@ -1,13 +1,17 @@
 import type { Group } from "@lifelog/contract";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import {
+  type HistoryState,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 import { useState } from "react";
 import { SegmentedControl } from "../components/ui/segmented-control";
 import type { AddDraft } from "../lib/add-draft";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
-    /** 追加の画面に、最初に入れておくもの。 */
-    addDraft?: Partial<AddDraft>;
+    /** 追加の画面に、最初に入れておくもの。authorIdは、入れた人のメンバーのid。 */
+    addDraft?: Partial<AddDraft> & { authorId: string };
     /** 切り替えて開いた。フォーカスを、見出しではなく切り替えに置く。 */
     switchedKind?: true;
   }
@@ -20,7 +24,12 @@ const KINDS = [
   { value: "income", label: "収入", to: "/transactions/new" },
 ] as const;
 
+// 履歴は別の人がログインしても残るので、自分が入れたものだけを使う。
+const ownDraft = ({ addDraft }: HistoryState, { myMemberId }: Group) =>
+  addDraft?.authorId === myMemberId ? addDraft : undefined;
+
 type Props = {
+  group: Group;
   kind: (typeof KINDS)[number]["value"];
   /** 今の種類にある入力だけ。 */
   draft: Partial<AddDraft>;
@@ -28,7 +37,7 @@ type Props = {
 };
 
 /** 追加するものの切り替え。戻るボタンで切り替えをたどらないように、履歴は置き換える。 */
-export function AddKindSwitch({ kind, draft, saving }: Props) {
+export function AddKindSwitch({ group, kind, draft, saving }: Props) {
   const navigate = useNavigate();
   const switched = useLocation({ select: ({ state }) => state.switchedKind });
   // 押した切り替えは画面ごと作り直されるので、最初に描いたときに一度だけ移す。
@@ -58,9 +67,13 @@ export function AddKindSwitch({ kind, draft, saving }: Props) {
               kind:
                 value === "expense" || value === "income" ? value : undefined,
             }),
-            state: ({ addDraft }) => ({
+            state: (state) => ({
               // 切り替えた先にはない項目も、戻したときのために残す。
-              addDraft: { ...addDraft, ...draft },
+              addDraft: {
+                ...ownDraft(state, group),
+                ...draft,
+                authorId: group.myMemberId,
+              },
               switchedKind: true,
             }),
             replace: true,
@@ -79,7 +92,7 @@ export function useAddDraft(group: Group, member?: string): AddDraft {
     category = null,
     transaction,
     transactionDate,
-  } = useLocation({ select: ({ state }) => state.addDraft }) ?? {};
+  } = useLocation({ select: ({ state }) => ownDraft(state, group) }) ?? {};
   return {
     title,
     category,

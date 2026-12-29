@@ -1,9 +1,9 @@
 import { meResponseSchema } from "@lifelog/contract";
-import { focusManager, useQuery } from "@tanstack/react-query";
+import { focusManager, QueryObserver, useQuery } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { requestJson } from "../lib/api-client";
-import { apiError, offline, stubSession } from "../test-api";
+import { apiError, json, offline, stubSession } from "../test-api";
 import { renderWithSession } from "../test-render";
 import { AuthGate } from "./auth-gate";
 
@@ -11,13 +11,18 @@ afterEach(() => {
   focusManager.setFocused(undefined);
 });
 
+const groupQuery = {
+  queryKey: ["group"],
+  queryFn: () => requestJson("/api/group", { schema: meResponseSchema }),
+};
+
 function GroupData() {
-  const { data } = useQuery({
-    queryKey: ["group"],
-    queryFn: () => requestJson("/api/group", { schema: meResponseSchema }),
-  });
+  const { data } = useQuery(groupQuery);
   return <p>中身{data?.user.email}</p>;
 }
+
+const loginButton = (email = "user1@example.com") =>
+  screen.findByRole("button", { name: new RegExp(email) });
 
 const refocus = () =>
   act(async () => {
@@ -25,7 +30,7 @@ const refocus = () =>
     focusManager.setFocused(true);
   });
 
-test("使っている途中で401が返ったら、ログイン画面に戻る", async () => {
+test("使っている途中で401が返ったら、画面を残したまま、ログイン画面を重ねる", async () => {
   const { session, routes } = stubSession("user1@example.com");
   routes["GET /api/group"] = () => {
     session.email = undefined;
@@ -40,7 +45,12 @@ test("使っている途中で401が返ったら、ログイン画面に戻る",
   expect(
     await screen.findByRole("button", { name: /user1@example\.com/ }),
   ).toBeVisible();
-  expect(screen.queryByText("中身")).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("dialog", { name: "LifeLog" }),
+  ).toHaveAccessibleDescription(
+    "ログインの期限が切れました。入力中の内容は残っています",
+  );
+  expect(screen.getByText("中身").closest("[inert]")).not.toBeNull();
 });
 
 test("切れた後に別の利用者でログインしても、前の人のデータは残らない", async () => {
@@ -99,4 +109,74 @@ test("ログイン画面のままウィンドウに戻っても、読み込み�
 
   expect(screen.queryByText("読み込み中…")).not.toBeInTheDocument();
   expect(meCalls()).toBe(before);
+});
+
+test("ログインした後に自分の情報を読めなければ、誰なのかわからないので、画面を出さない", async () => {
+  const { session, routes } = stubSession("user1@example.com");
+  const loadMe = routes["GET /api/me"] ?? offline;
+  const { user } = renderWithSession(<AuthGate>中身</AuthGate>);
+  await screen.findByText("中身");
+  session.email = undefined;
+  await refocus();
+  const button = await loginButton();
+
+  routes["GET /api/me"] = offline;
+  await user.click(button);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "ログインできませんでした",
+  );
+  expect(screen.getByText("中身").closest("[inert]")).not.toBeNull();
+
+  routes["GET /api/me"] = loadMe;
+  // jsdomではどこを押しても同じ場所になるので、ダブルタップの2回目にならないようにする。
+  window.dispatchEvent(new MouseEvent("click"));
+  await user.click(await loginButton());
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  expect(screen.getByText("中身").closest("[inert]")).toBeNull();
+});
+
+test("切れた後に、ログインする人の一覧を読めなければ、もう一度試せる", async () => {
+  const { session, routes } = stubSession("user1@example.com");
+  const users = routes["GET /api/local-login/users"] ?? offline;
+  const { user } = renderWithSession(<AuthGate>中身</AuthGate>);
+  await screen.findByText("中身");
+  routes["GET /api/local-login/users"] = offline;
+  session.email = undefined;
+  await refocus();
+  const retry = await screen.findByRole("button", { name: "もう一度試す" });
+
+  routes["GET /api/local-login/users"] = users;
+  await user.click(retry);
+
+  expect(await loginButton()).toBeVisible();
+});
+
+test("切れている間に失敗した読み込みは、別のタブで同じ人がログインしても読み直す", async () => {
+  const { session, routes } = stubSession("user1@example.com");
+  routes["GET /api/group"] = () =>
+    session.email
+      ? json({ user: { id: "g", email: "読めた" }, group: null })
+      : apiError("unauthenticated", 401);
+  const { current } = renderWithSession(
+    <AuthGate>
+      <button type="button">開いている画面</button>
+    </AuthGate>,
+  );
+  await screen.findByText("開いている画面");
+  session.email = undefined;
+  const { client } = current;
+  const observer = client && new QueryObserver(client, groupQuery);
+  const stop = observer?.subscribe(() => {});
+  await loginButton();
+
+  session.email = "user1@example.com";
+  await refocus();
+
+  await waitFor(() =>
+    expect(observer?.getCurrentResult().data?.user.email).toBe("読めた"),
+  );
+  stop?.();
 });

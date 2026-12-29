@@ -3,14 +3,14 @@ import { cn } from "../lib/cn";
 import { Screen } from "./screen";
 import { Button } from "./ui/button";
 
-const MESSAGE = "サーバーにつながりません";
+export const CONNECTION_FAILED = "サーバーにつながりません";
 const RETRY = "もう一度試す";
 export const RETRYING = "もう一度読み込んでいます";
 
 export function LoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <Screen className="items-center justify-center gap-4">
-      <p role="alert">{MESSAGE}</p>
+      <p role="alert">{CONNECTION_FAILED}</p>
       <Button onClick={onRetry}>{RETRY}</Button>
     </Screen>
   );
@@ -59,7 +59,7 @@ export function LoadErrorNotice({
       )}
     >
       {/* 同じ文のままだと、もう一度失敗しても読み上げられない。 */}
-      <p role="alert">{retrying ? RETRYING : MESSAGE}</p>
+      <p role="alert">{retrying ? RETRYING : CONNECTION_FAILED}</p>
       <RetryButton
         retrying={retrying}
         onRetry={onRetry}
