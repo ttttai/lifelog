@@ -1,4 +1,9 @@
-import { type Group, hourInJapan, type LocalDate } from "@lifelog/contract";
+import {
+  type Event,
+  type Group,
+  hourInJapan,
+  type LocalDate,
+} from "@lifelog/contract";
 import { useId, useRef } from "react";
 import { ConflictDialog } from "../../components/conflict-dialog";
 import { CancelButton, SaveButton } from "../../components/form-header";
@@ -22,6 +27,7 @@ type Props = {
   onChange: () => void;
   /** 予定の日付がわかっていれば渡す。 */
   onClose: (startDate?: LocalDate) => void;
+  onSaved: (event: Event) => void;
 };
 
 export function EditEventScreen({
@@ -30,6 +36,7 @@ export function EditEventScreen({
   categoryPicker,
   onChange,
   onClose,
+  onSaved,
 }: Props) {
   const formId = useId();
   const query = useEvent(group.id, eventId);
@@ -80,7 +87,7 @@ export function EditEventScreen({
             update.mutate(
               { ...draft, version: opened.version },
               {
-                onSuccess: ({ startDate }) => onClose(startDate),
+                onSuccess: (event) => onSaved(event),
                 onError: (error) => handleSaveError(error, onError),
               },
             )

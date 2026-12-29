@@ -9,6 +9,7 @@ import { useToday } from "../lib/use-today";
 import { AddKindSwitch, useAddDraft, useAddIds } from "./add-kind-switch";
 import { useEventPicker } from "./use-event-picker";
 import { useLeave } from "./use-leave";
+import { useNotifySaved } from "./use-notify-saved";
 import { withGroup } from "./with-group";
 
 export const AddTodo = withGroup(function AddTodo({ group }) {
@@ -18,6 +19,7 @@ export const AddTodo = withGroup(function AddTodo({ group }) {
   const { ids, dropDraft } = useAddIds();
   const eventPicker = useEventPicker(group);
   const leave = useLeave("/todos");
+  const notifySaved = useNotifySaved(group);
   // 予定の画面から来たら、その予定に紐づける。
   const event = useEvent(group.id, eventId);
   const isReady = eventId === undefined || event.data !== undefined;
@@ -53,7 +55,9 @@ export const AddTodo = withGroup(function AddTodo({ group }) {
       recordId={ids.todo}
       onCreated={dropDraft}
       onCancel={leave}
-      onSaved={leave}
+      onSaved={(todo) =>
+        leave(undefined, () => notifySaved({ kind: "todo", todo, isNew: true }))
+      }
     />
   );
 });
@@ -62,6 +66,7 @@ export const EditTodo = withGroup(function EditTodo({ group }) {
   const { todoId } = useParams({ from: "/todos/$todoId/edit" });
   const eventPicker = useEventPicker(group);
   const leave = useLeave("/todos");
+  const notifySaved = useNotifySaved(group);
   return (
     <EditTodoScreen
       key={todoId}
@@ -69,6 +74,11 @@ export const EditTodo = withGroup(function EditTodo({ group }) {
       todoId={todoId}
       eventPicker={eventPicker}
       onClose={leave}
+      onSaved={(todo) =>
+        leave(undefined, () =>
+          notifySaved({ kind: "todo", todo, isNew: false }),
+        )
+      }
     />
   );
 });

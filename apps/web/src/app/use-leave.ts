@@ -19,6 +19,7 @@ export function useLeaveLabel(home: "/" | "/account-book") {
 
 /**
  * 開く前の画面に戻る。URLを直接開いていたら、homeに移る。
+ * onArriveは、戻った先のURLに変わったときに呼ぶ。
  * 家計簿は、固定費を開く。viewを渡すと、そのときのカレンダーはその内容になる。日付を渡すと、その月になる。
  */
 export function useLeave(
@@ -31,7 +32,13 @@ export function useLeave(
   // 戻るのは後から反映されるので、その間に続けて呼ばれても2つ戻らないようにする。
   const left = useRef(false);
 
-  const leave = (date?: LocalDate) => {
+  const leave = (date?: LocalDate, onArrive?: () => void) => {
+    if (onArrive) {
+      const stop = router.history.subscribe(() => {
+        stop();
+        onArrive();
+      });
+    }
     if (router.history.canGoBack()) {
       router.history.back();
       return;
@@ -55,18 +62,19 @@ export function useLeave(
     });
   };
 
-  return (date?: LocalDate) => {
+  return (date?: LocalDate, onArrive?: () => void) => {
     if (left.current) return;
     left.current = true;
     const sheet = router.history.location.state.formSheet;
     if (!sheet) {
-      leave(date);
+      leave(date, onArrive);
       return;
     }
     // 保存を待つ間に「進む」で選ぶ画面を開き直していたら、フォームに戻ってから離れる。
     const stop = router.history.subscribe(() => {
       stop();
-      leave(date);
+      // 知らせている途中に登録すると、その場で呼ばれてしまう。
+      queueMicrotask(() => leave(date, onArrive));
     });
     router.history.go(-sheet.depth);
   };

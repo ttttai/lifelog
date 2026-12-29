@@ -490,7 +490,9 @@ test("紐づける予定を直接開いて読み込めなければ、試し直�
   const get = routes[`GET ${EVENTS}/trip`] ?? offline;
   routes[`GET ${EVENTS}/trip`] = offline;
   await heading("追加");
-  expect(screen.getByRole("status")).toHaveTextContent("読み込み中…");
+  expect(
+    within(screen.getByRole("main")).getByRole("status"),
+  ).toHaveTextContent("読み込み中…");
   await skipRetries();
   routes[`GET ${EVENTS}/trip`] = get;
   await user.click(await screen.findByRole("button", { name: "もう一度試す" }));

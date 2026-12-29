@@ -38,7 +38,9 @@ const travel = (delta: number) =>
     window.history.go(delta);
     await popped;
   });
-const notice = () => screen.queryByText("保存しました");
+// 見える知らせ。読み上げる文は、別に置いてある。
+const notice = () =>
+  screen.queryByText("保存しました", { ignore: "[role=status]" });
 
 async function saveGroupName() {
   const view = renderAt("/settings");
@@ -181,7 +183,7 @@ test("表示名を保存すると設定に戻って伝え、どの画面も新�
 
   // jsdomにはAnimationEventがないので、Reactは接頭辞の付いた名前で待つ。
   fireEvent(
-    screen.getByText("保存しました"),
+    notice() as HTMLElement,
     new Event("webkitAnimationEnd", { bubbles: true }),
   );
   expect(screen.queryByText("保存しました")).not.toBeInTheDocument();

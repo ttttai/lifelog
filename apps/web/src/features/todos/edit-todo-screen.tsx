@@ -1,4 +1,4 @@
-import type { Group } from "@lifelog/contract";
+import type { Group, Todo } from "@lifelog/contract";
 import { Link } from "@tanstack/react-router";
 import { useId, useRef } from "react";
 import { ConflictDialog } from "../../components/conflict-dialog";
@@ -24,9 +24,16 @@ type Props = {
   todoId: string;
   eventPicker: EventPickerSlot;
   onClose: () => void;
+  onSaved: (todo: Todo) => void;
 };
 
-export function EditTodoScreen({ group, todoId, eventPicker, onClose }: Props) {
+export function EditTodoScreen({
+  group,
+  todoId,
+  eventPicker,
+  onClose,
+  onSaved,
+}: Props) {
   const formId = useId();
   const query = useTodo(group.id, todoId);
   const update = useUpdateTodo(group.id, todoId);
@@ -84,7 +91,7 @@ export function EditTodoScreen({ group, todoId, eventPicker, onClose }: Props) {
               update.mutate(
                 { ...draft, version: opened.version },
                 {
-                  onSuccess: () => onClose(),
+                  onSuccess: (todo) => onSaved(todo),
                   onError: (error) => handleSaveError(error, onError),
                 },
               )

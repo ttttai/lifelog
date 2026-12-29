@@ -3,7 +3,6 @@ import { useMe } from "../features/auth/use-me";
 import { DisplayNameScreen } from "../features/groups/display-name-screen";
 import { GroupNameScreen } from "../features/groups/group-name-screen";
 import { MembersScreen } from "../features/groups/members-screen";
-import { SavedNoticeProvider } from "../features/groups/saved-notice";
 import { SettingsScreen } from "../features/groups/settings-screen";
 import { LogoutSection } from "./logout-section";
 import { withGroup } from "./with-group";
@@ -13,11 +12,7 @@ export function SettingsLayout() {
   const me = useMe();
   if (!me.data) return null;
   if (!me.data.group) return <Navigate to="/" replace />;
-  return (
-    <SavedNoticeProvider>
-      <Outlet />
-    </SavedNoticeProvider>
-  );
+  return <Outlet />;
 }
 
 export function Settings() {
