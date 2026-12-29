@@ -200,6 +200,22 @@ test("長い一覧では、端に持っていくと画面が動き、印の外�
   await expect(shown(page)).toHaveText(moved);
 });
 
+test("矢印キーで画面の外まで動かしても、行が見える", async ({ page }) => {
+  await page.setViewportSize({
+    width: page.viewportSize()?.width ?? 375,
+    height: 480,
+  });
+  const names = Array.from({ length: 12 }, (_, index) => own(`行${index}`));
+  const [first = ""] = names;
+  await openList(page, names);
+  await handle(page, first).focus();
+  for (let index = 1; index < names.length; index++) {
+    await page.keyboard.press("ArrowDown");
+    await expect(handle(page, first)).toBeInViewport({ ratio: 1 });
+  }
+  await expect(shown(page)).toHaveText([...names.slice(1), first]);
+});
+
 test("長い名前は折り返し、幅320pxでも横にはみ出さない", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const names = ["あ".repeat(20), "W".repeat(20)];

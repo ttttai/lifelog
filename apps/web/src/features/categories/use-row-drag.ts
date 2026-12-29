@@ -24,9 +24,11 @@ type Drag<Row> = {
 
 /** 印を持って、行を上下に動かす。離すとonDropを、やめるとonCancelを呼ぶ。 */
 export function useRowDrag<Row>({
+  onStart,
   onDrop,
   onCancel,
 }: {
+  onStart: () => void;
   onDrop: (rows: Row[], from: number, to: number) => void;
   onCancel: () => void;
 }) {
@@ -50,6 +52,7 @@ export function useRowDrag<Row>({
     if (!own || !first || !last) return;
 
     active.current = true;
+    onStart();
     const { pointerId } = event;
     const [startY, startScroll] = [event.clientY, window.scrollY];
     let y = startY;

@@ -14,6 +14,7 @@ import {
   json,
   offline,
   sampleCategory,
+  sampleEvent,
   sampleGroup,
   stubSession,
 } from "../test-api";
@@ -268,6 +269,26 @@ test("保存を待たずにカレンダーへ移っても、済んだら予定�
   await waitFor(() => expect(eventReads()).toBeGreaterThan(before));
 });
 
+test("保存を待たずに開いていた予定へ戻っても、済んだらその予定を読み直す", async () => {
+  window.history.pushState(null, "", "/events/e1");
+  const { user, routes, fetch } = renderAt(`${LIST}/trip`);
+  const path = "/api/groups/g1/events/e1";
+  routes[`GET ${path}`] = () => json(sampleEvent({ id: "e1" }));
+  routes[`GET ${path}/todos`] = () => json({ todos: [] });
+  const reads = () => fetch.mock.calls.filter(([url]) => url === path).length;
+  await user.type(await screen.findByLabelText("名前"), "2");
+  const finish = hold(routes, `PUT ${CATEGORIES}/trip`);
+  await user.click(button("保存"));
+  act(() => window.history.back());
+  await heading("予定");
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  const before = reads();
+  expect(before).toBeGreaterThan(0);
+  await finish();
+
+  await waitFor(() => expect(reads()).toBeGreaterThan(before));
+});
+
 test("並び替えの答えを待つ間に追加しても、追い越して送らない", async () => {
   const { user, routes, sent, server } = renderAt(LIST);
   await openList();
@@ -443,6 +464,42 @@ test("非表示にできなければ、元に戻して理由を出し、フォ�
   await vi.advanceTimersByTimeAsync(1000);
   await user.click(button("習い事を表示する"));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("保存の前に始まった読み込みが後から届いても、保存した内容は戻らない", async () => {
+  const { user, routes, server } = renderAt(LIST);
+  await openList();
+  const before = json({ categories: server.categories });
+  let answerRead = () => {};
+  routes[`GET ${CATEGORIES}`] = () =>
+    new Promise((resolve) => {
+      answerRead = () => resolve(before);
+    });
+  await refocusWindow();
+  const finishTrip = hold(routes, `PUT ${CATEGORIES}/trip/visibility`);
+  // 次の変更を待たせておくと、1つ目の後には読み直さない。
+  hold(routes, `PUT ${CATEGORIES}/work/visibility`);
+  await user.click(button("旅行を非表示にする"));
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  await user.click(button("仕事を非表示にする"));
+  await finishTrip();
+  await act(async () => {
+    answerRead();
+    await vi.advanceTimersByTimeAsync(100);
+  });
+
+  expect(names()).toEqual(["通院", "*旅行", "*仕事", "*習い事"]);
+});
+
+test("グループから外れていたら、一覧での変更でもわかり、最初の画面に移る", async () => {
+  const { user, routes, session } = renderAt(LIST);
+  await openList();
+  routes[`PUT ${CATEGORIES}/trip/visibility`] = () =>
+    apiError("not_found", 404);
+  session.group = null;
+  await user.click(button("旅行を非表示にする"));
+
+  expect(await heading("はじめの設定")).toBeVisible();
 });
 
 test("ダブルタップの2回目では、同じ場所に来た次のカテゴリを押さない", async () => {
@@ -633,6 +690,10 @@ test("印を持って動かすと、行が指に付いて動き、ほかの行�
 test.each([
   ["Escape", () => fireEvent.keyDown(document.body, { key: "Escape" })],
   ["操作の取り消し", () => pointer("Cancel", 185)],
+  [
+    "指を追えなくなったとき",
+    () => fireEvent.lostPointerCapture(handle("旅行"), { pointerId: 1 }),
+  ],
 ])("動かしている間の%sでは、元に戻して送らない", async (_, cancel) => {
   const { sent } = renderAt(LIST);
   await openList();
@@ -647,6 +708,75 @@ test.each([
   expect(names()).toEqual(["旅行", "仕事", "通院", "*習い事"]);
   await vi.advanceTimersByTimeAsync(100);
   expect(sent("PUT")).toEqual([]);
+
+  // 同じ文のままだと、もう一度やめたことが読み上げられない。
+  pointer("Down", 125);
+  expect(said()).toBe("");
+  cancel();
+  expect(said()).toBe("並び替えをやめました");
+});
+
+test.each([
+  ["右クリック", { button: 2, isPrimary: true }],
+  ["2本目の指", { button: 0, isPrimary: false }],
+])("%sでは動かない", async (_, init) => {
+  renderAt(LIST);
+  await openList();
+  stubRows();
+  fireEvent.pointerDown(handle("旅行"), {
+    pointerId: 1,
+    clientY: 125,
+    ...init,
+  });
+  pointer("Move", 185);
+
+  expect(shifts()).toEqual(["", "", "", ""]);
+});
+
+test("動かしている間は、ほかの印も矢印キーも使えない", async () => {
+  const { sent } = renderAt(LIST);
+  await openList();
+  stubRows();
+  pointer("Down", 125);
+  pointer("Move", 185);
+  const during = shifts();
+  // 指で動かしている間のマウスも、isPrimaryになる。
+  const mouse = { pointerId: 9, isPrimary: true, button: 0 };
+  fireEvent.pointerDown(handle("通院"), { ...mouse, clientY: 225 });
+  fireEvent.pointerMove(handle("通院"), { ...mouse, clientY: 125 });
+  fireEvent.keyDown(handle("旅行"), { key: "ArrowDown" });
+  await act(() => vi.advanceTimersByTimeAsync(100));
+
+  expect(shifts()).toEqual(during);
+  expect(sent("PUT")).toEqual([]);
+  expect(said()).toBe("");
+});
+
+test("動かしている間に画面を離れると、行を追うのをやめる", async () => {
+  // 偽の時計のせいでコマが進まないことがあるので、1コマずつ進める。
+  let frames: FrameRequestCallback[] = [];
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((frame) =>
+    frames.push(frame),
+  );
+  const nextFrame = () => {
+    const current = frames;
+    frames = [];
+    act(() => {
+      for (const frame of current) frame(0);
+    });
+  };
+  renderAt(LIST);
+  await openList();
+  stubRows();
+  pointer("Down", 125);
+  pointer("Move", 185);
+  nextFrame();
+  expect(frames).toHaveLength(1);
+
+  fireEvent.click(await link("戻る"));
+  await heading("設定");
+  nextFrame();
+  expect(frames).toHaveLength(0);
 });
 
 test("動かしている間に相手の追加を読み込んでも、行は動かず、離すと知らせる", async () => {
