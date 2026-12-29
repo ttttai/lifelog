@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import { useMe } from "../features/auth/use-me";
 import { cn } from "../lib/cn";
 
-// 画面を作る段階で項目を足す。スマホでは「追加」が真ん中になるように並べる。
+// 画面を作る段階で項目を足す。
 const items = [
   {
     to: "/",
@@ -14,12 +14,21 @@ const items = [
     icon: "M3 5H19V20H3ZM3 9H19M7 2V6M15 2V6",
   },
   {
+    to: "/todos",
+    label: "Todo",
+    exact: false,
+    icon: "M3 3H19V19H3ZM8 11L10 13L14 9",
+  },
+  {
     to: "/settings",
     label: "設定",
     exact: false,
     icon: "M4 7H13M17 7H19M4 16H6M10 16H19M17 7A2 2 0 1 1 13 7A2 2 0 1 1 17 7M10 16A2 2 0 1 1 6 16A2 2 0 1 1 10 16",
   },
 ] as const;
+
+// スマホの「追加」の位置。項目がそろうと真ん中になる。
+const ADD_INDEX = 2;
 
 export function AppShell() {
   const group = useMe().data?.group;
@@ -61,7 +70,7 @@ export function AppShell() {
             <AddItem day={day} className="max-md:hidden" />
             {items.map(({ to, label, exact, icon }, index) => (
               <Fragment key={to}>
-                {index === items.length / 2 && (
+                {index === ADD_INDEX && (
                   <AddItem day={day} className="md:hidden" />
                 )}
                 <li className="flex-1 md:flex-none">

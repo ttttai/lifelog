@@ -1,4 +1,4 @@
-import type { Tone } from "./event-items";
+import type { Tone } from "../../lib/member-owner";
 
 // Tailwindが拾えるように、クラス名は組み立てずに書く。
 export const barClasses: Record<Tone, string> = {

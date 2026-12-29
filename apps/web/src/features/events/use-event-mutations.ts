@@ -10,14 +10,9 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { z } from "zod";
-import { requestJson } from "../../lib/api-client";
-import {
-  checkGroup,
-  eventKey,
-  eventPath,
-  isNotFound,
-  monthsKey,
-} from "./event-queries";
+import { isNotFound, requestJson } from "../../lib/api-client";
+import { checkGroup } from "../../lib/query-client";
+import { eventKey, eventPath, monthsKey } from "./event-queries";
 
 // 予定は月をまたぎ、繰り返すこともあるので、読み込み済みのすべての月を直す。
 // どの日に出るかは画面で計算するので、かからない月に入れても何も出ない。

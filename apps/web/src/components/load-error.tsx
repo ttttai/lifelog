@@ -38,9 +38,18 @@ export function RetryButton({
 }
 
 /** 表示中の内容を残したまま、位置の基準になる親の下の方に重ねて出す。 */
-export function LoadErrorNotice({ retrying, onRetry }: RetryProps) {
+export function LoadErrorNotice({
+  retrying,
+  onRetry,
+  className,
+}: RetryProps & { className?: string }) {
   return (
-    <div className="absolute inset-x-3 bottom-3 mx-auto flex max-w-[380px] items-center justify-between gap-2 rounded-xl border border-line bg-white py-2 pr-2 pl-4 text-sm shadow-lg">
+    <div
+      className={cn(
+        "absolute inset-x-3 bottom-3 mx-auto flex max-w-[380px] items-center justify-between gap-2 rounded-xl border border-line bg-white py-2 pr-2 pl-4 text-sm shadow-lg",
+        className,
+      )}
+    >
       {/* 同じ文のままだと、もう一度失敗しても読み上げられない。 */}
       <p role="alert">{retrying ? RETRYING : MESSAGE}</p>
       <RetryButton retrying={retrying} onRetry={onRetry} className="shrink-0" />

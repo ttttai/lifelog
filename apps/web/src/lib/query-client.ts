@@ -1,10 +1,25 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { ApiError } from "./api-client";
 
 export const ME_QUERY_KEY = ["me"];
 
 export const isUnauthenticated = (error: unknown) =>
   error instanceof ApiError && error.status === 401;
+
+/** グループから外れていれば、自分の情報を読み直して画面を切り替える。 */
+export const checkGroup = (client: QueryClient) =>
+  void client.invalidateQueries({ queryKey: ME_QUERY_KEY });
+
+/** 読み込めなかったか。試し直している間も、押したボタンが消えないようにtrueのままにする。
+    画面を開く前の、先読みの失敗は数えない。 */
+export const hasFailed = (
+  query: Pick<UseQueryResult, "isError" | "isPending" | "isFetchedAfterMount">,
+) => query.isError || (query.isPending && query.isFetchedAfterMount);
 
 export function createQueryClient() {
   // ログインが切れていたら自分の情報を取り直し、ログイン画面に切り替える。

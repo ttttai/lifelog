@@ -9,7 +9,8 @@ const screens = [
   // ログインした人にだけ出るもので確かめる。
   { path: "/", find: homeHeading },
   { path: "/settings/members", find: heading("メンバーと招待") },
-  { path: "/todos", find: heading("ページが見つかりません") },
+  { path: "/todos", find: heading("Todo") },
+  { path: "/unknown", find: heading("ページが見つかりません") },
 ];
 
 for (const { path, find } of screens) {

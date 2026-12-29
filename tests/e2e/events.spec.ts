@@ -227,8 +227,8 @@ test("メニューは、見た目と同じ順にTabで移れる", async ({ page 
   const links = page.getByRole("navigation").getByRole("link");
   const names =
     test.info().project.name === "mobile"
-      ? ["カレンダー", "追加", "設定"]
-      : ["追加", "カレンダー", "設定"];
+      ? ["カレンダー", "Todo", "追加", "設定"]
+      : ["追加", "カレンダー", "Todo", "設定"];
   await expect(links).toHaveText(names);
 
   await links.first().focus();
