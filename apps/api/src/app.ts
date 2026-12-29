@@ -21,6 +21,8 @@ import {
 } from "./modules/groups/presentation/invitation-routes";
 import type { DatabasePing } from "./modules/health/application/check-health";
 import { healthRoutes } from "./modules/health/presentation/routes";
+import type { TodoRepository } from "./modules/todos/application/todo-repository";
+import { todoRoutes } from "./modules/todos/presentation/todo-routes";
 import type { Clock } from "./shared/application/clock";
 import type { MembershipLookup } from "./shared/application/group-access";
 import {
@@ -38,6 +40,7 @@ export function createApp(deps: {
   invitations: InvitationRepository;
   invitationTokens: InvitationTokens;
   events: EventRepository;
+  todos: TodoRepository;
   clock: Clock;
   localLoginEnabled: boolean;
 }) {
@@ -62,6 +65,7 @@ export function createApp(deps: {
       .route("/api/groups", groupRoutes(deps))
       .route("/api/groups", groupInvitationRoutes(deps))
       .route("/api/groups", eventRoutes(deps))
+      .route("/api/groups", todoRoutes(deps))
       .route(
         "/api/invitations",
         invitationRoutes({ ...deps, requireUser: signedIn }),

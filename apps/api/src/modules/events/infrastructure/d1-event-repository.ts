@@ -13,7 +13,11 @@ import {
 import { drizzle } from "drizzle-orm/d1";
 import type { IdGenerator } from "../../../shared/application/id-generator";
 import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
-import { events, memberships } from "../../../shared/infrastructure/schema";
+import {
+  events,
+  memberships,
+  todos,
+} from "../../../shared/infrastructure/schema";
 import type { EventRepository } from "../application/event-repository";
 
 const FAILED = "予定の読み書きに失敗しました";
@@ -128,10 +132,24 @@ export function createD1EventRepository(
       ),
     delete: (access, eventId) =>
       withDbErrorLog(FAILED, async () => {
-        const { meta } = await orm
-          .delete(events)
-          .where(byId(access.groupId, eventId));
-        return meta.changes > 0;
+        // Todoは残し、紐づけだけを外す。片方だけ終わらないように、1回にまとめる。
+        // 編集中のTodoを保存できるように、Todoのversionは増やさない。
+        const [, deleted] = await orm.batch([
+          orm
+            .update(todos)
+            .set({ eventId: null })
+            .where(
+              and(
+                eq(todos.groupId, access.groupId),
+                eq(todos.eventId, eventId),
+              ),
+            ),
+          orm
+            .delete(events)
+            .where(byId(access.groupId, eventId))
+            .returning({ id: events.id }),
+        ]);
+        return deleted.length > 0;
       }),
   };
 }

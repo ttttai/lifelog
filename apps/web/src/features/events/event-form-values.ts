@@ -4,7 +4,7 @@ import {
   type Event,
   type EventDraft,
   eventDraftSchema,
-  isEventDate,
+  isCalendarDate,
   LAST_DATE,
   type LocalDate,
   type Recurrence,
@@ -110,9 +110,9 @@ export function changeStartDate(
   startDate: string,
 ): EventFormValues {
   // 年を打っている途中は「0002-01-24」のような値になる。
-  if (!isEventDate(startDate)) return { ...values, startDate };
+  if (!isCalendarDate(startDate)) return { ...values, startDate };
   const { anchorDate, endDate } = values;
-  if (!anchorDate || !isEventDate(endDate) || endDate < anchorDate) {
+  if (!anchorDate || !isCalendarDate(endDate) || endDate < anchorDate) {
     return { ...values, startDate, anchorDate: startDate };
   }
   const moved = addDays(startDate, daysBetween(anchorDate, endDate));
@@ -127,7 +127,7 @@ export const changeEndDate = (
 ): EventFormValues => ({
   ...values,
   endDate,
-  anchorDate: isEventDate(values.startDate) ? values.startDate : "",
+  anchorDate: isCalendarDate(values.startDate) ? values.startDate : "",
 });
 
 export function changeStartTime(

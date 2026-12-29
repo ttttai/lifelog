@@ -1,10 +1,5 @@
-import { describe, expect, test } from "vitest";
-import {
-  checkEvent,
-  type EventDraft,
-  isEventRange,
-  isLocalDate,
-} from "./event-rules";
+import { expect, test } from "vitest";
+import { checkEvent, type EventDraft } from "./event-rules";
 
 const draft: EventDraft = {
   title: "温泉旅行",
@@ -166,38 +161,5 @@ test("繰り返さない予定の繰り返しの終了日は捨てる", () => {
   expect(checkEvent({ ...draft, recurrenceUntil: "1999-12-31" })).toEqual({
     ok: true,
     value: draft,
-  });
-});
-
-describe("isLocalDate", () => {
-  test.each(["2027-01-31", "2028-02-29"])("%sは日付", (value) => {
-    expect(isLocalDate(value)).toBe(true);
-  });
-
-  test.each([
-    "2027-02-29",
-    "2027-04-31",
-    "2027-13-01",
-    "2027-1-1",
-    "2027-01-01T00:00:00Z",
-    "",
-  ])("「%s」は日付ではない", (value) => {
-    expect(isLocalDate(value)).toBe(false);
-  });
-});
-
-describe("isEventRange", () => {
-  test.each([
-    ["2027-01-01", "2027-01-01"],
-    ["2027-01-01", "2027-04-10"],
-  ])("%sから%sまでは読める", (from, to) => {
-    expect(isEventRange(from, to)).toBe(true);
-  });
-
-  test.each([
-    ["2027-01-01", "2027-04-11"],
-    ["2027-01-02", "2027-01-01"],
-  ])("%sから%sまでは読めない", (from, to) => {
-    expect(isEventRange(from, to)).toBe(false);
   });
 });

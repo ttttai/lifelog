@@ -3,15 +3,13 @@ import {
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_MAX_DAYS,
   EVENT_NOTE_MAX_LENGTH,
-  EVENT_RANGE_MAX_DAYS,
   EVENT_TITLE_MAX_LENGTH,
   type EventDraft,
   type EventProblem,
-  isEventRange,
-  isLocalDate,
   RECURRENCES,
 } from "@lifelog/domain";
 import { z } from "zod";
+import { checkDraft } from "./check-draft";
 
 const labels: Record<keyof EventDraft, string> = {
   title: "予定名",
@@ -75,19 +73,7 @@ const draftFields = z.object({
   recurrenceUntil: text("recurrenceUntil", "invalid_date").nullable(),
 });
 
-// 画面と同じ規則で確かめ、整えた値にする。
-function check<T extends EventDraft>(input: T, context: z.RefinementCtx) {
-  const result = checkEvent(input);
-  if (result.ok) return { ...input, ...result.value };
-  for (const { path, reason } of result.errors) {
-    context.addIssue({
-      code: "custom",
-      path: [path],
-      message: eventProblemMessage(path, reason),
-    });
-  }
-  return z.NEVER;
-}
+const check = checkDraft(checkEvent, eventProblemMessage);
 
 export const eventDraftSchema = draftFields.transform(check);
 
@@ -105,20 +91,3 @@ export type Event = z.infer<typeof eventSchema>;
 export const eventsResponseSchema = z.object({ events: z.array(eventSchema) });
 
 export type EventsResponse = z.infer<typeof eventsResponseSchema>;
-
-const queryDate = (name: string) => {
-  const error = `${name}を正しく指定してください`;
-  return z.string({ error }).refine(isLocalDate, { error });
-};
-
-export const eventsQuerySchema = z
-  .object({ from: queryDate("開始日"), to: queryDate("終了日") })
-  .refine(
-    // 日付そのものの誤りは、それぞれの項目で知らせる。
-    ({ from, to }) =>
-      !isLocalDate(from) || !isLocalDate(to) || isEventRange(from, to),
-    {
-      path: ["to"],
-      error: `期間は開始日から${EVENT_RANGE_MAX_DAYS}日以内で指定してください`,
-    },
-  );
