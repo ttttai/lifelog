@@ -5,14 +5,12 @@ import {
   type FixedCostDraft,
   fixedCostDraftSchema,
   type Group,
-  LAST_DATE,
   revisionAt,
-  splitAmount,
-  toYearMonth,
+  revisionOf,
   type YearMonth,
 } from "@lifelog/contract";
 import type { CategoryChoice } from "../../lib/category-choice";
-import { shortMonthLabel } from "../../lib/date-label";
+import { monthLabel, shortMonthLabel } from "../../lib/date-label";
 import { selfFirst } from "../../lib/member-owner";
 import type { ParsedDraft } from "../../lib/parse-draft";
 import { formatYen, parseYen } from "../../lib/yen";
@@ -45,17 +43,6 @@ export const newContent = (group: Group): FixedCostContentInput => ({
   category: null,
   dayOfMonth: 1,
 });
-
-type MonthRange = { min: YearMonth; max: YearMonth };
-
-/** 保存済みの固定費を変えられる、最初と最後の月。 */
-export const changeableMonths = ({
-  endMonth,
-  revisions,
-}: FixedCost): MonthRange => {
-  const max = endMonth ?? toYearMonth(LAST_DATE);
-  return { min: revisions[0]?.effectiveMonth ?? max, max };
-};
 
 /** その月の内容を、入力の形にしたもの。 */
 export function contentAt(
@@ -91,14 +78,13 @@ function changesContent(
     group,
   );
   if (checked.errors) return true;
-  const { draft } = checked;
-  const shares = splitAmount({
-    amount: draft.amount,
-    // 余る1円を負担する人がAPIと同じになるように、参加した順で渡す。
-    memberIds: group.members.map(({ id }) => id),
-    split: draft.split,
-  });
-  if (!shares) return true;
+  // 余る1円を負担する人がAPIと同じになるように、参加した順で渡す。
+  const next = revisionOf(
+    checked.draft,
+    month,
+    group.members.map(({ id }) => id),
+  );
+  if (!next) return true;
   return changesRevisions(
     {
       ...cost,
@@ -107,18 +93,15 @@ function changesContent(
         splitMethod: split.method,
       })),
     },
-    {
-      ...draft,
-      effectiveMonth: month,
-      splitMethod: draft.split.method,
-      shares,
-    },
+    next,
   );
 }
 
+type Revision = FixedCost["revisions"][number];
+
 export type ChangeNote = { text: string; warning: boolean };
 
-/** 選んだ月から変えたときに、変わらない月と、なくなる変更。 */
+/** 選んだ月から変えたときに起きること。変わらない月、なくなる変更、変わる過去の月の順にする。 */
 export function changeNotes({
   cost,
   month,
@@ -135,34 +118,45 @@ export function changeNotes({
   // 名前だけの変更では、どの月の内容も変わらない。
   if (!changesContent(cost, month, content, group)) return [];
   const notes: ChangeNote[] = [];
-
-  const lastMonth = addMonths(month, -1);
-  const before = revisionAt(cost, lastMonth);
-  if (before) {
-    const until = shortMonthLabel(lastMonth, month);
-    const amount = formatYen(before.amount);
-    notes.push({
-      text: `${until}までの金額は${amount}のまま変わりません`,
-      warning: false,
-    });
-  } else if (month < thisMonth) {
-    notes.push({
-      text: "始めの月から変えるので、過去の月の金額も変わります",
-      warning: true,
-    });
-  }
-
+  const earlier = cost.revisions.filter(
+    ({ effectiveMonth }) => effectiveMonth < month,
+  );
   const [next, ...others] = cost.revisions.filter(
     ({ effectiveMonth }) => effectiveMonth > month,
   );
-  if (next) {
-    const from = shortMonthLabel(next.effectiveMonth, month);
-    const changesAmount = next.amount !== revisionAt(cost, month)?.amount;
+  const current = revisionAt(cost, month);
+  const before = earlier.at(-1);
+  // 金額が同じ変更には、金額を書かない。
+  const changeLabel = (
+    { effectiveMonth, amount }: Revision,
+    previous: Revision | undefined,
+  ) =>
+    `${shortMonthLabel(effectiveMonth, month)}からの${amount === previous?.amount ? "" : `${formatYen(amount)}への`}変更`;
+
+  if (before) {
+    const until = shortMonthLabel(addMonths(month, -1), month);
+    const isSame = earlier.every(({ amount }) => amount === before.amount);
     notes.push({
-      text:
-        others.length > 0
-          ? `${from}以降の変更は、なくなります`
-          : `${from}からの${changesAmount ? `${formatYen(next.amount)}への` : ""}変更は、なくなります`,
+      text: `${until}までの金額は${isSame ? `${formatYen(before.amount)}のまま` : ""}変わりません`,
+      warning: false,
+    });
+    if (current?.effectiveMonth === month) {
+      notes.push({
+        text: `${changeLabel(current, before)}は、置き換わります`,
+        warning: true,
+      });
+    }
+  }
+  if (next) {
+    const lost =
+      others.length > 0
+        ? `${shortMonthLabel(next.effectiveMonth, month)}以降の変更`
+        : changeLabel(next, current);
+    notes.push({ text: `${lost}は、なくなります`, warning: true });
+  }
+  if (month < thisMonth) {
+    notes.push({
+      text: `${monthLabel(month)}から変えるので、過去の月の記録も変わります`,
       warning: true,
     });
   }

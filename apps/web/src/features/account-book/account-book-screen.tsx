@@ -5,6 +5,7 @@ import {
   type Group,
   type LocalDate,
   totalsOf,
+  toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
 import { Link } from "@tanstack/react-router";
@@ -146,6 +147,7 @@ export function AccountBookScreen({
           <FixedCostList
             costs={fixedCosts}
             month={month}
+            thisMonth={toYearMonth(today)}
             members={members}
             member={member}
             failed={failure !== undefined}

@@ -1,8 +1,10 @@
 export {
+  changeableMonths,
   checkFixedCost,
   checkFixedCostChange,
   checkFixedCostEnd,
   effectiveMonthProblem,
+  endableMonths,
   endMonthProblem,
   FIXED_COST_NAME_MAX_LENGTH,
   type FixedCostChange,
@@ -21,6 +23,7 @@ export {
   fixedCostEntries,
   type RevisionContent,
   revisionAt,
+  revisionOf,
   sortByDate,
 } from "./account-book/fixed-costs";
 export {

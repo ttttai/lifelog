@@ -303,6 +303,7 @@ const skipRetries = () => act(() => vi.advanceTimersByTimeAsync(10_000));
 const EFFECTIVE = "いつから変えるか";
 const STAYS = /のまま変わりません/;
 const LOST = /なくなります/;
+const MOVED = /変える月を/;
 
 test("固定費は、表示中の月に入るもの、これから始まるもの、終了したものに分けて出す", async () => {
   const { user } = renderAt("/account-book", {
@@ -521,13 +522,13 @@ test("ほかの月と同じ金額を入れても、入力は残る", async () =>
   expect(field("金額")).toHaveValue("105,000");
 });
 
-test("始めの月から変えると、過去の月も変わることを書く", async () => {
+test("過去の月から変えると、過去の記録も変わることを書く", async () => {
   await openEdit(rent);
-  pickMonth(EFFECTIVE, "2026-10");
-  change("金額", "97000");
+  pickMonth(EFFECTIVE, "2026-11");
+  change("毎月の日付", "5");
   expect(
-    screen.getByText("始めの月から変えるので、過去の月の金額も変わります"),
-  ).toBeInTheDocument();
+    screen.getByText("2026年11月から変えるので、過去の月の記録も変わります"),
+  ).toHaveClass("text-danger");
 });
 
 test.each([
@@ -539,6 +540,33 @@ test.each([
   await openEdit(cost, { from });
   expect(monthOf(EFFECTIVE)).toBe(month);
 });
+
+test.each([
+  ["先の月に入るもの", raised, "2027-09", "2027年9月", "105,000"],
+  ["先の月でまだ始まっていないもの", phone, "2027-02", "2027年4月", "3,000"],
+  [
+    "先の月で終了したもの",
+    { ...raised, endMonth: "2027-08" },
+    "2027-10",
+    "2027年8月",
+    "105,000",
+  ],
+  ["今月のもの", raised, "2027-01", "2027年1月", "98,000"],
+  ["過去の月のもの", raised, "2026-11", "2027年1月", "98,000"],
+])(
+  "一覧から開いた編集の最初の月: %s",
+  async (_, cost, month, selected, amount) => {
+    const { user } = renderAt(`${TAB}&month=${month}`, { initial: [cost] });
+    const row = await screen.findByRole("link", {
+      name: new RegExp(cost.name),
+    });
+    expect(row).toHaveTextContent(`￥${amount}`);
+    await user.click(row);
+    await heading("固定費を編集");
+    expect(await screen.findByLabelText("金額")).toHaveValue(amount);
+    expect(monthOf(EFFECTIVE)).toBe(selected);
+  },
+);
 
 test("非表示のカテゴリは、選んだ月の内容にあるときだけ選べる", async () => {
   const moved = sampleFixedCost({
@@ -624,11 +652,20 @@ test("最後の月を選んで終了し、入力を残したまま、続けて�
 test("選んでいた月より前で終了すると、変える月は最後の月になる", async () => {
   const { user } = await openEdit(raised);
   pickMonth(EFFECTIVE, "2027-09");
+  expect(screen.queryByText(MOVED)).toBeNull();
   await user.click(button("この固定費を終了"));
+  pickMonth("最後の月", "2027-03");
   await user.click(button("終了する"));
-  await screen.findByText("2027年1月で終了");
-  expect(monthOf(EFFECTIVE)).toBe("2027年1月");
+  await screen.findByText("2027年3月で終了");
+  expect(monthOf(EFFECTIVE)).toBe("2027年3月");
   expect(field("金額")).toHaveValue("98,000");
+  const note = screen.getByText(MOVED);
+  expect(note).toHaveTextContent("3月で終了するので、変える月を3月にしました");
+  expect(note.closest("[aria-live=polite]")).not.toBeNull();
+
+  // 選び直せば、もう書かない。
+  pickMonth(EFFECTIVE, "2027-02");
+  expect(screen.queryByText(MOVED)).toBeNull();
 });
 
 test("終了を取り消せ、入力は残る", async () => {

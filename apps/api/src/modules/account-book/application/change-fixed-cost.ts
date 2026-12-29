@@ -7,12 +7,12 @@ import {
   changesRevisions,
   effectiveMonthProblem,
   revisionAt,
+  revisionOf,
 } from "@lifelog/domain";
 import { AppError } from "../../../shared/application/app-error";
 import type { GroupAccess } from "../../../shared/application/group-access";
 import { findFixedCostVersion } from "./find-fixed-cost-version";
 import type { FixedCostRepository } from "./fixed-cost-repository";
-import { revisionOf } from "./revision-of";
 import { toFixedCostResponse } from "./to-fixed-cost-response";
 import { transactionRefusal } from "./transaction-refusal";
 import type { TransactionRepository } from "./transaction-repository";

@@ -9,6 +9,7 @@ import { TextField } from "../../components/text-field";
 import { type SaveDraft, useDraftForm } from "../../components/use-draft-form";
 import type { CategoryPickerSlot } from "../../lib/category-choice";
 import { cn } from "../../lib/cn";
+import { shortMonthLabel } from "../../lib/date-label";
 import { AmountField } from "./amount-field";
 import {
   type ChangeNote,
@@ -85,6 +86,14 @@ export function FixedCostForm({
   const categoryButton = useRef<HTMLButtonElement>(null);
   const dayNoteId = useId();
   const notes = notesFor?.(month, content) ?? [];
+  // 選べる月だけを出しているので、最後の月より後になるのは、選んだ後に終了したとき。
+  if (values.month > months.max) {
+    const last = shortMonthLabel(month, values.month);
+    notes.unshift({
+      text: `${last}で終了するので、変える月を${last}にしました`,
+      warning: false,
+    });
+  }
 
   return (
     <>
