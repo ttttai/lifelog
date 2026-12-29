@@ -1,12 +1,13 @@
 import type { Group } from "@lifelog/contract";
-import { SegmentedControl } from "../../components/ui/segmented-control";
 import { errorId, FieldError } from "./form-row";
+import { SegmentedControl } from "./ui/segmented-control";
 
 // メンバーの番号と重ならない値。
 const EVERYONE = "everyone";
 
 type Props = {
   id: string;
+  label: string;
   group: Group;
   /** nullは全員。 */
   value: string | null;
@@ -14,7 +15,15 @@ type Props = {
   onChange: (memberId: string | null) => void;
 };
 
-export function OwnerField({ id, group, value, error, onChange }: Props) {
+/** 誰のものかを選ぶ。 */
+export function OwnerField({
+  id,
+  label,
+  group,
+  value,
+  error,
+  onChange,
+}: Props) {
   // カレンダーの切り替えと同じく、自分を先にする。
   const members = [...group.members].sort(
     (a, b) =>
@@ -23,7 +32,7 @@ export function OwnerField({ id, group, value, error, onChange }: Props) {
   return (
     <div className="pt-2 pb-3">
       <SegmentedControl
-        label="誰の予定"
+        label={label}
         labelClassName="pb-1 text-xs text-sub"
         errorId={error && errorId(id)}
         options={[
