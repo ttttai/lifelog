@@ -1,5 +1,8 @@
 import { Dialog } from "radix-ui";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { cn } from "../../lib/cn";
+import { useZoomed } from "../../lib/use-zoomed";
+import { observeOverflow } from "./observe-overflow";
 import { usePullDown } from "./use-pull-down";
 
 type Props = {
@@ -21,6 +24,15 @@ export function Sheet({ title, onClose, onReturnFocus, children }: Props) {
   };
   const panel = useRef<HTMLDivElement>(null);
   const pullDown = usePullDown(panel, close);
+  const [scrolls, setScrolls] = useState(false);
+  // 描くたびに測り直さないように、同じ関数を渡し続ける。
+  const [measure] = useState(() => observeOverflow(setScrolls));
+  // 拡大中は、1本の指で画面をどの向きにも動かせるようにする。
+  const zoomed = useZoomed();
+  const pullArea = (enabled: boolean) => ({
+    "data-pull-area": enabled && !zoomed ? "" : undefined,
+  });
+  const pullTouch = zoomed ? "touch-manipulation" : "max-md:touch-pinch-zoom";
 
   return (
     <Dialog.Root open onOpenChange={close}>
@@ -28,6 +40,7 @@ export function Sheet({ title, onClose, onReturnFocus, children }: Props) {
         <Dialog.Overlay className="fixed inset-0 z-20 bg-black/35 motion-safe:animate-dim-in" />
         <Dialog.Content
           ref={panel}
+          {...pullDown}
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
             // 最初に閉じるボタンではなく、題名を読み上げる。
@@ -38,11 +51,14 @@ export function Sheet({ title, onClose, onReturnFocus, children }: Props) {
             event.preventDefault();
             onReturnFocus();
           }}
-          className="fixed inset-x-0 bottom-0 z-20 flex max-h-[90dvh] min-h-[59dvh] flex-col rounded-t-[20px] bg-white pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] outline-none data-pulling:transition-none max-md:motion-safe:animate-sheet-in max-md:motion-safe:transition-transform md:inset-0 md:m-auto md:h-[min(540px,90dvh)] md:min-h-0 md:w-[390px] md:rounded-[18px] md:px-0"
+          className="fixed inset-x-0 bottom-0 z-20 flex max-h-[90dvh] min-h-[59dvh] flex-col rounded-t-[20px] bg-white pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] outline-none data-pulling:select-none data-pulling:transition-none max-md:motion-safe:animate-sheet-in max-md:motion-safe:transition-transform md:inset-0 md:m-auto md:h-[min(540px,90dvh)] md:min-h-0 md:w-[390px] md:rounded-[18px] md:px-0"
         >
           <div
-            className="relative flex shrink-0 items-center px-5 pt-6 max-md:touch-none max-md:select-none md:pt-[18px]"
-            {...pullDown}
+            {...pullArea(true)}
+            className={cn(
+              "relative flex shrink-0 items-center px-5 pt-6 max-md:select-none md:pt-[18px]",
+              pullTouch,
+            )}
           >
             <div
               data-pull-handle
@@ -63,8 +79,22 @@ export function Sheet({ title, onClose, onReturnFocus, children }: Props) {
               </svg>
             </Dialog.Close>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pt-4 md:pb-4">
-            {children}
+          {/* スクロールするときは、キーボードでも動かせるようにする。
+              しないときは、ここからも引いて閉じられる。 */}
+          <div
+            ref={measure}
+            {...(scrolls && {
+              role: "region",
+              "aria-label": `${title}の内容`,
+              tabIndex: 0,
+            })}
+            {...pullArea(!scrolls)}
+            className={cn(
+              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link md:rounded-b-[18px] md:pt-4 md:pb-4",
+              !scrolls && pullTouch,
+            )}
+          >
+            <div>{children}</div>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

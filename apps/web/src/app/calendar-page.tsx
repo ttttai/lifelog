@@ -69,6 +69,8 @@ export function CalendarPage({ group }: { group: Group }) {
             date={search.day}
             events={events.data?.events}
             failed={failed}
+            retrying={events.isFetching}
+            onRetry={() => events.refetch()}
             members={group.members}
             member={member}
           />

@@ -111,6 +111,14 @@ test("どの方法で閉じても、カレンダーは動かず、押した日�
         await drag([{ x: 187, y: y + 40 }], { x: 0, y: 150 });
       },
     ]);
+    // 中身が収まっていれば、どこからでも引ける。
+    ways.push([
+      "中身の下へのスワイプ",
+      async () => {
+        const { y, height } = await sheetBox(page);
+        await drag([{ x: 187, y: y + height / 2 }], { x: 0, y: 150 });
+      },
+    ]);
   }
 
   for (const [name, close] of ways) {
@@ -118,7 +126,6 @@ test("どの方法で閉じても、カレンダーは動かず、押した日�
       await day(page, date).click();
       await expect(sheet(page)).toBeVisible();
       expect(await wholeLayout(page)).toEqual(first);
-      await page.mouse.wheel(0, 300);
       await close();
       await expect(sheet(page)).toBeHidden();
       await expect(day(page, date)).toBeFocused();
@@ -184,23 +191,94 @@ test("予定が多い日は、シートの中だけがスクロールする", as
   const titleBox = await title.boundingBox();
   const last = entries(page).last();
   await expect(last).not.toBeInViewport();
+  // ホイールは順番に届くので、2回目で一覧が動けば、外側での1回目も終わっている。
+  const firstTop = async () => (await entries(page).first().boundingBox())?.y;
+  const before = (await firstTop()) ?? 0;
+  await page.mouse.move(5, 5);
+  await page.mouse.wheel(0, 300);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 100_000);
+  await expect.poll(firstTop).toBeLessThan(before - 300);
+  await expect(last).toBeInViewport({ ratio: 1 });
+  // 端まで動かした後のホイールも、後ろへ伝わらない。
+  await page.mouse.wheel(0, 300);
+  // マウスのドラッグでも、一覧からは引けない。
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 20);
+  await page.mouse.up();
+  await expect(sheet(page)).toBeVisible();
+  expect(await sheetBox(page)).toEqual(box);
   if (browserName === "chromium" && isPhone(page)) {
-    // 一覧を上へも下へもスワイプしても、閉じない。
+    // 一覧を下へも上へもスワイプしても、閉じない。
     const drag = fingerDrag(await page.context().newCDPSession(page));
     const middle = { x: 187, y: box.y + 400 };
-    await drag([middle], { x: 0, y: -200 });
-    await expect
-      .poll(() => entries(page).first().boundingBox())
-      .not.toMatchObject({ y: box.y + 92 });
+    const bottom = (await firstTop()) ?? 0;
     await drag([middle], { x: 0, y: 150 });
+    await expect.poll(firstTop).toBeGreaterThan(bottom + 50);
+    await drag([middle], { x: 0, y: -200 });
     await expect(sheet(page)).toBeVisible();
   }
-  await last.scrollIntoViewIfNeeded();
-  await expect(last).toBeInViewport();
   expect(await title.boundingBox()).toEqual(titleBox);
   expect(await sheetBox(page)).toEqual(box);
   expect(await wholeLayout(page)).toEqual(first);
   await removeEvents();
+});
+
+test("キーボードだけで、多い予定の最後まで見て閉じられる", async ({ page }) => {
+  const date = inYear("07-15");
+  await openCalendar(page, NOW, `/?month=${inYear("07")}`);
+  const removeEvents = await createEvents(
+    page,
+    Array.from({ length: 20 }, (_, i) => ({
+      title: `用事${i}`,
+      startDate: date,
+    })),
+  );
+  await page.reload();
+  await expect(page.getByTestId("month-summary")).toContainText("予定20件");
+
+  await day(page, date).press("Enter");
+  await expect(sheet(page)).toBeFocused();
+  await expect(entries(page)).toHaveCount(20);
+  await expect(entries(page).last()).not.toBeInViewport();
+  const content = sheet(page).getByRole("region", {
+    name: /^7月15日.*の内容$/,
+  });
+  await expect(async () => {
+    await page.keyboard.press("Tab");
+    await expect(content).toBeFocused({ timeout: 200 });
+  }).toPass();
+  await expect(content).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("End");
+  await expect(entries(page).last()).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+
+  await expect(sheet(page)).toBeHidden();
+  await expect(day(page, date)).toBeFocused();
+  await removeEvents();
+});
+
+test("家計簿で読み込みに失敗しても、カレンダーを動かさずに試し直せる", async ({
+  page,
+}) => {
+  const month = inYear("09");
+  await openCalendar(page, NOW, `/?month=${month}&view=account-book`);
+  const first = await wholeLayout(page);
+  let offline = true;
+  await page.route("**/api/groups/*/events?*", (route) =>
+    offline ? route.abort() : route.continue(),
+  );
+  await page.goto(`/?month=${month}&view=account-book&day=${month}-15`);
+
+  const retry = sheet(page).getByRole("button", { name: "もう一度試す" });
+  await expect(retry).toBeVisible({ timeout: 20_000 });
+  expect(await wholeLayout(page)).toEqual(first);
+  offline = false;
+  await retry.click();
+
+  await expect(sheet(page).getByText("予定はありません")).toBeVisible();
+  await expect(retry).toBeHidden();
+  expect(await wholeLayout(page)).toEqual(first);
 });
 
 test("少しだけ引いて離すと元に戻り、中央に出す幅では引いても閉じない", async ({
