@@ -322,7 +322,7 @@ test.each(["参加が先", "作り直しが先"])(
     const joining = Promise.resolve(
       accept(USER2, token, "はなこ", joinFirst ? undefined : first),
     );
-    void (joinFirst ? joining : reissued).then(() => finish());
+    void (joinFirst ? joining : reissued).finally(() => finish());
 
     const results = await Promise.all(
       [reissued, joining].map(async (res) => codeOf(await res)),

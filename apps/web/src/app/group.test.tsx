@@ -211,5 +211,7 @@ test("はじめの設定でログアウトできなければ、そのことを�
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "ログアウトできませんでした。もう一度お試しください",
   );
-  expect(screen.getByRole("button", { name: "ログアウト" })).toBeEnabled();
+  expect(
+    screen.getByRole("button", { name: "ログアウト" }),
+  ).not.toHaveAttribute("aria-disabled");
 });
