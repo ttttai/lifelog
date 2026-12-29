@@ -1,7 +1,7 @@
 import { holidayName, type LocalDate } from "@lifelog/contract";
 import { useId } from "react";
 import { cn } from "../../lib/cn";
-import { monthDayLabel, weekdayName } from "./date-label";
+import { monthDayLabel, weekdayName } from "../../lib/date-label";
 
 type Props = {
   date: LocalDate;
