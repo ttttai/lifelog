@@ -3,8 +3,10 @@ dist/
 coverage/
 
 .wrangler/
-.dev.vars
+.dev.vars*
 .env*
+!.dev.vars.example
+!.env.example
 
 test-results/
 playwright-report/
@@ -13,3 +15,6 @@ playwright/.cache/
 
 .superpowers/
 .DS_Store
+
+# wrangler typesで生成する
+worker-configuration.d.ts

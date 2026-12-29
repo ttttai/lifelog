@@ -11,11 +11,20 @@
     }
   },
   "scripts": {
+    "dev": "pnpm --parallel --filter @lifelog/web --filter @lifelog/api run dev",
+    "build": "pnpm --filter @lifelog/web run build",
+    "preview": "pnpm --filter @lifelog/api run preview",
     "lint": "biome check .",
-    "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
-    "test": "pnpm -r --workspace-concurrency=1 run test"
+    "lint:layers": "node scripts/check-layer-rules.mjs",
+    "typecheck": "tsc && pnpm -r --workspace-concurrency=1 run typecheck",
+    "test": "pnpm -r --workspace-concurrency=1 run test",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12"
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "~1.66.1",
+    "@types/node": "~26.6.12",
+    "typescript": "~7.1.2",
+    "vite": "~8.4.6"
   }
 }

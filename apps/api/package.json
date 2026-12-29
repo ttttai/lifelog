@@ -1,0 +1,23 @@
+{
+  "name": "@lifelog/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "mkdir -p ../web/dist && wrangler dev --port 8787",
+    "preview": "test -f ../web/dist/index.html || { echo 'apps/web/dist/index.html がありません。先に pnpm build を実行してください' >&2; exit 1; } && wrangler dev --port 8787",
+    "typecheck": "WRANGLER_HIDE_BANNER=true wrangler types && tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lifelog/contract": "workspace:*",
+    "hono": "~5.0.6",
+    "zod": "~4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "~1.13.2",
+    "@types/node": "~26.6.12",
+    "typescript": "~7.1.2",
+    "vitest": "~5.1.2",
+    "wrangler": "~4.177.0"
+  }
+}
