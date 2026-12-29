@@ -34,7 +34,7 @@ test("曜日の見出しが日曜から並ぶ表を、月の名前を付けて�
   render(<Screen month="2027-01" />);
 
   expect(heading()).toHaveTextContent("2027年1月");
-  const table = screen.getByRole("table", { name: "2027年1月" });
+  const table = screen.getByRole("grid", { name: "2027年1月" });
   expect(
     within(table)
       .getAllByRole("columnheader")

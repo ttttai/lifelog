@@ -20,19 +20,22 @@ export function useMonthNavigation(
   // 表示できる範囲の外になるときは、undefined。
   const shifted = (from: YearMonth, count: number) =>
     parseYearMonth(addMonths(from, count));
-  // 描き直す前に続けて押しても1回ずつ進むように、そのときの月から数える。
   // 当月は指定しない。指定すると、月が変わっても前の月のままになる。
+  const specify = (next: YearMonth | undefined) =>
+    next === thisMonth ? undefined : next;
+  // 描き直す前に続けて押しても1回ずつ進むように、そのときの月から数える。
   const move = (count: number) =>
     shifted(month, count) &&
     (() =>
-      onMonthChange((current) => {
-        const next = shifted(current ?? thisMonth, count) ?? current;
-        return next === thisMonth ? undefined : next;
-      }));
+      onMonthChange((current) =>
+        specify(shifted(current ?? thisMonth, count) ?? current),
+      ));
 
   return {
     goPrevious: move(-1) || undefined,
     goNext: move(1) || undefined,
+    /** 表示できる月だけを渡す。 */
+    goTo: (next: YearMonth) => onMonthChange(() => specify(next)),
     goToday: () => onMonthChange(() => undefined),
   };
 }

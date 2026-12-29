@@ -70,6 +70,7 @@ export {
 } from "./calendar/today";
 export {
   addMonths,
+  dateInMonth,
   dayOfWeek,
   FIRST_DATE,
   LAST_DATE,

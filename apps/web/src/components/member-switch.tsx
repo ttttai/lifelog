@@ -33,6 +33,7 @@ export function MemberSwitch({
       ]}
       value={value ?? ALL}
       onChange={(member) => onChange(member === ALL ? undefined : member)}
+      switchBelow
       className={className}
     />
   );
