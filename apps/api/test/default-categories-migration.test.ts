@@ -24,9 +24,10 @@ const defaults = (kind: string) =>
 // 1つ前のマイグレーションまで適用したDBに戻す。
 beforeEach(async () => {
   const tables = await all(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf%' ESCAPE '\\'",
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf%' ESCAPE '\\' ORDER BY rowid DESC",
   );
-  // 参照し合うテーブルを、順番を気にせずに消す。
+  // 参照し合うテーブルがあるので、参照の確認は最後にまとめる。新しいものから消すのは、
+  // 一緒に消える行のテーブルが、もうないテーブルを参照しているとエラーになるため。
   await env.DB.batch([
     env.DB.prepare("PRAGMA defer_foreign_keys = ON"),
     ...tables.map(({ name }) => env.DB.prepare(`DROP TABLE "${name}"`)),
