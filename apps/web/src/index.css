@@ -82,6 +82,20 @@
     "Yu Gothic UI", Meiryo, system-ui, sans-serif;
 }
 
+/* カレンダーのマスに、日付の下の2行が入らない高さ。横向きのスマホで使う。 */
+@custom-variant low {
+  @media (width < 48rem) {
+    @container (height < 338px) {
+      @slot;
+    }
+  }
+  @media (width >= 48rem) {
+    @container (height < 444px) {
+      @slot;
+    }
+  }
+}
+
 @layer base {
   /* 見出しには画面を移ったときにプログラムから移るだけなので、枠は出さない。 */
   h1:focus {

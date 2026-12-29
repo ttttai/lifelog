@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { createEvents } from "./create-events";
 import { createTodos } from "./create-todos";
+import { createTransactions } from "./create-transactions";
 import { homeHeading } from "./home";
 import { headingLayout, layout } from "./layout";
 import { openCalendar } from "./open-calendar";
@@ -803,5 +804,207 @@ test.describe("Todo", () => {
     await expect(close).toBeHidden();
     await expect(sheet(page)).toBeHidden();
     expect(await wholeLayout(page)).toEqual(before);
+  });
+});
+
+test.describe("家計簿", () => {
+  // 同じDBを使うほかのテストの月に出ないように、幅ごとに別の年を使う。
+  const years: Record<string, number> = {
+    mobile: 2031,
+    desktop: 2032,
+    webkit: 2033,
+  };
+  const inYear = (monthAndDay: string) => {
+    const year = years[test.info().project.name];
+    if (!year) throw new Error("このプロジェクトで使う年がありません");
+    return `${year}-${monthAndDay}`;
+  };
+  const NOW = "2026-12-29T03:00:00Z";
+  const sizes = [
+    { width: 320, height: 568 },
+    { width: 375, height: 667 },
+    { width: 375, height: 812 },
+    { width: 768, height: 1024 },
+    { width: 1280, height: 800 },
+    // 横向きのスマホでは、日付の右に出す。
+    { width: 667, height: 375 },
+    { width: 844, height: 390 },
+  ];
+  const summary = (page: Page) => page.getByTestId("month-summary");
+  const wholeLayout = async (page: Page) => ({
+    ...(await layout(page)),
+    ...(await headingLayout(page)),
+    dates: await page
+      .locator("td time")
+      .evaluateAll((elements) =>
+        elements.map((element) => element.getBoundingClientRect().toJSON()),
+      ),
+    scroll: await page.evaluate(() => {
+      const { scrollWidth, scrollHeight } = document.documentElement;
+      return { scrollWidth, scrollHeight };
+    }),
+  });
+  // マスからはみ出すか、日付かほかの金額に重なるものと、出ている数。
+  const amounts = (page: Page) =>
+    page.getByRole("cell").evaluateAll((cells) => {
+      const problems: string[] = [];
+      let count = 0;
+      for (const cell of cells) {
+        const area = cell.getBoundingClientRect();
+        const lines = [
+          ...cell.querySelectorAll(
+            "[data-testid=calendar-amount] > span, time",
+          ),
+        ]
+          .filter((element) => element.checkVisibility())
+          .map((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const box = range.getBoundingClientRect();
+            const isDate = element.matches("time");
+            if (!isDate) count += 1;
+            // 行の高さには、字のない上下の空きも入る。
+            const middle = (box.top + box.bottom) / 2;
+            const half =
+              Number.parseFloat(getComputedStyle(element).fontSize) * 0.4;
+            return {
+              text: element.textContent,
+              left: box.left,
+              right: box.right,
+              top: middle - half,
+              bottom: middle + half,
+            };
+          });
+        for (const [index, a] of lines.entries()) {
+          if (
+            a.left < area.left ||
+            a.right > area.right ||
+            a.top < area.top ||
+            a.bottom > area.bottom
+          ) {
+            problems.push(`はみ出し: ${JSON.stringify([a, area])}`);
+          }
+          for (const b of lines.slice(index + 1)) {
+            if (
+              a.left < b.right &&
+              b.left < a.right &&
+              a.top < b.bottom &&
+              b.top < a.bottom
+            ) {
+              problems.push(`重なり: ${JSON.stringify([a, b])}`);
+            }
+          }
+        }
+      }
+      return { problems, count };
+    });
+  const overflow = (page: Page) =>
+    summary(page).evaluate((element) => ({
+      x: element.scrollWidth - element.clientWidth,
+      y: element.scrollHeight - element.clientHeight,
+    }));
+
+  test("大きな金額があっても、どの幅でも重ならず、カレンダーが動かない", async ({
+    page,
+  }) => {
+    test.slow();
+    const months = ["02", "05", "08"].map(inYear);
+    const path = (month: string) => `/?month=${month}&view=account-book`;
+    await openCalendar(page, NOW);
+    const measure = async () => {
+      const layouts: unknown[] = [];
+      for (const month of months) {
+        await page.goto(path(month));
+        for (const size of sizes) {
+          await page.setViewportSize(size);
+          await expect(summary(page)).not.toContainText("–");
+          layouts.push(await wholeLayout(page));
+        }
+      }
+      return layouts;
+    };
+    const before = await measure();
+
+    const day = (month: string | undefined, date: number) =>
+      `${month}-${String(date).padStart(2, "0")}`;
+    const MAX = 99_999_999;
+    const both = (date: string, expense: number, income: number) => [
+      { date, amount: expense },
+      { date, amount: income, kind: "income" as const },
+    ];
+    const remove = await createTransactions(page, [
+      // 3つの合計とも99,999,999円を超え、1日の合計も1億円を超える月。
+      ...both(day(months[0], 10), MAX, MAX),
+      ...both(day(months[0], 11), MAX, MAX),
+      ...both(day(months[0], 11), 23_456_790, MAX),
+      ...both(day(months[0], 12), 1, MAX),
+      { date: day(months[0], 13), amount: MAX, kind: "income" },
+      // 合計の文字数が、13pxのまま入る26文字になる月。
+      ...both(day(months[1], 14), 98_000, 98_000),
+      ...both(day(months[1], 15), 901_999, 1_001_998),
+      // 1段階小さくして入る33文字になる月。
+      ...both(day(months[2], 14), 90_000_000, 142_000),
+      ...both(day(months[2], 15), 9_999_999, 9_857_999),
+    ]);
+    const expected = [
+      ["支出￥223,456,789", "収入￥499,999,995", "収支＋￥276,543,206"],
+      ["支出￥999,999", "収入￥1,099,998", "収支＋￥99,999"],
+      ["支出￥99,999,999", "収入￥9,999,999", "収支−￥90,000,000"],
+    ];
+    for (const [index, month] of months.entries()) {
+      await page.goto(path(month));
+      for (const [at, size] of sizes.entries()) {
+        await page.setViewportSize(size);
+        for (const text of expected[index] ?? []) {
+          await expect(summary(page)).toContainText(text);
+        }
+        await expect(async () => {
+          expect(await amounts(page)).toEqual({
+            problems: [],
+            count: index === 0 ? 7 : 4,
+          });
+          expect(await overflow(page)).toEqual({ x: 0, y: 0 });
+          expect(await wholeLayout(page)).toEqual(
+            before[index * sizes.length + at],
+          );
+        }).toPass({ timeout: 10_000 });
+      }
+    }
+
+    // 狭い画面では万円未満を切り捨て、読み上げでは正確に伝える。
+    const cell = page.getByRole("button", { name: /^2月11日/ });
+    await page.goto(path(months[0] ?? ""));
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(cell).toContainText("12,345万");
+    await expect(cell).toHaveAccessibleName(
+      /、支出￥123,456,789、収入￥199,999,998$/,
+    );
+    await cell.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("支出 ￥123,456,789")).toBeVisible();
+    await expect(dialog.getByRole("listitem")).toHaveCount(4);
+    await expect(async () => {
+      const boxes = await dialog
+        .locator("h2, h2 ~ div p, li p:last-child")
+        .evaluateAll((elements) =>
+          elements.map((element) => {
+            const { left, right } = element.getBoundingClientRect();
+            return {
+              left,
+              right,
+              hidden: element.scrollWidth > element.clientWidth,
+            };
+          }),
+        );
+      expect(boxes.length).toBeGreaterThanOrEqual(7);
+      for (const { left, right, hidden } of boxes) {
+        expect(left).toBeGreaterThanOrEqual(16);
+        expect(right).toBeLessThanOrEqual(304);
+        expect(hidden).toBe(false);
+      }
+      // 日付と合計が重ならない。
+      expect(boxes[0]?.right).toBeLessThanOrEqual(boxes[1]?.left ?? 0);
+    }).toPass();
+    await remove();
   });
 });

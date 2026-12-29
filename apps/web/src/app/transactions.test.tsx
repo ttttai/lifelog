@@ -790,7 +790,7 @@ test("種類を切り替えると、前の種類で出した理由は消える",
   expect(button(/^カテゴリ: /)).not.toHaveAccessibleDescription();
 });
 
-// 月の明細を出す画面はまだないので、読み直しを頼んだことだけを確かめる。
+// 画面を開き直しても読み直すので、カテゴリの変更で頼んだことを直接確かめる。
 test("支出のカテゴリを変えると、読み込み済みの家計簿を読み直す", async () => {
   const { user, routes } = renderAt("/settings/categories/dining?kind=expense");
   routes[`PUT ${CATEGORIES}/dining`] = (body) =>

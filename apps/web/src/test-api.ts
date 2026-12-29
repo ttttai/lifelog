@@ -1,4 +1,5 @@
 import type {
+  AccountBookEntry,
   Category,
   Event,
   Group,
@@ -45,6 +46,7 @@ export function stubSession(email?: string, group: Group | null = null) {
   const routes: Record<string, Handler> = {
     "GET /api/me": () =>
       session.email ? me() : apiError("unauthenticated", 401),
+    "GET /api/groups/g1/account-book": () => json({ entries: [] }),
     "GET /api/groups/g1/events": () => json({ events: [] }),
     "GET /api/groups/g1/todos/open": () => json({ todos: [] }),
     "GET /api/groups/g1/todos/due": () => json({ todos: [] }),
@@ -150,4 +152,20 @@ export const sampleIncome = (
   kind: "income",
   shares: [],
   ...income,
+});
+
+/** 自分が払い、自分だけが負担する支出の明細。 */
+export const sampleEntry = (
+  entry: Partial<AccountBookEntry> = {},
+): AccountBookEntry => ({
+  source: { type: "transaction", id: entry.note ?? "x1" },
+  kind: "expense",
+  date: "2027-01-12",
+  amount: 1000,
+  memberId: "m1",
+  category: { id: "c1", name: "カテゴリ", color: "green" },
+  splitMethod: "single",
+  shares: [{ memberId: "m1", amount: entry.amount ?? 1000 }],
+  note: null,
+  ...entry,
 });
