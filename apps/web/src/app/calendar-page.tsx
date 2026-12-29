@@ -67,6 +67,10 @@ export function CalendarPage({ group }: { group: Group }) {
   const failures = (showsEvents ? [events, todosQuery] : [entriesQuery]).filter(
     hasFailed,
   );
+  // 何も読めていないものは、シートの中身の代わりに伝える。
+  const dayFailures = [events, todosQuery, entriesQuery].filter(hasFailed);
+  const isDayStale =
+    dayFailures.length > 0 && dayFailures.every(({ data }) => data);
   const retry = (queries: { refetch: () => unknown }[]) => {
     for (const { refetch } of queries) refetch();
   };
@@ -120,7 +124,18 @@ export function CalendarPage({ group }: { group: Group }) {
           date={search.day}
           onClose={daySheet.close}
           aside={dayTotal && <DayTotalLabel total={dayTotal} />}
-          notice={<NoticeStack>{completionNotice}</NoticeStack>}
+          notice={
+            <NoticeStack>
+              {isDayStale && (
+                <LoadErrorNotice
+                  retrying={dayFailures.some(({ isFetching }) => isFetching)}
+                  onRetry={() => retry(dayFailures)}
+                  className="static w-full"
+                />
+              )}
+              {completionNotice}
+            </NoticeStack>
+          }
           footer={
             // 端の月の表には、予定に使えない日付も出る。
             isCalendarDate(search.day) && (
@@ -158,9 +173,7 @@ export function CalendarPage({ group }: { group: Group }) {
               retrying: entriesQuery.isFetching,
             }}
             onTodoChange={completion.setCompleted}
-            onRetry={() =>
-              retry([events, todosQuery, entriesQuery].filter(hasFailed))
-            }
+            onRetry={() => retry(dayFailures)}
           />
         </DaySheet>
       )}
