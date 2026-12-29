@@ -10,6 +10,7 @@ import { useToday } from "../lib/use-today";
 import { AddKindSwitch, useAddDraft, useAddIds } from "./add-kind-switch";
 import { useCategoryPicker } from "./use-category-picker";
 import { useLeave, useLeaveLabel } from "./use-leave";
+import { useNotifySaved } from "./use-notify-saved";
 import { withGroup } from "./with-group";
 
 export const AddTransaction = withGroup(function AddTransaction({ group }) {
@@ -25,6 +26,7 @@ function AddOfKind({ group, kind }: { group: Group; kind: TransactionKind }) {
   const { ids, dropDraft } = useAddIds();
   const categoryPicker = useCategoryPicker(group);
   const leave = useLeave("/", "account-book");
+  const notifySaved = useNotifySaved(group);
   return (
     <AddTransactionScreen
       group={group}
@@ -38,7 +40,11 @@ function AddOfKind({ group, kind }: { group: Group; kind: TransactionKind }) {
       recordId={ids[kind]}
       onCreated={dropDraft}
       onCancel={leave}
-      onSaved={leave}
+      onSaved={(transaction) =>
+        leave(transaction.date, () =>
+          notifySaved({ kind: "transaction", transaction }),
+        )
+      }
     />
   );
 }
@@ -49,6 +55,7 @@ export const EditTransaction = withGroup(function EditTransaction({ group }) {
   });
   const categoryPicker = useCategoryPicker(group);
   const leave = useLeave("/", "account-book");
+  const notifySaved = useNotifySaved(group);
   return (
     <EditTransactionScreen
       key={transactionId}
@@ -57,6 +64,11 @@ export const EditTransaction = withGroup(function EditTransaction({ group }) {
       categoryPicker={categoryPicker}
       backLabel={useLeaveLabel("/")}
       onClose={leave}
+      onSaved={(transaction) =>
+        leave(transaction.date, () =>
+          notifySaved({ kind: "transaction", transaction }),
+        )
+      }
     />
   );
 });

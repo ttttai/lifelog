@@ -12,6 +12,7 @@ import { LoadErrorNotice } from "../../components/load-error";
 import { MemberSwitch } from "../../components/member-switch";
 import { MonthHeading } from "../../components/month-heading";
 import { MonthSummary } from "../../components/month-summary";
+import { NoticeStack } from "../../components/saved-notice";
 import { buttonVariants } from "../../components/ui/button";
 import { SegmentedControl } from "../../components/ui/segmented-control";
 import { cn } from "../../lib/cn";
@@ -192,15 +193,17 @@ export function AccountBookScreen({
         )}
       </div>
       {/* 高さを持たせずに、下のメニューのすぐ上に重ねる。 */}
-      {failure && (
-        <div className="sticky bottom-(--bottom-menu,0px) z-10 mt-auto h-0">
-          <LoadErrorNotice
-            retrying={failure.retrying}
-            onRetry={() => retryWithFocus(failure.onRetry, focusHeading)}
-            className="bottom-[calc(12px+max(0px,env(safe-area-inset-bottom)-var(--bottom-menu,0px)))]"
-          />
-        </div>
-      )}
+      <div className="sticky bottom-(--bottom-menu,0px) z-10 mt-auto h-0">
+        <NoticeStack className="absolute inset-x-3 bottom-[calc(12px+max(0px,env(safe-area-inset-bottom)-var(--bottom-menu,0px)))] mx-auto max-w-[380px]">
+          {failure && (
+            <LoadErrorNotice
+              retrying={failure.retrying}
+              onRetry={() => retryWithFocus(failure.onRetry, focusHeading)}
+              className="static w-full"
+            />
+          )}
+        </NoticeStack>
+      </div>
     </main>
   );
 }
