@@ -1,3 +1,5 @@
+// 画面はdomainを直接読まないので、ここから渡す。
+export { MAX_GROUP_MEMBERS } from "@lifelog/domain";
 export {
   type ApiErrorCode,
   apiErrorCodes,

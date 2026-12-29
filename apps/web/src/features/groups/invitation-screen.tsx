@@ -1,5 +1,6 @@
 import {
   acceptInvitationRequestSchema,
+  type Group,
   groupSchema,
   type MeResponse,
   type PreviewInvitationResponse,
@@ -18,14 +19,48 @@ import { ApiError, requestJson } from "../../lib/api-client";
 import { ME_QUERY_KEY } from "../../lib/query-client";
 import { InvitationRefusal, refusalOf } from "./invitation-refusal";
 
-function useAcceptInvitation(onError: (error: Error) => void) {
+// 参加できたのに応答が届かなかったときに起こる失敗。
+const mayHaveJoined = (error: unknown) =>
+  error instanceof ApiError &&
+  (!error.code ||
+    error.code === "invitation_used" ||
+    error.code === "already_in_group");
+
+// 参加する前は所属がないので、招待した人のいる同じ名前のグループなら、この招待で入っている。
+const isInvitedGroup = (
+  group: Group,
+  { groupName, inviterName }: PreviewInvitationResponse,
+) =>
+  group.name === groupName &&
+  group.members.some(
+    (member) =>
+      member.id !== group.myMemberId && member.displayName === inviterName,
+  );
+
+function useAcceptInvitation(
+  invitation: PreviewInvitationResponse | undefined,
+  onError: (error: Error) => void,
+) {
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { token: string; displayName: string }) =>
-      requestJson("/api/invitations/accept", {
-        method: "POST",
-        body,
-        schema: groupSchema,
-      }),
+    mutationFn: async (body: { token: string; displayName: string }) => {
+      try {
+        return await requestJson("/api/invitations/accept", {
+          method: "POST",
+          body,
+          schema: groupSchema,
+        });
+      } catch (error) {
+        if (!mayHaveJoined(error)) throw error;
+        // 理由を出す前に確かめて、参加できていれば成功と同じに扱う。
+        await queryClient.refetchQueries({ queryKey: ME_QUERY_KEY });
+        const group = queryClient.getQueryData<MeResponse>(ME_QUERY_KEY)?.group;
+        if (group && invitation && isInvitedGroup(group, invitation)) {
+          return group;
+        }
+        throw error;
+      }
+    },
     onError,
   });
 }
@@ -63,7 +98,7 @@ export function InvitationScreen({
     },
     retry: false,
   });
-  const accept = useAcceptInvitation(reloadIfRefused);
+  const accept = useAcceptInvitation(preview.data, reloadIfRefused);
 
   const refusal = refusalOf(accept.error) ?? refusalOf(preview.error);
   if (refusal) {

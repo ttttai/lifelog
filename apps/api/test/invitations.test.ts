@@ -21,14 +21,27 @@ let now = START;
 const clock = { now: () => now };
 
 // 時刻を進められるように、時計だけを差し替えて組み立てる。
-function request(path: string, cookie: string, body?: unknown) {
+function request(
+  path: string,
+  cookie: string,
+  body?: unknown,
+  beforeJoin?: Promise<unknown>,
+) {
   const deps = { clock, ids: randomIdGenerator };
+  const invitations = createD1InvitationRepository(env.DB, deps);
   const app = createApp({
     database: { ping: async () => {} },
     users: createD1UserRepository(env.DB, deps),
     memberships: createD1MembershipLookup(env.DB),
     groups: createD1GroupRepository(env.DB, deps),
-    invitations: createD1InvitationRepository(env.DB, deps),
+    invitations: {
+      ...invitations,
+      // 参加の書き込みを、ほかのリクエストの後まで待たせられるようにする。
+      join: async (input) => {
+        await beforeJoin;
+        return invitations.join(input);
+      },
+    },
     invitationTokens,
     clock,
     localLoginEnabled: true,
@@ -57,8 +70,18 @@ const tokenFor = async (cookie: string, groupId: string) =>
   (await (await issue(cookie, groupId)).json<{ token: string }>()).token;
 const preview = (cookie: string, token: unknown) =>
   request("/api/invitations/preview", cookie, { token });
-const accept = (cookie: string, token: string, displayName = "はなこ") =>
-  request("/api/invitations/accept", cookie, { token, displayName });
+const accept = (
+  cookie: string,
+  token: string,
+  displayName = "はなこ",
+  beforeJoin?: Promise<unknown>,
+) =>
+  request(
+    "/api/invitations/accept",
+    cookie,
+    { token, displayName },
+    beforeJoin,
+  );
 const myGroup = async (cookie: string) =>
   (await (await request("/api/me", cookie)).json<{ group: Group | null }>())
     .group;
@@ -204,6 +227,13 @@ test("2人いるグループは招待を作れず、残ったリンクでも参�
   expect(await count("invitations")).toBe(1);
 
   const left = await addLink(group.id);
+  // 発行を断るときは、残ったリンクを無効にもしない。
+  await issue(USER1, group.id);
+  expect(
+    await env.DB.prepare(
+      "SELECT count(*) AS n FROM invitations WHERE revoked_at IS NOT NULL",
+    ).first("n"),
+  ).toBe(0);
   for (const res of [await preview(USER3, left), await accept(USER3, left)]) {
     expect(await codeOf(res)).toEqual([409, "group_full"]);
   }
@@ -270,6 +300,69 @@ test("別々のリンクが残っていて、2人が同時に使っても、3人
   expect(await count("memberships")).toBe(2);
   expect(await usedCount()).toBe(1);
 });
+
+// どちらが先に着いても崩れないことを、両方の順で確かめる。
+test.each(["参加が先", "作成が先"])(
+  "参加とグループの作成を同時にしても、入るのは1つ: %s",
+  async (order) => {
+    const group = await createGroup(USER1);
+    const token = await tokenFor(USER1, group.id);
+    const join = () => accept(USER2, token);
+    const create = () =>
+      request("/api/groups", USER2, { name: "別の家", displayName: "はなこ" });
+    const runs = order === "参加が先" ? [join, create] : [create, join];
+
+    const results = await Promise.all(
+      runs.map(async (run) => codeOf(await run())),
+    );
+
+    expect(results.filter(([, code]) => code === undefined)).toHaveLength(1);
+    expect(results).toContainEqual([409, "already_in_group"]);
+    expect(await count("memberships")).toBe(2);
+    const joined = (await myGroup(USER2))?.id === group.id;
+    expect(await usedCount()).toBe(joined ? 1 : 0);
+    expect(
+      await env.DB.prepare("SELECT count(*) AS n FROM groups").first("n"),
+    ).toBe(joined ? 1 : 2);
+  },
+);
+
+test.each(["参加が先", "作り直しが先"])(
+  "参加と作り直しを同時にしても、片方だけが成功する: %s",
+  async (order) => {
+    const group = await createGroup(USER1);
+    const token = await tokenFor(USER1, group.id);
+    const reissued = Promise.resolve(issue(USER1, group.id));
+    // そのまま同時に送ると参加が先に書くので、逆の順は参加の書き込みを待たせて作る。
+    const joining = accept(
+      USER2,
+      token,
+      "はなこ",
+      order === "作り直しが先" ? reissued : undefined,
+    );
+
+    const results = await Promise.all(
+      [reissued, joining].map(async (res) => codeOf(await res)),
+    );
+
+    const joined = (await myGroup(USER2)) !== null;
+    expect(joined).toBe(order === "参加が先");
+    expect(results.sort()).toEqual(
+      joined
+        ? [
+            [200, undefined],
+            [409, "group_full"],
+          ]
+        : [
+            [201, undefined],
+            [410, "invitation_revoked"],
+          ],
+    );
+    expect(await count("memberships")).toBe(joined ? 2 : 1);
+    expect(await count("invitations")).toBe(joined ? 1 : 2);
+    expect(await usedCount()).toBe(joined ? 1 : 0);
+  },
+);
 
 test("DBにtokenそのものが残らない", async () => {
   const group = await createGroup(USER1);
