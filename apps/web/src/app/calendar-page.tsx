@@ -6,8 +6,9 @@ import { CalendarScreen } from "../features/calendar/calendar-screen";
 import { DaySheet } from "../features/calendar/day-sheet";
 import { countInMonth, eventItems } from "../features/events/event-items";
 import { useMonthEvents } from "../features/events/use-events";
+import { CompletionFailureNotice } from "../features/todos/completion-notice";
 import { countOpenInMonth, todoItems } from "../features/todos/todo-items";
-import { usePressedTodos } from "../features/todos/use-todo-completion";
+import { useTodoCompletion } from "../features/todos/use-todo-completion";
 import { useMonthTodos } from "../features/todos/use-todos";
 import { hasFailed } from "../lib/query-client";
 import { useToday } from "../lib/use-today";
@@ -26,8 +27,12 @@ export function CalendarPage({ group }: { group: Group }) {
   const member = group.members.find(({ id }) => id === search.member)?.id;
   const events = useMonthEvents(group.id, month);
   const todosQuery = useMonthTodos(group.id, month);
-  const { withPress } = usePressedTodos(group.id);
-  const todos = todosQuery.data?.todos.map(withPress);
+  // シートを閉じても、保存できなかった理由を失わないように、ここで持つ。
+  const completion = useTodoCompletion(group.id);
+  const dayFailures = completion.failures.filter(
+    ({ todo }) => todo.dueDate === search.day,
+  );
+  const todos = todosQuery.data?.todos.map(completion.withPress);
   const items =
     events.data &&
     eventItems(events.data.events, { month, members: group.members, member });
@@ -79,6 +84,18 @@ export function CalendarPage({ group }: { group: Group }) {
           key={search.day}
           date={search.day}
           onClose={daySheet.close}
+          notice={
+            dayFailures.length > 0 && (
+              <CompletionFailureNotice
+                failures={dayFailures}
+                onDismiss={() =>
+                  completion.dismissFailureOf(
+                    dayFailures.map(({ todo }) => todo.id),
+                  )
+                }
+              />
+            )
+          }
           footer={
             // 端の月の表には、予定に使えない日付も出る。
             isCalendarDate(search.day) && (
@@ -106,6 +123,7 @@ export function CalendarPage({ group }: { group: Group }) {
               failed: hasFailed(todosQuery),
               retrying: todosQuery.isFetching,
             }}
+            onTodoChange={completion.setCompleted}
             onRetry={retry}
           />
         </DaySheet>

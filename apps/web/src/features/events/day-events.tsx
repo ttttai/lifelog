@@ -28,7 +28,7 @@ export function DayEvents({ items }: Props) {
               />
               <div className="min-w-0 flex-1 pt-1.5 pb-2">
                 <p className="text-sm/5 font-medium wrap-anywhere">{title}</p>
-                <p className="mt-0.5 text-[11px]/4 text-sub wrap-anywhere">
+                <p className="mt-0.5 text-[11px]/4 text-ink/70 wrap-anywhere">
                   {owner ? `${when}・${owner}` : when}
                 </p>
               </div>

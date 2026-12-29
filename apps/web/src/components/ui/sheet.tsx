@@ -1,6 +1,7 @@
 import { Dialog } from "radix-ui";
 import { type ReactNode, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
+import { observeHeight } from "../../lib/observe-height";
 import { useZoomed } from "../../lib/use-zoomed";
 import { observeOverflow } from "./observe-overflow";
 import { usePullDown } from "./use-pull-down";
@@ -14,6 +15,8 @@ type Props = {
   children: ReactNode;
   /** 中身の量が変わっても、スマホでの高さを変えない。768px以上ではいつも変わらない。 */
   fixedHeight?: boolean;
+  /** 中身を動かさずに、下の操作の上に重ねて出す知らせ。 */
+  notice?: ReactNode;
   /** スクロールしても動かない、下の操作。 */
   footer?: ReactNode;
 };
@@ -25,6 +28,7 @@ export function Sheet({
   onReturnFocus,
   children,
   fixedHeight,
+  notice,
   footer,
 }: Props) {
   const closed = useRef(false);
@@ -38,6 +42,13 @@ export function Sheet({
   const [scrolls, setScrolls] = useState(false);
   // 描くたびに測り直さないように、同じ関数を渡し続ける。
   const [measure] = useState(() => observeOverflow(setScrolls));
+  // 知らせが消えたときに中身の位置が動かないように、一度空けたら閉じるまで残す。
+  const [noticeHeight, setNoticeHeight] = useState(0);
+  const [measureNotice] = useState(() =>
+    observeHeight((height) =>
+      setNoticeHeight((current) => Math.max(current, height)),
+    ),
+  );
   // 拡大中は、1本の指で画面をどの向きにも動かせるようにする。
   const zoomed = useZoomed();
   const pullArea = (enabled: boolean) => ({
@@ -104,12 +115,28 @@ export function Sheet({
             })}
             {...pullArea(!scrolls)}
             className={cn(
-              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-4 -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link md:pt-4",
+              "relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-4 -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link md:pt-4",
               !scrolls && pullTouch,
             )}
           >
             <div>{children}</div>
+            {/* 知らせに隠れた中身まで、スクロールできるようにする。
+                シートの高さは変えないように、流れから外す。 */}
+            <div
+              className="absolute w-px"
+              style={{ height: noticeHeight && noticeHeight + 24 }}
+            />
           </div>
+          {notice && (
+            <div className="relative">
+              <div
+                ref={measureNotice}
+                className="absolute inset-x-3 bottom-2 z-10"
+              >
+                {notice}
+              </div>
+            </div>
+          )}
           <div className="shrink-0 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4">
             {footer}
           </div>

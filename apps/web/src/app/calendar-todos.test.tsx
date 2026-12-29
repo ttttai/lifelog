@@ -170,8 +170,8 @@ test("締切の日に、予定の後に、未完了、完了済みの順で並�
   // 完了したものにだけ、チェックの印が付く。
   expect(mark("あいさつ")?.querySelector("svg")).toBeInTheDocument();
   expect(mark("予約")?.querySelector("svg")).not.toBeInTheDocument();
-  expect(mark("あいさつ")).toHaveClass("opacity-60");
-  expect(mark("大掃除")).toHaveClass("opacity-60");
+  expect(mark("あいさつ")).toHaveClass("opacity-80");
+  expect(mark("大掃除")).toHaveClass("opacity-80");
   // 色は担当者で変えない。
   expect(mark("予約")).toHaveClass("text-sub");
 });
@@ -328,24 +328,122 @@ test("遅い通信の間に続けて押しても、最後に押した状態に�
   expect(server.get("call")?.completedAt).not.toBeNull();
 });
 
-test("保存できなければ、その行のすぐ下に理由を出し、1件ずつ閉じられる", async () => {
+const tapAt = (
+  user: ReturnType<typeof renderAt>["user"],
+  title: string,
+  y: number,
+) =>
+  user.pointer([
+    {
+      keys: "[MouseLeft]",
+      target: checkbox(title),
+      coords: { clientX: 30, clientY: y },
+    },
+  ]);
+const sheetNotice = async () => {
+  const dialog = await findSheet();
+  return within(dialog).findByRole("alert");
+};
+
+test("保存できなければ、一覧の外に理由をまとめて出し、閉じられる", async () => {
   const { user, routes } = renderAt("/?day=2027-01-22", [call, pack]);
   routes[completion("call")] = offline;
   routes[completion("pack")] = offline;
   await user.click(await findCheckbox("宿に連絡"));
-  await user.click(checkbox("荷造り"));
 
-  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
-  const row = checkbox("宿に連絡").closest("li") as HTMLElement;
-  expect(within(row).getByRole("alert")).toHaveTextContent(
+  expect(await sheetNotice()).toHaveTextContent(
     "「宿に連絡」を完了にできませんでした。もう一度お試しください",
   );
+  // 行の間に出すと、ほかの行が動く。
+  expect((await sheetNotice()).closest("section")).toBeNull();
   expect(checkbox("宿に連絡")).not.toBeChecked();
+  await tapAt(user, "荷造り", 458);
+  await waitFor(async () =>
+    expect(await sheetNotice()).toHaveTextContent("「宿に連絡」「荷造り」"),
+  );
 
-  await user.click(within(row).getByRole("button", { name: "知らせを閉じる" }));
+  await user.click(screen.getByRole("button", { name: "知らせを閉じる" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("dialog")).toHaveFocus());
+});
 
-  expect(checkbox("宿に連絡")).toHaveFocus();
-  expect(screen.getByRole("alert")).toHaveTextContent("「荷造り」");
+test("保存している間にシートを閉じても、開き直すと、その日の理由が出る", async () => {
+  const other = sampleTodo({ id: "o", title: "予約", dueDate: "2027-01-20" });
+  const { user, routes } = renderAt("/", [call, other]);
+  let fail = () => {};
+  routes[completion("call")] = () =>
+    new Promise((_, reject) => {
+      fail = () => reject(new TypeError("Failed to fetch"));
+    });
+  await waitFor(() => expect(marks()).toHaveLength(2));
+  const close = async () => {
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  };
+  await user.click(dayButton("2027-01-22"));
+  await user.click(await findCheckbox("宿に連絡"));
+  await close();
+  await act(async () => fail());
+
+  // ほかの日には出さない。
+  await user.click(dayButton("2027-01-20"));
+  await findCheckbox("予約");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await close();
+  await user.click(dayButton("2027-01-22"));
+  expect(await sheetNotice()).toHaveTextContent(
+    "「宿に連絡」を完了にできません",
+  );
+});
+
+test("押した行が削除されていて次の行が同じ場所に来ても、ダブルタップの2回目では押さない", async () => {
+  const { user, routes, server } = renderAt("/?day=2027-01-22", [call, pack]);
+  routes[completion("call")] = () => {
+    server.delete("call");
+    return apiError("not_found", 404);
+  };
+  await findCheckbox("宿に連絡");
+  await tapAt(user, "宿に連絡", 400);
+  await waitFor(() => expect(titles()).toEqual(["温泉旅行", "荷造り"]));
+  // 行が消えても、近い行に移る。
+  await waitFor(() => expect(checkbox("荷造り")).toHaveFocus());
+  await tapAt(user, "荷造り", 400);
+
+  expect(checkbox("荷造り")).not.toBeChecked();
+  expect(server.get("pack")?.completedAt).toBeNull();
+});
+
+test("読み直してフォーカスのある題名の行が消えても、フォーカスはシートに残る", async () => {
+  const { server } = renderAt("/?day=2027-01-22", [call, pack]);
+  await findCheckbox("宿に連絡");
+  screen.getByRole("link", { name: /宿に連絡/ }).focus();
+
+  server.delete("call");
+  await comeBack();
+  await waitFor(() => expect(titles()).toEqual(["温泉旅行", "荷造り"]));
+
+  await waitFor(() => expect(screen.getByRole("dialog")).toHaveFocus());
+});
+
+test("完了したものは薄くし、前後の月の日付ではさらに薄くする", async () => {
+  renderAt("/?day=2027-01-22", [
+    card,
+    pack,
+    { ...december, completedAt: DONE },
+    sampleTodo({ id: "beans", title: "豆", dueDate: "2027-02-03" }),
+  ]);
+  await findCheckbox("荷造り");
+
+  expect(mark("荷造り")?.className).not.toContain("opacity");
+  expect(mark("はがき")).toHaveClass("opacity-80");
+  expect(mark("豆")).toHaveClass("opacity-80");
+  expect(mark("大掃除")).toHaveClass("opacity-65");
+  const title = (name: string) =>
+    within(screen.getByRole("dialog")).getByText(name);
+  expect(title("はがき")).toHaveClass("text-ink/70");
+  expect(title("荷造り")).not.toHaveClass("text-ink/70");
 });
 
 test("相手が先に削除していたら、行を外し、理由をシートの中に出す", async () => {
