@@ -1,3 +1,4 @@
+import { addDays } from "./days";
 import type { LocalDate } from "./month-grid";
 import { dayOfWeek } from "./year-month";
 
@@ -66,12 +67,6 @@ function nationalHolidaysOf(year: number): Map<LocalDate, string> {
 function equinoxDay(year: number, dayIn1980: number): number {
   const elapsed = year - 1980;
   return Math.floor(dayIn1980 + 0.242194 * elapsed - Math.floor(elapsed / 4));
-}
-
-function addDays(date: LocalDate, count: number): LocalDate {
-  const time = new Date(date);
-  time.setUTCDate(time.getUTCDate() + count);
-  return time.toISOString().slice(0, 10);
 }
 
 function pad(value: number): string {
