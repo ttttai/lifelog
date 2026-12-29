@@ -15,12 +15,14 @@ export const apiErrorCodes = [
 
 export type ApiErrorCode = (typeof apiErrorCodes)[number];
 
+const fieldErrorSchema = z.object({ path: z.string(), message: z.string() });
+
+export type FieldError = z.infer<typeof fieldErrorSchema>;
+
 export const apiErrorResponseSchema = z.object({
   error: z.object({
     // 画面が古くても応答を読めるように、知らないcodeも受け付ける。
     code: z.string(),
-    fields: z
-      .array(z.object({ path: z.string(), message: z.string() }))
-      .optional(),
+    fields: z.array(fieldErrorSchema).optional(),
   }),
 });

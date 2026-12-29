@@ -1,4 +1,4 @@
-import type { ApiErrorCode } from "@lifelog/contract";
+import type { ApiErrorCode, FieldError } from "@lifelog/contract";
 import type { Context, ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -16,8 +16,6 @@ const statusByCode: Record<ApiErrorCode, ContentfulStatusCode> = {
   invitation_revoked: 410,
   internal_error: 500,
 };
-
-type FieldError = { path: string; message: string };
 
 export function errorResponse(
   c: Context,

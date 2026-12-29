@@ -1,9 +1,7 @@
-import { apiErrorResponseSchema } from "@lifelog/contract";
+import { apiErrorResponseSchema, type FieldError } from "@lifelog/contract";
 import type { z } from "zod";
 
 const TIMEOUT_MS = 10_000;
-
-type FieldError = { path: string; message: string };
 
 export class ApiError extends Error {
   override name = "ApiError";
