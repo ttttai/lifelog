@@ -1,4 +1,5 @@
 import type { Group } from "@lifelog/contract";
+import { selfFirst } from "../lib/member-owner";
 import { SegmentedControl } from "./ui/segmented-control";
 
 // メンバーの番号と重ならない値。
@@ -20,17 +21,12 @@ export function MemberSwitch({
   onChange,
   className,
 }: Props) {
-  // 全体、自分、相手の順。
-  const ordered = [...members].sort(
-    (a, b) => Number(b.id === myMemberId) - Number(a.id === myMemberId),
-  );
-
   return (
     <SegmentedControl
       label="表示するメンバー"
       options={[
         { value: ALL, label: "全体" },
-        ...ordered.map(({ id, displayName }) => ({
+        ...selfFirst({ members, myMemberId }).map(({ id, displayName }) => ({
           value: id,
           label: displayName,
         })),

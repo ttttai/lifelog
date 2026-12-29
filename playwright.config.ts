@@ -6,6 +6,7 @@ const CATEGORIES = "**/categories.spec.ts";
 const EVENT_CATEGORIES = "**/event-categories.spec.ts";
 const INVITATION = "**/invitation.spec.ts";
 const SWITCHES = "**/calendar-switches.spec.ts";
+const ACCOUNT_BOOK = "**/account-book.spec.ts";
 
 const chromium = (width: number, height: number) => ({
   ...devices["Desktop Chrome"],
@@ -35,6 +36,7 @@ const webkitCalendar = webkit("webkit", [
   "**/calendar.spec.ts",
   "**/day-sheet.spec.ts",
 ]);
+const webkitSwitches = webkit("webkit-switches", SWITCHES, ["switches"]);
 
 export default defineConfig({
   // tests/layer-rulesの*.test.tsは違反の見本なので、実行しない。
@@ -54,6 +56,7 @@ export default defineConfig({
         EVENT_CATEGORIES,
         INVITATION,
         SWITCHES,
+        ACCOUNT_BOOK,
       ],
       use: chromium(375, 812),
     },
@@ -65,6 +68,7 @@ export default defineConfig({
         EVENT_CATEGORIES,
         INVITATION,
         SWITCHES,
+        ACCOUNT_BOOK,
       ],
       use: chromium(1280, 800),
     },
@@ -132,7 +136,20 @@ export default defineConfig({
       dependencies: ["desktop-invitation"],
       use: chromium(375, 812),
     },
-    ...webkit("webkit-switches", SWITCHES, ["switches"]),
+    ...webkitSwitches,
+    // 二人のグループを作り直すので、切り替えのテストの後に、幅ごとに順番に動かす。
+    {
+      name: "mobile-account-book",
+      testMatch: ACCOUNT_BOOK,
+      dependencies: ["switches", ...webkitSwitches.map(({ name }) => name)],
+      use: chromium(375, 812),
+    },
+    {
+      name: "desktop-account-book",
+      testMatch: ACCOUNT_BOOK,
+      dependencies: ["mobile-account-book"],
+      use: chromium(1280, 800),
+    },
   ],
   webServer: {
     // 手元のデータを消さないように、専用の場所のDBを毎回作り直す。

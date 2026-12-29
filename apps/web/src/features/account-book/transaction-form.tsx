@@ -1,0 +1,164 @@
+import {
+  FIRST_DATE,
+  type Group,
+  LAST_DATE,
+  type TransactionDraft,
+  type TransactionKind,
+} from "@lifelog/contract";
+import { type ReactNode, useRef } from "react";
+import { CategoryField } from "../../components/category-field";
+import { FormRow } from "../../components/form-row";
+import { pickerClass } from "../../components/input-class";
+import { MemberField } from "../../components/member-field";
+import { NoteField } from "../../components/note-field";
+import { type SaveDraft, useDraftForm } from "../../components/use-draft-form";
+import type { TransactionInput } from "../../lib/add-draft";
+import type { CategoryPickerSlot } from "../../lib/category-choice";
+import { selfFirst } from "../../lib/member-owner";
+import { AmountField } from "./amount-field";
+import { SplitField } from "./split-field";
+import { checkValues } from "./transaction-form-values";
+
+type Props = {
+  id: string;
+  group: Group;
+  kind: TransactionKind;
+  initialValues: TransactionInput;
+  /** 一番上に出すもの。 */
+  header?: (values: TransactionInput) => ReactNode;
+  categoryPicker: CategoryPickerSlot;
+  onSave: SaveDraft<TransactionDraft>;
+};
+
+/** 見出しは、読み込み中などの表示と入れ替わっても残るように、使う側で置く。 */
+export function TransactionForm({
+  id,
+  group,
+  kind,
+  initialValues,
+  header,
+  categoryPicker,
+  onSave,
+}: Props) {
+  const {
+    values,
+    errors,
+    readOnly,
+    change,
+    fieldId,
+    invalid,
+    errorOf,
+    ...form
+  } = useDraftForm<TransactionInput, TransactionDraft>({
+    id,
+    initialValues,
+    parse: (values) =>
+      checkValues(
+        kind,
+        values,
+        selfFirst(group).map(({ id }) => id),
+      ),
+    onSave,
+  });
+  const categoryButton = useRef<HTMLButtonElement>(null);
+  const category = values.categories[kind] ?? null;
+
+  return (
+    <>
+      {header?.(values)}
+      <form {...form.formProps}>
+        {form.failure}
+        <div className="mt-1.5">
+          <AmountField
+            kind={kind}
+            value={values.amount}
+            error={errors.amount}
+            readOnly={readOnly}
+            // 負担額も、金額に合わせて変わる。
+            onChange={(amount) =>
+              change((v) => ({ ...v, amount }), "amount", "split")
+            }
+          />
+        </div>
+        <FormRow
+          label="日付"
+          htmlFor={fieldId("date")}
+          errors={errorOf("date")}
+        >
+          <input
+            type="date"
+            id={fieldId("date")}
+            name="date"
+            min={FIRST_DATE}
+            max={LAST_DATE}
+            value={values.date}
+            readOnly={readOnly}
+            onChange={({ target }) =>
+              change((v) => ({ ...v, date: target.value }), "date")
+            }
+            className={pickerClass}
+            {...invalid("date")}
+          />
+        </FormRow>
+        <CategoryField
+          ref={categoryButton}
+          id={fieldId("categoryId")}
+          value={category}
+          placeholder="選択する"
+          error={errors.categoryId}
+          readOnly={readOnly}
+          onOpen={categoryPicker.open}
+        />
+        <MemberField
+          id={fieldId("memberId")}
+          label={kind === "expense" ? "払った人" : "受け取った人"}
+          group={group}
+          value={values.memberId}
+          error={errors.memberId}
+          readOnly={readOnly}
+          onChange={(memberId) =>
+            change((v) => ({ ...v, memberId }), "memberId", "split")
+          }
+        />
+        {/* 相手がいなければ、分けられない。 */}
+        {kind === "expense" && group.members.length > 1 && (
+          <SplitField
+            id={fieldId("split")}
+            group={group}
+            values={values}
+            error={errors.split}
+            readOnly={readOnly}
+            onChange={(update) => change(update, "split")}
+          />
+        )}
+        <NoteField
+          id={fieldId("note")}
+          value={values.note}
+          readOnly={readOnly}
+          error={errors.note}
+          onChange={(note) => change((v) => ({ ...v, note }), "note")}
+        />
+      </form>
+      {/* カテゴリを追加するフォームも入るので、このフォームの外に置く。
+          ポータルでも、中に置くと、送信がこのフォームまで届く。 */}
+      {categoryPicker.isOpen &&
+        categoryPicker.render({
+          kind,
+          selected: category,
+          saved: initialValues.categories[kind] ?? null,
+          onSelect: (category) => {
+            change(
+              (v) => ({
+                ...v,
+                categories: { ...v.categories, [kind]: category },
+              }),
+              "categoryId",
+            );
+            categoryPicker.close();
+          },
+          onClose: categoryPicker.close,
+          onReturnFocus: () => categoryButton.current?.focus(),
+        })}
+    </>
+  );
+}

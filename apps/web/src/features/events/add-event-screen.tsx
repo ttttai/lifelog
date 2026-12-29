@@ -4,7 +4,8 @@ import { CancelButton, SaveButton } from "../../components/form-header";
 import { Screen } from "../../components/screen";
 import { SubHeader } from "../../components/sub-header";
 import type { AddDraft, KindSwitch } from "../../lib/add-draft";
-import { type CategoryPickerSlot, EventForm } from "./event-form";
+import type { CategoryPickerSlot } from "../../lib/category-choice";
+import { EventForm } from "./event-form";
 import { newValues } from "./event-form-values";
 import { useCreateEvent } from "./use-event-mutations";
 

@@ -1,5 +1,14 @@
 import type { Group } from "@lifelog/contract";
 
+/** 選ぶときに並べる順。自分を先にする。 */
+export const selfFirst = ({
+  members,
+  myMemberId,
+}: Pick<Group, "members" | "myMemberId">) =>
+  [...members].sort(
+    (a, b) => Number(b.id === myMemberId) - Number(a.id === myMemberId),
+  );
+
 /** 選んだメンバーの表示に出すか。全員のものは、どの表示にも出す。memberを省略すると全体。 */
 export const isShownFor = (memberId: string | null, member?: string) =>
   !member || memberId === null || memberId === member;

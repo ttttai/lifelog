@@ -1,7 +1,7 @@
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ApiError } from "../lib/api-client";
-import type { DraftErrors, ParsedDraft } from "../lib/parse-draft";
+import type { DraftErrors, FieldOf, ParsedDraft } from "../lib/parse-draft";
 import { FieldError, invalidProps } from "./form-row";
 
 /** 保存する。失敗したらonErrorを呼ぶ。理由を別に伝えるときは、errorを省略する。 */
@@ -25,7 +25,7 @@ type Options<Values, Draft> = {
   onSave: SaveDraft<Draft>;
 };
 
-/** 予定、Todo、カテゴリのフォームに共通の、入力と、項目ごとの理由と、保存。 */
+/** 予定、Todo、カテゴリ、支出と収入のフォームに共通の、入力と、項目ごとの理由と、保存。 */
 export function useDraftForm<Values, Draft extends object>({
   id,
   initialValues,
@@ -33,7 +33,7 @@ export function useDraftForm<Values, Draft extends object>({
   parse,
   onSave,
 }: Options<Values, Draft>) {
-  type Path = keyof Draft & string;
+  type Path = FieldOf<Draft> & string;
   const formRef = useRef<HTMLFormElement>(null);
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState(initialErrors);

@@ -5,6 +5,7 @@ import {
   type LocalDate,
   monthGrid,
   parseYearMonth,
+  type TransactionKind,
   toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
@@ -62,6 +63,14 @@ export const validateAddSearch = (
 ): AddSearch => ({
   ...validateDaySearch(search),
   event: typeof search.event === "string" ? search.event : undefined,
+});
+
+/** 支出と収入の追加の画面だけで使う検索パラメータ。 */
+export const validateAddTransactionSearch = (
+  search: Record<string, unknown>,
+): AddSearch & { kind: TransactionKind } => ({
+  ...validateAddSearch(search),
+  kind: search.kind === "income" ? "income" : "expense",
 });
 
 // 表示できる範囲の外の日付では、端の月。
