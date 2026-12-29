@@ -8,6 +8,8 @@
   --color-surface: #f3f4f6;
   --color-link: #2563eb;
   --color-danger: #dc2626;
+  --color-expense: #b45309;
+  --color-income: #047857;
   --color-member-blue: #1d4ed8;
   --color-member-rose: #be123c;
   /* 外部のフォントは読み込まない。 */

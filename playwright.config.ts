@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const BASE_URL = "http://localhost:8787";
 const SETTINGS = "**/settings.spec.ts";
 const INVITATION = "**/invitation.spec.ts";
+const SWITCHES = "**/calendar-switches.spec.ts";
 
 const chromium = (width: number, height: number) => ({
   ...devices["Desktop Chrome"],
@@ -35,12 +36,12 @@ export default defineConfig({
   projects: [
     {
       name: "mobile",
-      testIgnore: [SETTINGS, INVITATION],
+      testIgnore: [SETTINGS, INVITATION, SWITCHES],
       use: chromium(375, 812),
     },
     {
       name: "desktop",
-      testIgnore: [SETTINGS, INVITATION],
+      testIgnore: [SETTINGS, INVITATION, SWITCHES],
       use: chromium(1280, 800),
     },
     ...webkit,
@@ -73,6 +74,13 @@ export default defineConfig({
       testMatch: INVITATION,
       dependencies: ["mobile-invitation"],
       use: chromium(1280, 800),
+    },
+    // 切り替えのテストもグループを消すので、招待の後に動かす。幅はテストの中で変える。
+    {
+      name: "switches",
+      testMatch: SWITCHES,
+      dependencies: ["desktop-invitation"],
+      use: chromium(375, 812),
     },
   ],
   webServer: {

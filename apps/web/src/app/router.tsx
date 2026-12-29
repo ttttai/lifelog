@@ -6,6 +6,7 @@ import {
   retainSearchParams,
 } from "@tanstack/react-router";
 import { Loading } from "../components/loading";
+import type { CalendarView } from "../features/calendar/view-switch";
 import { InvitePartnerProvider } from "../features/groups/invite-partner";
 import { InvitePartnerScreen } from "../features/groups/invite-partner-screen";
 import { AppShell } from "./app-shell";
@@ -21,16 +22,27 @@ import {
   SettingsLayout,
 } from "./settings-routes";
 
+type CalendarSearch = {
+  month?: YearMonth;
+  member?: string;
+  view?: CalendarView;
+};
+
 const rootRoute = createRootRoute({
-  // 表示中の月は、どの画面に移っても引き継ぐ。正しくない値はないものとして扱う。
-  validateSearch: (search): { month?: YearMonth } => ({
+  // 表示中の月、メンバー、内容は、どの画面に移っても引き継ぐ。
+  // 正しくない値はないものとして扱う。知らないメンバーは画面で全体にする。
+  validateSearch: (search): CalendarSearch => ({
     month:
       typeof search.month === "string"
         ? parseYearMonth(search.month)
         : undefined,
+    member: typeof search.member === "string" ? search.member : undefined,
+    view: search.view === "account-book" ? search.view : undefined,
   }),
   search: {
-    middlewares: [retainSearchParams<{ month?: YearMonth }>(["month"])],
+    middlewares: [
+      retainSearchParams<CalendarSearch>(["month", "member", "view"]),
+    ],
   },
   component: () => (
     <InvitePartnerProvider>

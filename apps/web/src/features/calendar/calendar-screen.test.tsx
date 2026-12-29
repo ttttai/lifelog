@@ -1,6 +1,17 @@
+import type { YearMonth } from "@lifelog/contract";
 import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { sampleGroup } from "../../test-api";
 import { CalendarScreen } from "./calendar-screen";
+
+const Screen = ({ month }: { month?: YearMonth }) => (
+  <CalendarScreen
+    month={month}
+    group={sampleGroup}
+    onMemberChange={() => {}}
+    onViewChange={() => {}}
+  />
+);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -25,7 +36,7 @@ const marked = () =>
   );
 
 test("曜日の見出しが日曜から並ぶ表を、月の名前を付けて出す", () => {
-  render(<CalendarScreen month="2027-01" />);
+  render(<Screen month="2027-01" />);
 
   expect(heading()).toHaveTextContent("2027年1月");
   const table = screen.getByRole("table", { name: "2027年1月" });
@@ -39,7 +50,7 @@ test("曜日の見出しが日曜から並ぶ表を、月の名前を付けて�
 });
 
 test("2026年2月も42日分を表示する", () => {
-  render(<CalendarScreen month="2026-02" />);
+  render(<Screen month="2026-02" />);
 
   expect(days()).toHaveLength(42);
   expect(days()[0]).toHaveAttribute("datetime", "2026-02-01");
@@ -47,13 +58,13 @@ test("2026年2月も42日分を表示する", () => {
 });
 
 test("monthがなければ当月を表示する", () => {
-  render(<CalendarScreen />);
+  render(<Screen />);
 
   expect(heading()).toHaveTextContent("2026年12月");
 });
 
 test("祝日と日曜は赤、土曜は青、祝日の土曜は赤になる", () => {
-  const view = render(<CalendarScreen month="2027-01" />);
+  const view = render(<Screen month="2027-01" />);
 
   // 元日（金）、日曜、成人の日（月）。
   for (const date of ["2027-01-01", "2027-01-03", "2027-01-11"]) {
@@ -63,13 +74,13 @@ test("祝日と日曜は赤、土曜は青、祝日の土曜は赤になる", ()
   expect(day("2027-01-04")).not.toHaveClass("text-danger");
   expect(day("2027-01-04")).not.toHaveClass("text-link");
   // 2028年の元日は土曜。
-  view.rerender(<CalendarScreen month="2028-01" />);
+  view.rerender(<Screen month="2028-01" />);
   expect(day("2028-01-01")).toHaveClass("text-danger");
   expect(day("2028-01-01")).not.toHaveClass("text-link");
 });
 
 test("祝日の名前は、読み上げとマスのtitleで伝える", () => {
-  render(<CalendarScreen month="2027-01" />);
+  render(<Screen month="2027-01" />);
 
   const cell = day("2027-01-11").closest("td");
   expect(cell).toHaveAttribute("title", "成人の日");
@@ -78,7 +89,7 @@ test("祝日の名前は、読み上げとマスのtitleで伝える", () => {
 });
 
 test("前後の月の日付は薄くする", () => {
-  render(<CalendarScreen month="2027-01" />);
+  render(<Screen month="2027-01" />);
 
   expect(day("2026-12-31")).toHaveClass("opacity-35");
   expect(day("2027-02-01")).toHaveClass("opacity-35");
@@ -86,7 +97,7 @@ test("前後の月の日付は薄くする", () => {
 });
 
 test("今日の日付にだけ印が付く", () => {
-  render(<CalendarScreen />);
+  render(<Screen />);
 
   expect(marked()).toEqual(["2026-12-29"]);
   expect(day("2026-12-29")).toHaveClass("bg-ink", "text-white");
@@ -97,7 +108,7 @@ test.each([
   ["タブの表示", () => document.dispatchEvent(new Event("visibilitychange"))],
   ["ウィンドウの選択", () => window.dispatchEvent(new Event("focus"))],
 ])("画面に戻ったとき、日付が変わっていれば印が移る: %s", (_, comeBack) => {
-  render(<CalendarScreen />);
+  render(<Screen />);
 
   // タイマーは進めずに、時計だけを進める。端末が眠っていた状態にあたる。
   vi.setSystemTime(new Date("2026-12-30T03:00:00Z"));
@@ -111,7 +122,7 @@ test.each([
 
 test("開いたまま日本時間の0時を過ぎると、印と当月が移る", () => {
   vi.setSystemTime(new Date("2026-12-31T14:59:00Z"));
-  render(<CalendarScreen />);
+  render(<Screen />);
   expect(marked()).toEqual(["2026-12-31"]);
 
   act(() => {
@@ -128,7 +139,7 @@ test("開いたまま日本時間の0時を過ぎると、印と当月が移る"
 });
 
 test("画面を閉じると、タイマーを残さない", () => {
-  const view = render(<CalendarScreen />);
+  const view = render(<Screen />);
   view.unmount();
 
   expect(vi.getTimerCount()).toBe(0);
