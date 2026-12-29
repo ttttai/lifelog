@@ -6,7 +6,7 @@ export function CancelButton({ onCancel }: { onCancel: () => void }) {
   return (
     <button
       type="button"
-      onClick={onCancel}
+      onClick={() => onCancel()}
       className="min-h-11 cursor-pointer text-sm text-sub"
     >
       キャンセル

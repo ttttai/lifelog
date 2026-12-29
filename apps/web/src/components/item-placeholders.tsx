@@ -9,7 +9,7 @@ export function BackButton({ onBack }: { onBack: () => void }) {
     <button
       type="button"
       aria-label="戻る"
-      onClick={onBack}
+      onClick={() => onBack()}
       className={backClass}
     >
       <BackIcon />
