@@ -25,9 +25,11 @@ export function findLayerViolations(root, file) {
     file.startsWith("apps/web/") &&
     !file.startsWith("apps/web/src/lib/effects/");
 
-  // Biomeが読めない書き方は、テスト以外では使わせない。
+  // Biomeが読めない書き方は使わせない。
+  // 画面などのテストだけは、モックの型に`typeof import()`が要るので認める。
+  const allowsUnreadable = isTest && !LAYERED.test(file);
   const unreadable = (node) => {
-    if (!isTest) report(node, "static-specifier");
+    if (!allowsUnreadable) report(node, "static-specifier");
   };
 
   // すべての読み込みを通る。typeOnlyは実行時に何も読み込まないもの。
@@ -148,6 +150,7 @@ function boundaryRule(file, source) {
 }
 
 const DOMAIN = "packages/domain";
+const LAYERED = /^(packages\/domain|apps\/api\/src)\//;
 const API_APPLICATION = /^apps\/api\/src\/(.*\/)?application\//;
 const API_INFRASTRUCTURE = /^apps\/api\/src\/(.*\/)?infrastructure(\/|$)/;
 const FEATURE_FOLDERS = ["apps/api/src/modules", "apps/web/src/features"];
