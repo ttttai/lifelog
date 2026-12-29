@@ -481,7 +481,8 @@ test.describe("予定", () => {
       const widths = await bars(page).evaluateAll((elements) =>
         elements.map((element) => element.getBoundingClientRect().width),
       );
-      expect(widths.length).toBeGreaterThanOrEqual(3);
+      // 11月1日が日曜の年は、11月の表では2週にかかる。
+      expect(widths.length).toBeGreaterThanOrEqual(2);
       const cells = await days(`${october}-20`, `${november}-12`);
       const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
       const covered = sum(cells.map(({ left, right }) => right - left));

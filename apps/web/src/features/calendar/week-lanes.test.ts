@@ -179,3 +179,18 @@ test("段が1つなら、2件ある日は件数だけになる", () => {
     hidden: [0, 0, 2, 0, 0, 0, 0],
   });
 });
+
+// 366日間の予定を毎日繰り返すと、1日に366回が重なる。段を選ぶたびに
+// すべての帯を調べると数秒かかる。上限は遅い端末でも超えない長さにする。
+test("数千件が重なる週も、すぐに並べられる", () => {
+  const items = Array.from({ length: 2000 }, (_, index) =>
+    item(`${index}`, 1, 31),
+  );
+  const startedAt = Date.now();
+
+  const { bars, hidden } = layoutWeek(items, WEEK, 4);
+
+  expect(Date.now() - startedAt).toBeLessThan(1000);
+  expect(bars).toHaveLength(3);
+  expect(hidden).toEqual(Array(7).fill(1997));
+});
