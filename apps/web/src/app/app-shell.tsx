@@ -1,4 +1,3 @@
-import type { Group } from "@lifelog/contract";
 import { Link, Outlet, useMatches, useSearch } from "@tanstack/react-router";
 import { Fragment } from "react";
 import { useMe } from "../features/auth/use-me";
@@ -72,12 +71,10 @@ export function AppShell() {
           <p className="hidden px-2 text-xl font-bold md:block">LifeLog</p>
           <ul className="flex md:mt-5 md:flex-col md:gap-1.5">
             {/* 見た目とTabの順がそろうように、並べ替えずに、幅ごとの位置に置く。 */}
-            <AddItem group={group} className="max-md:hidden" />
+            <AddItem className="max-md:hidden" />
             {items.map(({ to, label, exact, icon }, index) => (
               <Fragment key={to}>
-                {index === ADD_INDEX && (
-                  <AddItem group={group} className="md:hidden" />
-                )}
+                {index === ADD_INDEX && <AddItem className="md:hidden" />}
                 <li className="flex-1 md:flex-none">
                   <Link
                     to={to}
@@ -107,14 +104,13 @@ export function AppShell() {
   );
 }
 
-function AddItem({ group, className }: { group: Group; className: string }) {
+function AddItem({ className }: { className: string }) {
   const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   // 1日の詳細を開いていれば、その日に追加する。
   const { day, event, kind, month, todoMember, view } = useSearch({
     strict: false,
   });
   const today = useToday();
-  const authorId = group.myMemberId;
   const isAddingTransaction = routeId === "/transactions/new";
   const isAdding =
     routeId === "/events/new" ||
@@ -157,16 +153,9 @@ function AddItem({ group, className }: { group: Group; className: string }) {
           isAdding ||
           // 担当者は、Todoの一覧で選んでいる人にする。
           (routeId === "/todos"
-            ? {
-                addDraft: { authorId, title: "", memberId: todoMember ?? null },
-              }
+            ? { addDraft: { memberId: todoMember ?? null } }
             : isAccountBook
-              ? {
-                  addDraft: {
-                    authorId,
-                    transactionDate: dayToAdd(month, today),
-                  },
-                }
+              ? { addDraft: { transactionDate: dayToAdd(month, today) } }
               : {})
         }
         activeOptions={{ includeSearch: false }}

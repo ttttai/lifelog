@@ -30,9 +30,7 @@ function AddOfKind({ group, kind }: { group: Group; kind: TransactionKind }) {
       kind={kind}
       day={day && isCalendarDate(day) ? day : (draft.transactionDate ?? today)}
       draft={draft}
-      kindSwitch={(current) => (
-        <AddKindSwitch group={group} kind={kind} {...current} />
-      )}
+      kindSwitch={(current) => <AddKindSwitch kind={kind} {...current} />}
       categoryPicker={categoryPicker}
       onCancel={leave}
       onSaved={leave}

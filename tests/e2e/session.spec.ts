@@ -127,7 +127,7 @@ test("削除を確かめる画面で切れても、ログインしてもう一�
   await expect(page.getByText("期限切れの予定")).toHaveCount(0);
 });
 
-test("ログインの画面が出ている間に「進む」でシートが開いても、ログインできる", async ({
+test("ログインの画面が出ている間に「進む」でシートを開いても、ログインするまで出ない", async ({
   page,
 }) => {
   await openCalendar(page, NOW);
@@ -138,43 +138,140 @@ test("ログインの画面が出ている間に「進む」でシートが開�
   await expire(page);
 
   await page.goForward();
-  await expect(page.locator("[role=dialog][inert]")).toHaveCount(1);
+  await expect
+    .poll(() => page.evaluate(() => JSON.stringify(history.state)))
+    .toContain("formSheet");
+  await expectOnlyLogin(page);
+  await expect(page.locator("[role=dialog]")).toHaveCount(1);
   await logIn(page);
 
-  await expect(page.getByRole("dialog", { name: "カテゴリ" })).toBeVisible();
+  const sheet = page.getByRole("dialog", { name: "カテゴリ" });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(sheet.locator(":focus")).toHaveCount(1);
 });
+
+const SECRET = "内緒の予定";
+
+/** 種類を切り替えて、入力を引き継いだ画面にする。 */
+async function typeAndSwitch(page: Page) {
+  await openCalendar(page, NOW);
+  await page.goto(`/events/new?day=${day()}`);
+  await page.getByLabel("予定名").fill(SECRET);
+  await page.getByRole("radio", { name: "Todo" }).check();
+  await expect(page.getByLabel("タイトル")).toHaveValue(SECRET);
+}
+
+/** 画面にも、端末に残る履歴にも、前の入力がない。 */
+async function expectNoSecret(page: Page) {
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const values = await page
+    .locator("input, textarea")
+    .evaluateAll((fields) =>
+      (fields as HTMLInputElement[]).map(({ value }) => value),
+    );
+  expect(values).not.toContain(SECRET);
+  await expect(page.getByText(SECRET)).toHaveCount(0);
+  expect(
+    await page.evaluate(() => JSON.stringify(window.history.state)),
+  ).not.toContain(SECRET);
+}
 
 test("切れた後に別の人がログインすると、前の人の入力は「戻る」でも出ない", async ({
   page,
 }) => {
-  const secret = "内緒の予定";
-  await openCalendar(page, NOW);
-  await page.goto(`/events/new?day=${day()}`);
-  await page.getByLabel("予定名").fill(secret);
-  // 切り替えると、入力は履歴に入る。
-  await page.getByRole("radio", { name: "Todo" }).check();
-  await expect(page.getByLabel("タイトル")).toHaveValue(secret);
+  await typeAndSwitch(page);
   await button(page, /^紐づく予定: /).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expire(page);
 
   await logIn(page, "user2@example.com");
 
-  const expectNoSecret = async () => {
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    const values = await page
-      .locator("input, textarea")
-      .evaluateAll((fields) =>
-        (fields as HTMLInputElement[]).map(({ value }) => value),
-      );
-    expect(values).not.toContain(secret);
-    await expect(page.getByText(secret)).toHaveCount(0);
-  };
-  await expectNoSecret();
+  await expectNoSecret(page);
   // シートを開いていた間の操作の制限も残らない。
   await page.getByRole("textbox").first().click();
   await expect(page.getByRole("textbox").first()).toBeFocused();
   await page.goBack();
-  await expectNoSecret();
+  await expectNoSecret(page);
 });
+
+/** 設定に移る。スマホの追加の画面にはメニューがないので、履歴を1つ足して移る。 */
+async function openSettings(page: Page) {
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/settings");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(button(page, "ログアウト")).toBeVisible();
+}
+
+for (const [who, email] of [
+  ["同じ人", "user1@example.com"],
+  ["別の人", "user2@example.com"],
+] as const) {
+  test(`自分でログアウトすると、${who}がログインして「戻る」で開いても、入力は出ない`, async ({
+    page,
+  }) => {
+    await typeAndSwitch(page);
+    await openSettings(page);
+    await button(page, "ログアウト").click();
+    await logIn(page, email);
+    await expect(button(page, "ログアウト")).toBeVisible();
+
+    await page.goBack();
+
+    await expect(page).not.toHaveURL(/settings/);
+    await expectNoSecret(page);
+  });
+}
+
+for (const how of ["期限が切れた", "ログアウトした"]) {
+  test(`${how}後に別の人がログインしたら、前の人が待たせていた変更は送らない`, async ({
+    page,
+  }) => {
+    await openCalendar(page, NOW);
+    await page.goto("/settings");
+    await page.getByRole("link", { name: /カテゴリ/ }).click();
+    await page.getByRole("radio", { name: "支出" }).check();
+    // 並び替えのテストと重ならないように、カテゴリは変えない。
+    let answerFirst: () => void = () => {};
+    const sent: string[] = [];
+    await page.route("**/visibility", async (route) => {
+      sent.push(route.request().url());
+      if (sent.length === 1) {
+        await new Promise<void>((resolve) => {
+          answerFirst = resolve;
+        });
+      }
+      await route.fulfill({
+        status: 500,
+        json: { error: { code: "internal" } },
+      });
+    });
+    const switches = page.getByRole("button", { name: /を非表示にする$/ });
+    await expect(switches.nth(1)).toBeVisible();
+    const names = await switches.evaluateAll((all) =>
+      all.slice(0, 2).map((each) => each.getAttribute("aria-label") ?? ""),
+    );
+    for (const name of names) {
+      await button(page, name).press("Enter");
+      await expect(button(page, name)).toHaveCount(0);
+    }
+    expect(sent).toHaveLength(1);
+
+    if (how === "期限が切れた") {
+      await page.context().clearCookies();
+      await page.getByRole("radio", { name: "収入" }).check();
+      await expect(page.getByText(EXPIRED)).toBeVisible();
+    } else {
+      await page.goBack();
+      await button(page, "ログアウト").click();
+    }
+    await logIn(page, "user2@example.com");
+    answerFirst();
+    // 残っていれば、答えが届いてすぐに送る。
+    await page.waitForTimeout(500);
+
+    expect(sent).toHaveLength(1);
+  });
+}
