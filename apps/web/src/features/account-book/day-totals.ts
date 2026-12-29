@@ -5,8 +5,7 @@ import {
   toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
-
-type DayTotal = { expense: number; income: number };
+import type { DayTotal } from "../../lib/day-total";
 
 /** 日ごとの合計。どちらも0円の日は含めない。memberIdを省略すると全体。 */
 export function dayTotals(

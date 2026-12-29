@@ -7,16 +7,14 @@ import {
 import { useState } from "react";
 import { cn } from "../../lib/cn";
 import { monthLabel, WEEKDAYS } from "../../lib/date-label";
+import type { DayTotal } from "../../lib/day-total";
 import type { CalendarItem } from "./calendar-item";
 import { MonthCell } from "./month-cell";
 import { observeLanes } from "./observe-lanes";
 import { WeekItems } from "./week-items";
 import { compareItems } from "./week-lanes";
 
-export type DayTotals = ReadonlyMap<
-  LocalDate,
-  { expense: number; income: number }
->;
+export type DayTotals = ReadonlyMap<LocalDate, DayTotal>;
 
 type Props = {
   month: YearMonth;

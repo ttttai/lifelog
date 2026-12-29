@@ -3,7 +3,7 @@ import type {
   Category,
   TransactionDraft,
 } from "@lifelog/contract";
-import { focusManager } from "@tanstack/react-query";
+import { focusManager, onlineManager } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -45,6 +45,7 @@ beforeEach(() => {
 
 afterEach(() => {
   focusManager.setFocused(undefined);
+  onlineManager.setOnline(true);
   vi.useRealTimers();
 });
 
@@ -197,6 +198,39 @@ test("家計簿では、日ごとの支出と収入と月の合計を出す", as
     "1月22日 金曜日、支出￥55,101、収入￥260,000",
   );
   expect(dayButton("2027-01-23")).toHaveAccessibleName("1月23日 土曜日");
+});
+
+test("前後の月の日付の金額だけを薄くする", async () => {
+  renderAt("/?view=account-book");
+  await waitFor(() => expect(shown("2027-01-22")).toHaveLength(2));
+
+  const faint = (date: string) =>
+    dayButton(date)
+      .querySelector("[data-testid=calendar-amount]")
+      ?.closest(".opacity-80");
+  expect(faint("2026-12-31")).toBeInTheDocument();
+  expect(faint("2027-01-22")).toBeNull();
+});
+
+test.each([
+  ["画面に戻る", (on: boolean) => focusManager.setFocused(on)],
+  ["通信が戻る", (on: boolean) => onlineManager.setOnline(on)],
+])("最初の読み込みに失敗した月も、%sと読み直す", async (_, set) => {
+  const { routes } = renderAt("/?view=account-book", all, (routes) => {
+    routes[ACCOUNT_BOOK] = offline;
+  });
+  await findHome();
+  await skipRetries();
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+  routes[ACCOUNT_BOOK] = () => json({ entries: [inn] });
+  await act(async () => {
+    set(false);
+    set(true);
+  });
+
+  await waitFor(() => expect(shown("2027-01-22")).toEqual(["36,000"]));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 test("メンバーを選ぶと、負担額と本人の収入になる", async () => {
@@ -405,6 +439,17 @@ test("予定の表示では、「この日に追加」で予定の追加を開�
   const { user } = renderAt("/?day=2027-01-22");
   await user.click(
     await screen.findByRole("link", { name: "＋ この日に追加" }),
+  );
+
+  await screen.findByRole("heading", { level: 1, name: "追加" });
+  expect(radio("予定")).toBeChecked();
+});
+
+test("家計簿の表示がほかの画面のURLに残っていても、「追加」で予定の追加を開く", async () => {
+  const { user } = renderAt("/settings?view=account-book");
+  await screen.findByRole("heading", { level: 1, name: "設定" });
+  await user.click(
+    screen.getAllByRole("link", { name: "追加" })[0] as HTMLElement,
   );
 
   await screen.findByRole("heading", { level: 1, name: "追加" });

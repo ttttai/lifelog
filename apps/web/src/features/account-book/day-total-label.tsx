@@ -1,6 +1,7 @@
+import type { DayTotal } from "../../lib/day-total";
 import { formatYen } from "../../lib/yen";
 
-type Props = { total: { expense: number; income: number } };
+type Props = { total: DayTotal };
 
 /** 1日の詳細の、日付の右に出す合計。両方あっても、日付の1行の高さに収める。 */
 export function DayTotalLabel({ total }: Props) {

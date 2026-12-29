@@ -821,14 +821,18 @@ test.describe("家計簿", () => {
   };
   const NOW = "2026-12-29T03:00:00Z";
   const sizes = [
-    { width: 320, height: 568 },
-    { width: 375, height: 667 },
-    { width: 375, height: 812 },
-    { width: 768, height: 1024 },
-    { width: 1280, height: 800 },
+    { width: 320, height: 568, font: 8.3, gap: 1.5 },
+    { width: 375, height: 667, font: 9, gap: 3.9 },
+    { width: 375, height: 812, font: 9, gap: 3.9 },
+    // Safariのバーが出ているiPhone SE。日付の下の2行を詰める。
+    { width: 375, height: 553, font: 9, gap: 3.9 },
+    // 2行入らないので、支出を優先して1行だけ出す。
+    { width: 320, height: 460, font: 8.3, gap: 1.5, single: true },
+    { width: 768, height: 1024, font: 9, gap: 3.9 },
+    { width: 1280, height: 800, font: 9, gap: 3.9 },
     // 横向きのスマホでは、日付の右に出す。
-    { width: 667, height: 375 },
-    { width: 844, height: 390 },
+    { width: 667, height: 375, font: 6.9, gap: 3.9 },
+    { width: 844, height: 390, font: 8.3, gap: 3.9 },
   ];
   const summary = (page: Page) => page.getByTestId("month-summary");
   const wholeLayout = async (page: Page) => ({
@@ -844,11 +848,15 @@ test.describe("家計簿", () => {
       return { scrollWidth, scrollHeight };
     }),
   });
-  // マスからはみ出すか、日付かほかの金額に重なるものと、出ている数。
+  // マスからはみ出すか、日付かほかの金額に重なるもの、出ている数、
+  // 一番小さい字の大きさ、隣のマスの金額との一番狭い間。
   const amounts = (page: Page) =>
     page.getByRole("cell").evaluateAll((cells) => {
       const problems: string[] = [];
       let count = 0;
+      let font = Number.POSITIVE_INFINITY;
+      let gap = Number.POSITIVE_INFINITY;
+      const shown: { row: number; box: DOMRect }[] = [];
       for (const cell of cells) {
         const area = cell.getBoundingClientRect();
         const lines = [
@@ -862,11 +870,21 @@ test.describe("家計簿", () => {
             range.selectNodeContents(element);
             const box = range.getBoundingClientRect();
             const isDate = element.matches("time");
-            if (!isDate) count += 1;
+            const size = Number.parseFloat(getComputedStyle(element).fontSize);
+            if (!isDate) {
+              count += 1;
+              font = Math.min(font, size);
+              for (const other of shown) {
+                if (other.row !== area.top || other.box.right > box.left) {
+                  continue;
+                }
+                gap = Math.min(gap, box.left - other.box.right);
+              }
+              shown.push({ row: area.top, box });
+            }
             // 行の高さには、字のない上下の空きも入る。
             const middle = (box.top + box.bottom) / 2;
-            const half =
-              Number.parseFloat(getComputedStyle(element).fontSize) * 0.4;
+            const half = size * 0.4;
             return {
               text: element.textContent,
               left: box.left,
@@ -896,7 +914,7 @@ test.describe("家計簿", () => {
           }
         }
       }
-      return { problems, count };
+      return { problems, count, font, gap };
     });
   const overflow = (page: Page) =>
     summary(page).evaluate((element) => ({
@@ -959,10 +977,12 @@ test.describe("家計簿", () => {
           await expect(summary(page)).toContainText(text);
         }
         await expect(async () => {
-          expect(await amounts(page)).toEqual({
-            problems: [],
-            count: index === 0 ? 7 : 4,
-          });
+          const { problems, count, font, gap } = await amounts(page);
+          const [single, all] = index === 0 ? [4, 7] : [2, 4];
+          expect(problems).toEqual([]);
+          expect(count).toBe(size.single ? single : all);
+          expect(font).toBeGreaterThanOrEqual(size.font);
+          expect(gap).toBeGreaterThanOrEqual(size.gap);
           expect(await overflow(page)).toEqual({ x: 0, y: 0 });
           expect(await wholeLayout(page)).toEqual(
             before[index * sizes.length + at],
@@ -970,6 +990,14 @@ test.describe("家計簿", () => {
         }).toPass({ timeout: 10_000 });
       }
     }
+
+    // 文字を200%にしても、どちらの行も切れない。
+    await page.goto(path(months[0] ?? ""));
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await expect(async () => {
+      expect(await amounts(page)).toMatchObject({ problems: [], count: 7 });
+    }).toPass({ timeout: 10_000 });
 
     // 狭い画面では万円未満を切り捨て、読み上げでは正確に伝える。
     const cell = page.getByRole("button", { name: /^2月11日/ });
