@@ -21,6 +21,7 @@ export {
   fixedCostEntries,
   type RevisionContent,
   revisionAt,
+  sortByDate,
 } from "./account-book/fixed-costs";
 export {
   type Share,
