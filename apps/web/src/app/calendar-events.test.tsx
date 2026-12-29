@@ -1,4 +1,4 @@
-import { focusManager } from "@tanstack/react-query";
+import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -260,9 +260,16 @@ test("読み込みに失敗してもカレンダーは残り、もう一度試�
   await user.click(button("もう一度試す"));
   expect(button("もう一度試す")).toHaveFocus();
   expect(button("もう一度試す")).toHaveAttribute("aria-disabled", "true");
+  // 文が変わらないと、もう一度失敗したことが読み上げられない。
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "もう一度読み込んでいます",
+  );
   await skipRetries();
   await waitFor(() =>
     expect(button("もう一度試す")).toHaveAttribute("aria-disabled", "false"),
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "サーバーにつながりません",
   );
 
   routes[EVENTS] = () => json({ events: [sampleEvent()] });
@@ -292,6 +299,61 @@ test("画面に戻ると読み直し、失敗しても前の予定は残る", as
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(bars()).toHaveLength(2);
   expect(summary()).toContain("予定2件");
+});
+
+test.each([
+  ["画面に戻る", comeBack],
+  [
+    "通信が戻る",
+    () =>
+      act(async () => {
+        onlineManager.setOnline(false);
+        onlineManager.setOnline(true);
+      }),
+  ],
+])("最初の読み込みに失敗した月も、%sと読み直す", async (_, recover) => {
+  const { routes } = renderAt("/");
+  routes[EVENTS] = offline;
+  await findHome();
+  await skipRetries();
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+  routes[EVENTS] = () => json({ events: [sampleEvent()] });
+  await recover();
+
+  await waitFor(() => expect(bars()).toEqual(["予定"]));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("先読みに失敗した月を開いても、読み込んでいる間は失敗と言わない", async () => {
+  const { user, routes } = renderAt("/");
+  routes[EVENTS] = (_, url) => {
+    if (url.searchParams.get("from") === "2027-01-31") {
+      throw new TypeError("Failed to fetch");
+    }
+    return json({ events: [] });
+  };
+  await waitFor(() => expect(summary()).toContain("予定0件"));
+  await skipRetries();
+
+  let answer: (response: Response) => void = () => {};
+  routes[EVENTS] = () =>
+    new Promise((resolve) => {
+      answer = resolve;
+    });
+  const alerts = vi.fn();
+  const observer = new MutationObserver(() => {
+    if (screen.queryByRole("alert")) alerts();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  await user.click(button("次の月"));
+  await waitFor(() => expect(summary()).toContain("予定–件"));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await act(async () => answer(json({ events: [] })));
+  await waitFor(() => expect(summary()).toContain("予定0件"));
+  observer.disconnect();
+
+  expect(alerts).not.toHaveBeenCalled();
 });
 
 test("ログインが切れていたら、ログイン画面になる", async () => {

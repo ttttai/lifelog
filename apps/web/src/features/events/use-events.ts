@@ -18,6 +18,11 @@ function monthEventsQuery(groupId: string, month: YearMonth) {
   const { from, to } = gridRange(month);
   return queryOptions({
     queryKey: ["events", groupId, from, to],
+    // 既定では、失敗してデータがない月は読み直さない。カレンダーは失敗しても
+    // 残り、表示が読み込み中に戻ることもないので、いつも読み直す。
+    refetchOnWindowFocus: true,
+    // networkModeがalwaysだと、既定では通信が戻っても読み直さない。
+    refetchOnReconnect: true,
     queryFn: async ({ client }) => {
       try {
         return await requestJson(

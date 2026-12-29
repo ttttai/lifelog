@@ -23,7 +23,8 @@ export function LoadErrorNotice({
 }) {
   return (
     <div className="absolute inset-x-3 bottom-3 mx-auto flex max-w-[380px] items-center justify-between gap-2 rounded-xl border border-line bg-white py-2 pr-2 pl-4 text-sm shadow-lg">
-      <p role="alert">{MESSAGE}</p>
+      {/* 同じ文のままだと、もう一度失敗しても読み上げられない。 */}
+      <p role="alert">{retrying ? "もう一度読み込んでいます" : MESSAGE}</p>
       {/* disabledにするとフォーカスが外れる。 */}
       <Button
         aria-disabled={retrying}

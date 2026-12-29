@@ -1,4 +1,10 @@
-import { type CDPSession, expect, type Page, test } from "@playwright/test";
+import {
+  type CDPSession,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "@playwright/test";
 import { homeHeading } from "./home";
 import { headingLayout, layout } from "./layout";
 import { ensureGroup, logIn } from "./login";
@@ -356,13 +362,18 @@ test.describe("予定", () => {
   }) => {
     const month = inYear("05");
     await openCalendar(page, "2026-12-29T03:00:00Z", `/?month=${month}`);
-    const before = new Map<number, unknown>();
-    // 最後の大きさは、横向きのスマホのように、段が1つも入らない高さ。
-    const sizes = [...SIZES, { width: 700, height: 330 }];
+    const before: unknown[] = [];
+    // 横向きのスマホでは、段が1つも入らない。
+    const sizes = [
+      ...SIZES.map((size) => ({ ...size, noLanes: false })),
+      { width: 667, height: 375, noLanes: true },
+      { width: 812, height: 375, noLanes: true },
+      { width: 932, height: 430, noLanes: true },
+    ];
     for (const size of sizes) {
       await page.setViewportSize(size);
       await expect(summary(page)).toContainText("予定0件");
-      before.set(size.height, await wholeLayout(page));
+      before.push(await wholeLayout(page));
     }
 
     const removeEvents = await createEvents(page, [
@@ -376,33 +387,62 @@ test.describe("予定", () => {
     await page.reload();
     await expect(summary(page)).toContainText("予定11件");
 
-    for (const size of sizes) {
+    const boxOf = async (locator: Locator) => {
+      const box = await locator.boundingBox();
+      if (!box) throw new Error("表示されていません");
+      const { x, y, width, height } = box;
+      return { left: x, right: x + width, top: y, bottom: y + height };
+    };
+    const more = page.getByTestId("calendar-more");
+    for (const [index, { noLanes, ...size }] of sizes.entries()) {
       await page.setViewportSize(size);
-      await expect(page.getByText(/^\+\d+$/)).toHaveCount(
-        size.height === 330 ? 0 : 1,
-      );
-      expect(await wholeLayout(page)).toEqual(before.get(size.height));
-      // 帯は、その日のマスからはみ出さない。
-      const cells = await page
-        .getByRole("cell")
-        .evaluateAll((elements) =>
-          elements.map((element) => element.getBoundingClientRect().toJSON()),
-        );
-      const boxes = await bars(page).evaluateAll((elements) =>
-        elements.map((element) => element.getBoundingClientRect().toJSON()),
-      );
-      if (size.height === 330) expect(boxes).toEqual([]);
-      else expect(boxes.length).toBeGreaterThanOrEqual(2);
-      for (const box of boxes) {
-        expect(
-          cells.some(
-            (cell) =>
-              box.left >= cell.left - 1 &&
-              box.right <= cell.right + 1 &&
-              box.top >= cell.top &&
-              box.bottom <= cell.bottom + 1,
-          ),
-        ).toBe(true);
+      // 15日の省略した件数と、段がないときだけ出る20日の件数。
+      await expect(more).toHaveCount(noLanes ? 2 : 1);
+      expect(await wholeLayout(page)).toEqual(before[index]);
+
+      // 帯も件数も、その日のマスからはみ出さない。
+      const shown = { 15: 0, 20: 0 };
+      for (const day of [15, 20] as const) {
+        const date = page.locator(`time[datetime="${month}-${day}"]`);
+        const cell = await boxOf(page.getByRole("cell").filter({ has: date }));
+        for (const item of await bars(page).or(more).all()) {
+          const box = await boxOf(item);
+          const center = {
+            x: (box.left + box.right) / 2,
+            y: (box.top + box.bottom) / 2,
+          };
+          if (
+            center.x < cell.left ||
+            center.x > cell.right ||
+            center.y < cell.top ||
+            center.y > cell.bottom
+          ) {
+            continue;
+          }
+          expect(box.left).toBeGreaterThanOrEqual(cell.left - 1);
+          expect(box.right).toBeLessThanOrEqual(cell.right + 1);
+          expect(box.top).toBeGreaterThanOrEqual(cell.top);
+          expect(box.bottom).toBeLessThanOrEqual(cell.bottom + 1);
+          const text = (await item.textContent()) ?? "";
+          if (!text.startsWith("+")) {
+            shown[day] += 1;
+            continue;
+          }
+          shown[day] += Number(text);
+          // 件数は切れず、日付にも重ならない。
+          expect(
+            await item.evaluate((e) => e.scrollWidth - e.clientWidth),
+          ).toBe(0);
+          const number = await boxOf(date);
+          expect(box.left >= number.right || box.top >= number.bottom - 1).toBe(
+            true,
+          );
+        }
+      }
+      expect(shown).toEqual({ 15: 10, 20: 1 });
+      if (noLanes) {
+        await expect(bars(page)).toHaveCount(0);
+        await expect(more).toHaveText(["+10", "+1"]);
       }
     }
     await removeEvents();
@@ -462,6 +502,8 @@ test.describe("予定", () => {
   });
 
   test("読み込み中も失敗しても、カレンダーは動かない", async ({ page }) => {
+    // 再試行が終わるのを2回待つ。
+    test.slow();
     await openCalendar(page, "2026-12-29T03:00:00Z", `/?month=${inYear("08")}`);
     await expect(summary(page)).toContainText("予定0件");
     const todos = summary(page).getByText("未完了のTodo");
@@ -485,8 +527,22 @@ test.describe("予定", () => {
     );
     expect(await wholeWithTodos()).toEqual(first);
 
+    // 試し直している間、知らせは文だけが変わり、大きさは変わらない。
+    const retry = page.getByRole("button", { name: "もう一度試す" });
+    const notice = page.getByRole("alert").locator("xpath=..");
+    const noticeBox = await notice.boundingBox();
+    await retry.click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "もう一度読み込んでいます",
+    );
+    expect(await notice.boundingBox()).toEqual(noticeBox);
+    await expect(page.getByRole("alert")).toHaveText(
+      "サーバーにつながりません",
+      { timeout: 20_000 },
+    );
+
     offline = false;
-    await page.getByRole("button", { name: "もう一度試す" }).click();
+    await retry.click();
     await expect(page.getByRole("alert")).toBeHidden();
     await expect(summary(page)).toContainText("予定0件");
     expect(await wholeWithTodos()).toEqual(first);
