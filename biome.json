@@ -11,7 +11,8 @@
       "!**/*.md",
       "!**/*.sql",
       "!tests/layer-rules",
-      "!apps/api/migrations"
+      "!apps/api/migrations",
+      "!apps/web/public"
     ]
   },
   "formatter": {
