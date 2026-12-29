@@ -1,3 +1,4 @@
+import type { Group } from "@lifelog/contract";
 import { vi } from "vitest";
 
 type Handler = (body: unknown) => Response | Promise<Response>;
@@ -27,10 +28,10 @@ export function stubApi(routes: Record<string, Handler>) {
 }
 
 // 仮ログインのAPIを、ログインしている人を覚える形で真似る。
-export function stubSession(email?: string) {
-  const session = { email };
-  const me = () =>
-    json({ user: { id: `id-${session.email}`, email: session.email } });
+export function stubSession(email?: string, group: Group | null = null) {
+  const session = { email, group };
+  const user = () => ({ id: `id-${session.email}`, email: session.email });
+  const me = () => json({ user: user(), group: session.group });
   const routes: Record<string, Handler> = {
     "GET /api/me": () =>
       session.email ? me() : apiError("unauthenticated", 401),
@@ -43,7 +44,7 @@ export function stubSession(email?: string) {
       }),
     "POST /api/local-login": (body) => {
       session.email = (body as { email: string }).email;
-      return me();
+      return json({ user: user() });
     },
     "DELETE /api/local-login": () => {
       session.email = undefined;
@@ -52,3 +53,13 @@ export function stubSession(email?: string) {
   };
   return { session, routes, fetch: stubApi(routes) };
 }
+
+export const sampleGroup: Group = {
+  id: "g1",
+  name: "ふたりの家",
+  myMemberId: "m1",
+  members: [
+    { id: "m1", displayName: "たろう", color: "blue" },
+    { id: "m2", displayName: "はなこ", color: "rose" },
+  ],
+};

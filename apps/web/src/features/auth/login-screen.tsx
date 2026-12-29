@@ -1,6 +1,6 @@
 import {
+  localLoginResponseSchema,
   localLoginUsersResponseSchema,
-  meResponseSchema,
 } from "@lifelog/contract";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { LoadError } from "../../components/load-error";
@@ -25,7 +25,7 @@ export function LoginScreen() {
       requestJson("/api/local-login", {
         method: "POST",
         body: { email },
-        schema: meResponseSchema,
+        schema: localLoginResponseSchema,
       }),
     onSuccess: renew,
   });

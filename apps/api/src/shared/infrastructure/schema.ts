@@ -1,3 +1,4 @@
+import { MEMBER_COLORS } from "@lifelog/domain";
 import { sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 // 日時はUTCのISO 8601の文字列で持つ。
@@ -24,7 +25,7 @@ export const memberships = sqliteTable(
       .notNull()
       .references(() => users.id),
     displayName: text("display_name").notNull(),
-    color: text("color").notNull(),
+    color: text("color", { enum: MEMBER_COLORS }).notNull(),
     createdAt: text("created_at").notNull(),
   },
   (table) => [

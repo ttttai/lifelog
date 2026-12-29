@@ -1,38 +1,8 @@
-import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import worker from "../src/index";
+import { LOCAL, send } from "./send";
 
-const LOCAL = "http://localhost:8787";
 const COOKIE = "lifelog_local_user=user1%40example.com";
-
-type Options = {
-  method?: string;
-  body?: unknown;
-  cookie?: string;
-  origin?: string;
-  // nullは変数そのものがない状態。
-  localLogin?: string | null;
-};
-
-function send(path: string, options: Options = {}) {
-  const { method = "GET", body, cookie, origin = LOCAL } = options;
-  const localLogin =
-    options.localLogin === undefined ? "enabled" : options.localLogin;
-  const headers = new Headers();
-  if (body !== undefined) headers.set("Content-Type", "application/json");
-  if (cookie) headers.set("Cookie", cookie);
-  // index.tsの組み立てを含めて確かめるため、Workerの入口を直接呼ぶ。
-  return worker.fetch(
-    new Request(`${origin}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }) as Request<unknown, IncomingRequestCfProperties>,
-    localLogin === null ? env : { ...env, LOCAL_LOGIN: localLogin },
-    createExecutionContext(),
-  );
-}
 
 const login = (email: string) =>
   send("/api/local-login", { method: "POST", body: { email } });
@@ -75,6 +45,7 @@ test.each([LOCAL, "http://127.0.0.1:8787"])(
     expect(me.status).toBe(200);
     expect(await me.json()).toEqual({
       user: { id: expect.any(String), email: "user1@example.com" },
+      group: null,
     });
   },
 );

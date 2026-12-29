@@ -2,7 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { apiError, offline, stubSession } from "../test-api";
+import { apiError, offline, sampleGroup, stubSession } from "../test-api";
 import { App } from "./app";
 
 beforeEach(() => {
@@ -30,10 +30,12 @@ test("ログインしていなければ、開発用の利用者を選ぶ画面�
 });
 
 test("利用者を選ぶとログイン後の画面になる", async () => {
-  stubSession();
+  stubSession(undefined, sampleGroup);
   const { user } = renderApp();
   await user.click(await findLoginButton());
-  expect(await screen.findByText("user1@example.com")).toBeVisible();
+  expect(
+    await screen.findByRole("heading", { name: "ふたりの家" }),
+  ).toBeVisible();
   expect(screen.getByRole("button", { name: "ログアウト" })).toBeVisible();
 });
 
@@ -48,18 +50,20 @@ test("ログインしてもURLは変わらず、開いていた画面が出る",
 
 test("知らないURLではカレンダーへ戻れる", async () => {
   window.history.replaceState(null, "", "/todos");
-  stubSession("user1@example.com");
+  stubSession("user1@example.com", sampleGroup);
   const { user } = renderApp();
   await user.click(
     await screen.findByRole("link", { name: "カレンダーへ戻る" }),
   );
-  expect(await screen.findByText("user1@example.com")).toBeVisible();
+  expect(
+    await screen.findByRole("heading", { name: "ふたりの家" }),
+  ).toBeVisible();
   expect(window.location.pathname).toBe("/");
 });
 
 test("ログアウトするとログイン画面に戻り、URLは変わらない", async () => {
   window.history.replaceState(null, "", "/todos");
-  stubSession("user1@example.com");
+  stubSession("user1@example.com", sampleGroup);
   const { user } = renderApp();
   await user.click(
     await screen.findByRole("link", { name: "カレンダーへ戻る" }),
@@ -71,7 +75,7 @@ test("ログアウトするとログイン画面に戻り、URLは変わらな�
 });
 
 test("ログアウトできなければ、そのことを伝える", async () => {
-  const { routes } = stubSession("user1@example.com");
+  const { routes } = stubSession("user1@example.com", sampleGroup);
   routes["DELETE /api/local-login"] = offline;
   const { user } = renderApp();
 
@@ -84,7 +88,7 @@ test("ログアウトできなければ、そのことを伝える", async () =>
 });
 
 test("つながらないときは理由と「もう一度試す」が出て、押すと読み直す", async () => {
-  const { routes } = stubSession("user1@example.com");
+  const { routes } = stubSession("user1@example.com", sampleGroup);
   const me = routes["GET /api/me"] ?? offline;
   routes["GET /api/me"] = offline;
   const { user } = renderApp();
@@ -95,7 +99,9 @@ test("つながらないときは理由と「もう一度試す」が出て、�
   routes["GET /api/me"] = me;
   await user.click(screen.getByRole("button", { name: "もう一度試す" }));
 
-  expect(await screen.findByText("user1@example.com")).toBeVisible();
+  expect(
+    await screen.findByRole("heading", { name: "ふたりの家" }),
+  ).toBeVisible();
 });
 
 test("読み直している間は読み込み中と出る", async () => {

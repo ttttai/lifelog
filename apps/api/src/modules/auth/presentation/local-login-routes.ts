@@ -1,7 +1,7 @@
 import {
+  type LocalLoginResponse,
   type LocalLoginUsersResponse,
   localLoginRequestSchema,
-  type MeResponse,
 } from "@lifelog/contract";
 import { Hono } from "hono";
 import { errorResponse } from "../../../shared/presentation/error-response";
@@ -44,7 +44,7 @@ export function localLoginRoutes(deps: {
         ]);
       }
       writeLocalLoginCookie(c, user.email);
-      const body: MeResponse = { user };
+      const body: LocalLoginResponse = { user };
       return c.json(body);
     })
     .delete("/", (c) => {

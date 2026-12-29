@@ -1,7 +1,8 @@
-import { DrizzleQueryError, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { Clock } from "../../../shared/application/clock";
 import type { IdGenerator } from "../../../shared/application/id-generator";
+import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
 import { users } from "../../../shared/infrastructure/schema";
 import type { UserRepository } from "../application/identify-user";
 
@@ -16,7 +17,7 @@ export function createD1UserRepository(
     async findOrCreateByEmail(address) {
       // どの呼び出し元でも同じ利用者になるように、ここで小文字にそろえる。
       const email = address.toLowerCase();
-      try {
+      return withDbErrorLog(FAILED, async () => {
         // 同時に呼ばれても1件になるように、追加してから読む。
         await orm
           .insert(users)
@@ -33,14 +34,7 @@ export function createD1UserRepository(
           .get();
         if (!user) throw new Error("追加した利用者が見つかりません");
         return user;
-      } catch (error) {
-        // DrizzleQueryErrorは渡した値（メールアドレス）を持つので、原因だけを残す。
-        console.error(
-          FAILED,
-          error instanceof DrizzleQueryError ? error.cause : error,
-        );
-        throw new Error(FAILED);
-      }
+      });
     },
   };
 }

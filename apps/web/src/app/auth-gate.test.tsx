@@ -48,7 +48,10 @@ test("切れた後に別の利用者でログインしても、前の人のデ�
   routes["GET /api/group"] = () =>
     session.email
       ? new Response(
-          JSON.stringify({ user: { id: "g", email: "前の人のデータ" } }),
+          JSON.stringify({
+            user: { id: "g", email: "前の人のデータ" },
+            group: null,
+          }),
         )
       : apiError("unauthenticated", 401);
   const { user, current } = renderWithSession(

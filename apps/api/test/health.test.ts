@@ -17,8 +17,12 @@ test("存在しないAPIはJSONの404を返す", async () => {
 });
 
 test("DBにつながらなければ503とdegradedを返す", async () => {
-  const app = createTestApp(async () => {
-    throw new Error("down");
+  const app = createTestApp({
+    database: {
+      ping: async () => {
+        throw new Error("down");
+      },
+    },
   });
 
   const res = await app.request("/api/health");

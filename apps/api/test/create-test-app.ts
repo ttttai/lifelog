@@ -1,14 +1,19 @@
 import { createApp } from "../src/app";
 
-// DBや利用者に関係しないテスト用の組み立て。
-export function createTestApp(ping: () => Promise<void> = async () => {}) {
+type Deps = Parameters<typeof createApp>[0];
+
+const unused = async (): Promise<never> => {
+  throw new Error("使わない");
+};
+
+// DBに関係しないテスト用の組み立て。使う依存だけを差し替える。
+export function createTestApp(overrides: Partial<Deps> = {}) {
   return createApp({
-    database: { ping },
-    users: {
-      findOrCreateByEmail: async () => {
-        throw new Error("使わない");
-      },
-    },
+    database: { ping: async () => {} },
+    users: { findOrCreateByEmail: unused },
+    memberships: { findMembership: unused, findGroupId: unused },
+    groups: { create: unused, find: unused },
     localLoginEnabled: false,
+    ...overrides,
   });
 }

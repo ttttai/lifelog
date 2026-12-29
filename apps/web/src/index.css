@@ -8,6 +8,8 @@
   --color-surface: #f3f4f6;
   --color-link: #2563eb;
   --color-danger: #dc2626;
+  --color-member-blue: #1d4ed8;
+  --color-member-rose: #be123c;
   /* 外部のフォントは読み込まない。 */
   --font-sans:
     "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",

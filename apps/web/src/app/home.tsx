@@ -1,18 +1,20 @@
-import { Screen } from "../components/screen";
 import { Button } from "../components/ui/button";
 import { useLogout } from "../features/auth/use-logout";
 import { useMe } from "../features/auth/use-me";
+import { GroupHome } from "../features/groups/group-home";
+import { OnboardingScreen } from "../features/groups/onboarding-screen";
 
 export function Home() {
   const me = useMe();
   const logout = useLogout();
 
+  // AuthGateの内側なので、ここではいつもデータがある。
+  if (!me.data) return null;
+  const { group } = me.data;
+  if (!group) return <OnboardingScreen />;
+
   return (
-    <Screen>
-      <h1 className="text-2xl font-bold">LifeLog</h1>
-      <p className="mt-2 mb-8 text-sm break-all text-sub">
-        {me.data?.user.email}
-      </p>
+    <GroupHome group={group}>
       <Button
         variant="outline"
         disabled={logout.isPending}
@@ -25,6 +27,6 @@ export function Home() {
           ログアウトできませんでした。もう一度お試しください
         </p>
       )}
-    </Screen>
+    </GroupHome>
   );
 }
