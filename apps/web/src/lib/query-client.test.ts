@@ -74,3 +74,51 @@ test("ログインしているのに401を返し続けるものがあっても�
   expect(loadGroup).toHaveBeenCalledOnce();
   for (const stop of stops) stop();
 });
+
+test.each([
+  ["まだ何も読めていない", undefined],
+  ["前に読んだものがある", "前の内容"],
+])(
+  "ログインし直した後に、切れていたときの401が届いても、読み直す（%s）",
+  async (_, initialData) => {
+    const client = createQueryClient();
+    let refuse: () => void = () => {};
+    const loadMe = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError("失敗", { status: 401 }))
+      .mockResolvedValue({ user: {} });
+    const loadGroup = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            refuse = () => reject(new ApiError("失敗", { status: 401 }));
+          }),
+      )
+      .mockResolvedValue("新しい内容");
+    const me = new QueryObserver(client, {
+      queryKey: ["me"],
+      queryFn: loadMe,
+      retry: false,
+    });
+    const group = new QueryObserver(client, {
+      queryKey: ["group"],
+      queryFn: loadGroup,
+      initialData,
+    });
+    const stops = [me, group].map((observer) => observer.subscribe(() => {}));
+    await vi.waitFor(() => expect(me.getCurrentResult().isError).toBe(true));
+
+    await me.refetch();
+    refuse();
+
+    await vi.waitFor(() =>
+      expect(group.getCurrentResult()).toMatchObject({
+        data: "新しい内容",
+        isError: false,
+        isFetching: false,
+      }),
+    );
+    for (const stop of stops) stop();
+  },
+);

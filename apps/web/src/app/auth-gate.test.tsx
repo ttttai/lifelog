@@ -152,6 +152,8 @@ test("切れた後に、ログインする人の一覧を読めなければ、�
   await user.click(retry);
 
   expect(await loginButton()).toBeVisible();
+  // 押したボタンは消えるので、見出しに移る。
+  expect(screen.getByRole("heading", { name: "LifeLog" })).toHaveFocus();
 });
 
 test("切れている間に失敗した読み込みは、別のタブで同じ人がログインしても読み直す", async () => {

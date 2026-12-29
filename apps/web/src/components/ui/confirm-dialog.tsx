@@ -1,6 +1,6 @@
 import { AlertDialog } from "radix-ui";
 import type { ReactNode } from "react";
-import { usePaused } from "../../lib/paused";
+import { usePausedDialog } from "../../lib/paused";
 import { Button } from "./button";
 
 type Props = {
@@ -39,14 +39,14 @@ export function ConfirmDialog({
   onAction,
   onReturnFocus,
 }: Props) {
-  const paused = usePaused();
+  const { paused, held } = usePausedDialog();
   const locked = pending && !interruptible;
+  if (held) return null;
   return (
     <AlertDialog.Root
       open
       onOpenChange={() => {
-        // ログインの画面でEscapeを押しても、下にあるものは閉じない。
-        if (!locked && !paused) onCancel();
+        if (!locked) onCancel();
       }}
     >
       <AlertDialog.Portal>

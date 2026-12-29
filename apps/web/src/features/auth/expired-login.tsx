@@ -1,5 +1,5 @@
 import { Dialog } from "radix-ui";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useState } from "react";
 import { focusHeading } from "../../lib/focus-heading";
 
 /**
@@ -9,27 +9,25 @@ import { focusHeading } from "../../lib/focus-heading";
 export function ExpiredLogin({
   title,
   message,
+  headingRef,
   children,
 }: {
   title: string;
   message: ReactNode;
+  headingRef: RefObject<HTMLHeadingElement | null>;
   children: ReactNode;
 }) {
   // 出した後では、下の画面がinertになってフォーカスが外れているので、描くときに覚える。
   const [returnTo] = useState(() => document.activeElement);
-  const heading = useRef<HTMLHeadingElement>(null);
 
   return (
     <Dialog.Root open>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-30 bg-white" />
         <Dialog.Content
-          // 出ている間に「進む」などで下のシートが開いても、押せて、読み上げられるようにする。
-          data-radix-aria-hidden-exclude=""
-          style={{ pointerEvents: "auto" }}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            heading.current?.focus({ preventScroll: true });
+            headingRef.current?.focus({ preventScroll: true });
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -48,7 +46,7 @@ export function ExpiredLogin({
           <div className="mx-auto flex min-h-full w-full max-w-[420px] flex-col px-4 pt-[24vh] pb-6 text-center">
             <Dialog.Title asChild>
               <h1
-                ref={heading}
+                ref={headingRef}
                 tabIndex={-1}
                 className="text-[34px] leading-tight font-bold"
               >

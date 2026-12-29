@@ -1,17 +1,16 @@
 import type { Group } from "@lifelog/contract";
-import {
-  type HistoryState,
-  useLocation,
-  useNavigate,
-} from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { SegmentedControl } from "../components/ui/segmented-control";
 import type { AddDraft } from "../lib/add-draft";
+import { useSession } from "../lib/session";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
-    /** 追加の画面に、最初に入れておくもの。authorIdは、入れた人のメンバーのid。 */
-    addDraft?: Partial<AddDraft> & { authorId: string };
+    /** 追加の画面に、最初に入れておくもの。履歴は端末に残るので、入力したものは入れない。 */
+    addDraft?: Partial<Pick<AddDraft, "memberId" | "transactionDate">>;
+    /** 切り替える前に入力したものの、セッションのaddDraftsでのキー。 */
+    draftKey?: string;
     /** 切り替えて開いた。フォーカスを、見出しではなく切り替えに置く。 */
     switchedKind?: true;
   }
@@ -24,12 +23,7 @@ const KINDS = [
   { value: "income", label: "収入", to: "/transactions/new" },
 ] as const;
 
-// 履歴は別の人がログインしても残るので、自分が入れたものだけを使う。
-const ownDraft = ({ addDraft }: HistoryState, { myMemberId }: Group) =>
-  addDraft?.authorId === myMemberId ? addDraft : undefined;
-
 type Props = {
-  group: Group;
   kind: (typeof KINDS)[number]["value"];
   /** 今の種類にある入力だけ。 */
   draft: Partial<AddDraft>;
@@ -37,8 +31,10 @@ type Props = {
 };
 
 /** 追加するものの切り替え。戻るボタンで切り替えをたどらないように、履歴は置き換える。 */
-export function AddKindSwitch({ group, kind, draft, saving }: Props) {
+export function AddKindSwitch({ kind, draft, saving }: Props) {
   const navigate = useNavigate();
+  const { addDrafts } = useSession();
+  const draftKey = useLocation({ select: ({ state }) => state.draftKey });
   const switched = useLocation({ select: ({ state }) => state.switchedKind });
   // 押した切り替えは画面ごと作り直されるので、最初に描いたときに一度だけ移す。
   const [focusChecked] = useState(() => (element: HTMLElement | null) => {
@@ -59,6 +55,14 @@ export function AddKindSwitch({ group, kind, draft, saving }: Props) {
           const to = KINDS.find((each) => each.value === value)?.to;
           // 保存している間に移ると、保存できたかどうかがわからなくなる。
           if (saving || !to) return;
+          // 前のセッションの履歴に残るキーと、重ならないようにする。randomUUIDは、
+          // httpで開いた手元の画面では使えない。
+          const nextKey = Math.random().toString(36).slice(2);
+          // 切り替えた先にはない項目も、戻したときのために残す。
+          addDrafts.set(nextKey, {
+            ...addDrafts.get(draftKey ?? ""),
+            ...draft,
+          });
           navigate({
             to,
             search: (current) => ({
@@ -67,13 +71,9 @@ export function AddKindSwitch({ group, kind, draft, saving }: Props) {
               kind:
                 value === "expense" || value === "income" ? value : undefined,
             }),
-            state: (state) => ({
-              // 切り替えた先にはない項目も、戻したときのために残す。
-              addDraft: {
-                ...ownDraft(state, group),
-                ...draft,
-                authorId: group.myMemberId,
-              },
+            state: ({ addDraft }) => ({
+              addDraft,
+              draftKey: nextKey,
               switchedKind: true,
             }),
             replace: true,
@@ -86,13 +86,15 @@ export function AddKindSwitch({ group, kind, draft, saving }: Props) {
 
 /** 最初に入れておくもの。引き継いだものがなければ、カレンダーで選んでいるメンバーにする。 */
 export function useAddDraft(group: Group, member?: string): AddDraft {
+  const { addDrafts } = useSession();
+  const { addDraft, draftKey } = useLocation({ select: ({ state }) => state });
   const {
     title = "",
     memberId = member,
     category = null,
     transaction,
     transactionDate,
-  } = useLocation({ select: ({ state }) => ownDraft(state, group) }) ?? {};
+  } = { ...addDraft, ...addDrafts.get(draftKey ?? "") };
   return {
     title,
     category,
