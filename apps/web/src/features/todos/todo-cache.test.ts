@@ -11,8 +11,8 @@ const done = { ...open, completedAt: DONE };
 const other = sampleTodo({ id: "b", title: "家賃", eventId: "e1" });
 const old = sampleTodo({ id: "c", title: "大掃除", completedAt: DONE });
 
-const due = [...todoKeys.all("g1"), "due", "2027-01-01", "2027-01-31"];
-const ofEvent = [...todoKeys.all("g1"), "event", "e1"];
+const due = todoKeys.dueBetween("g1", "2027-01-01", "2027-01-31");
+const ofEvent = todoKeys.event("g1", "e1");
 
 function cached(todo: Todo) {
   const client = new QueryClient();
@@ -84,6 +84,26 @@ test("紐づける予定が変わると、予定ごとの一覧を移る", async
 
   await replaceTodo(client, "g1", "a", { ...open, eventId: "e2" });
   expect(todos(client, ofEvent)).toEqual([other]);
+});
+
+test("締切が変わると、期間ごとの一覧を移る", async () => {
+  const client = cached(open);
+  const february = todoKeys.dueBetween("g1", "2027-01-31", "2027-03-13");
+  client.setQueryData(february, { todos: [] });
+
+  const moved = { ...open, dueDate: "2027-01-31" };
+  await replaceTodo(client, "g1", "a", moved);
+  // 期間は両端を含む。
+  expect(todos(client, due)).toEqual([moved]);
+  expect(todos(client, february)).toEqual([moved]);
+
+  const later = { ...open, dueDate: "2027-03-13" };
+  await replaceTodo(client, "g1", "a", later);
+  expect(todos(client, due)).toEqual([]);
+  expect(todos(client, february)).toEqual([later]);
+
+  await replaceTodo(client, "g1", "a", { ...open, dueDate: null });
+  expect(todos(client, february)).toEqual([]);
 });
 
 test("新しく作ったものは、当てはまる一覧にだけ足す", async () => {

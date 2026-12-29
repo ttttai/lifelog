@@ -320,9 +320,10 @@ test("予定から追加して紐づけ、予定を消すと、Todoが残って�
     "紐づくTodo1件は残り、紐づけだけが外れます。",
   );
   await press(page, "削除する");
-  await expect(
-    page.getByRole("dialog").getByText("予定はありません"),
-  ).toBeVisible();
+  // 予定の行はなくなり、Todoは紐づけだけが外れて残る。
+  await expect(page.getByRole("dialog").getByRole("listitem")).toHaveText(
+    `${title}全員`,
+  );
   await page.goto("/todos");
   await page.getByRole("link", { name: title }).click();
   await expect(

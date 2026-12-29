@@ -6,7 +6,12 @@ export type CalendarItem = {
   startDate: LocalDate;
   endDate: LocalDate;
   label: string;
-  tone: "first" | "second" | "everyone";
   /** 同じ日に始まり、長さも同じものを並べる順。 */
   order: string;
-};
+} & (
+  | { tone: "first" | "second" | "everyone"; checkbox?: undefined }
+  /** 帯の代わりに、飾りのチェック欄と名前を灰色で描く。帯より後に並べる。 */
+  | { checkbox: "open" | "done"; tone?: undefined }
+);
+
+export type BarTone = NonNullable<CalendarItem["tone"]>;

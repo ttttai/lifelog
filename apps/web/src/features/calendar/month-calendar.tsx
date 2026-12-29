@@ -67,12 +67,10 @@ export function MonthCalendar({ month, today, items, onDayPress }: Props) {
                   weekday={weekday}
                   inMonth={toYearMonth(date) === month}
                   isToday={date === today}
-                  labels={sorted
-                    .filter(
-                      ({ startDate, endDate }) =>
-                        startDate <= date && endDate >= date,
-                    )
-                    .map(({ label }) => label)}
+                  items={sorted.filter(
+                    ({ startDate, endDate }) =>
+                      startDate <= date && endDate >= date,
+                  )}
                   onPress={() => onDayPress(date)}
                 />
               ))}

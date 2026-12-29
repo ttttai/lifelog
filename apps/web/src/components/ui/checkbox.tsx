@@ -9,6 +9,21 @@ const toneClasses: Record<Tone, string> = {
   everyone: "border-everyone peer-checked:bg-everyone",
 };
 
+export function CheckMark({ className }: { className: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 10 7"
+      className={cn(
+        "overflow-visible fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]",
+        className,
+      )}
+    >
+      <path d="M0 4L3 7L10 0" />
+    </svg>
+  );
+}
+
 type Props = {
   ref?: Ref<HTMLInputElement>;
   label: string;
@@ -43,13 +58,7 @@ export function Checkbox({
           toneClasses[tone],
         )}
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 10 7"
-          className="h-[7px] w-2.5 overflow-visible fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"
-        >
-          <path d="M0 4L3 7L10 0" />
-        </svg>
+        <CheckMark className="h-[7px] w-2.5" />
       </span>
     </span>
   );

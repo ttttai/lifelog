@@ -276,7 +276,7 @@ test("家計簿で読み込みに失敗しても、カレンダーを動かさ�
   offline = false;
   await retry.click();
 
-  await expect(sheet(page).getByText("予定はありません")).toBeVisible();
+  await expect(sheet(page).getByText("予定もTodoもありません")).toBeVisible();
   await expect(retry).toBeHidden();
   expect(await wholeLayout(page)).toEqual(first);
 });

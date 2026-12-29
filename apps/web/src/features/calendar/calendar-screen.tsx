@@ -21,6 +21,8 @@ type Props = {
   items: CalendarItem[];
   /** 表示中の月の予定の件数。読み終わるまで省略する。 */
   events?: number;
+  /** 表示中の月が締切の、未完了のTodoの件数。読み終わるまで省略する。 */
+  openTodos?: number;
   /** カレンダーの上に重ねて出す知らせ。 */
   notice?: ReactNode;
   onMonthChange: ChangeMonth;
@@ -37,6 +39,7 @@ export function CalendarScreen({
   group,
   items,
   events,
+  openTodos,
   notice,
   onMonthChange,
   onDayPress,
@@ -79,7 +82,7 @@ export function CalendarScreen({
       {view === "account-book" ? (
         <MonthSummary view="account-book" expense={0} income={0} />
       ) : (
-        <MonthSummary view="schedule" events={events} openTodos={0} />
+        <MonthSummary view="schedule" events={events} openTodos={openTodos} />
       )}
       {/* 縦のスクロールと拡大はブラウザに任せ、横の動きを月の移動に使う。 */}
       <div

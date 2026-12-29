@@ -1,18 +1,17 @@
-import { addMonths, parseYearMonth, type YearMonth } from "@lifelog/contract";
+import type { YearMonth } from "@lifelog/contract";
 import {
   usePrefetchQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { neighborMonths } from "../../lib/month-range";
 import { eventQuery, monthEventsQuery } from "./event-queries";
 
 /** 1か月の表に出る予定。前後の月も先に読んでおく。 */
 export function useMonthEvents(groupId: string, month: YearMonth) {
-  // 表示できない月の代わりに今の月を渡すと、何も増えない。
-  const neighbor = (count: number) =>
-    parseYearMonth(addMonths(month, count)) ?? month;
-  usePrefetchQuery(monthEventsQuery(groupId, neighbor(-1)));
-  usePrefetchQuery(monthEventsQuery(groupId, neighbor(1)));
+  const [previous, next] = neighborMonths(month);
+  usePrefetchQuery(monthEventsQuery(groupId, previous));
+  usePrefetchQuery(monthEventsQuery(groupId, next));
   return useQuery(monthEventsQuery(groupId, month));
 }
 
