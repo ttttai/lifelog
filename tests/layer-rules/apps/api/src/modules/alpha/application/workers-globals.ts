@@ -156,3 +156,19 @@ export type UsesContainer = Container;
 export type UsesScheduledEvent = ScheduledEvent;
 // @expect lint/style/noRestrictedGlobals
 export const useCaches = () => caches;
+// @expect lint/style/noRestrictedGlobals
+export type UsesAgentMemoryNamespace = AgentMemoryNamespace;
+// @expect lint/style/noRestrictedGlobals
+export type UsesHostedImagesBinding = HostedImagesBinding;
+// @expect lint/style/noRestrictedGlobals
+export type UsesRealtimeKitBinding = RealtimeKitBinding;
+// @expect lint/style/noRestrictedGlobals
+export type UsesToMarkdownService = ToMarkdownService;
+// @expect lint/style/noRestrictedGlobals
+export type UsesWebSearch = WebSearch;
+// @expect lint/style/noRestrictedGlobals
+export type UsesSqlStorage = SqlStorage;
+// @expect lint/style/noRestrictedGlobals
+export const useHTMLRewriter = () => new HTMLRewriter();
+// @expect lint/style/noRestrictedGlobals
+export const useWebSocketPair = () => new WebSocketPair();

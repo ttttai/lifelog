@@ -16,6 +16,8 @@ import { findLayerViolations } from "./find-layer-violations.mjs";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const FIXTURES = join(ROOT, "tests/layer-rules");
 const SOURCE = /\.[cm]?[jt]sx?$/;
+// wrangler typesが生成する型の定義は調べない。
+const GENERATED = "apps/api/worker-configuration.d.ts";
 
 function sourceFiles(base, dir) {
   return readdirSync(join(base, dir), { withFileTypes: true }).flatMap(
@@ -26,7 +28,7 @@ function sourceFiles(base, dir) {
           ? []
           : sourceFiles(base, path);
       }
-      return SOURCE.test(path) && !path.endsWith(".d.ts") ? [path] : [];
+      return SOURCE.test(path) && path !== GENERATED ? [path] : [];
     },
   );
 }
@@ -59,7 +61,11 @@ const violationsIn = (base) =>
 
 // `// @expect a b` は、次の行でaとbのエラーが出ることを表す。
 function expectedDiagnostics(dir) {
-  return workspaceFiles(dir).flatMap((file) =>
+  // 調べる対象から漏れたファイルに気づけるように、@expectは全ファイルから読む。
+  const fixtures = readdirSync(dir, { recursive: true })
+    .map((path) => path.split(sep).join("/"))
+    .filter((path) => SOURCE.test(path));
+  return fixtures.flatMap((file) =>
     readFileSync(join(dir, file), "utf8")
       .split("\n")
       .flatMap((text, index) => {
