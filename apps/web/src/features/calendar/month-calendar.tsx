@@ -13,15 +13,28 @@ import { observeLanes } from "./observe-lanes";
 import { WeekItems } from "./week-items";
 import { compareItems } from "./week-lanes";
 
+export type DayTotals = ReadonlyMap<
+  LocalDate,
+  { expense: number; income: number }
+>;
+
 type Props = {
   month: YearMonth;
   today: LocalDate;
   items: CalendarItem[];
+  /** 日ごとの支出と収入。出さないときは省略する。 */
+  dayTotals?: DayTotals;
   onDayPress: (date: LocalDate) => void;
 };
 
 // 置かれた場所の高さいっぱいに広がり、6週で等分する。
-export function MonthCalendar({ month, today, items, onDayPress }: Props) {
+export function MonthCalendar({
+  month,
+  today,
+  items,
+  dayTotals,
+  onDayPress,
+}: Props) {
   const [lanes, setLanes] = useState(0);
   // 描くたびに測り直さないように、同じ関数を渡し続ける。
   const [measure] = useState(() => observeLanes(setLanes));
@@ -71,6 +84,7 @@ export function MonthCalendar({ month, today, items, onDayPress }: Props) {
                     ({ startDate, endDate }) =>
                       startDate <= date && endDate >= date,
                   )}
+                  total={dayTotals?.get(date)}
                   onPress={() => onDayPress(date)}
                 />
               ))}

@@ -12,7 +12,7 @@ import {
 } from "./transaction-form-values";
 import { useYenInput } from "./use-yen-input";
 
-const METHODS: { value: SplitMethod; label: string }[] = [
+export const SPLIT_OPTIONS: { value: SplitMethod; label: string }[] = [
   { value: "single", label: "一人" },
   { value: "half", label: "割り勘" },
   { value: "custom", label: "カスタム" },
@@ -52,7 +52,7 @@ export function SplitField({
         id={`${id}-method`}
         name="split"
         label="負担の分け方"
-        options={METHODS}
+        options={SPLIT_OPTIONS}
         value={values.splitMethod}
         // 「カスタム」では、入力した欄に理由を付ける。
         error={isCustom ? undefined : error}

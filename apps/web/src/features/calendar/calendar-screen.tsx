@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { MemberSwitch } from "../../components/member-switch";
 import { cn } from "../../lib/cn";
 import type { CalendarItem } from "./calendar-item";
-import { MonthCalendar } from "./month-calendar";
+import { type DayTotals, MonthCalendar } from "./month-calendar";
 import { MonthHeading } from "./month-heading";
-import { MonthSummary } from "./month-summary";
+import { MonthSummary, type MonthTotals } from "./month-summary";
 import { useSwipe } from "./swipe";
 import { type ChangeMonth, useMonthNavigation } from "./use-month-navigation";
 import { type CalendarView, ViewSwitch } from "./view-switch";
@@ -23,6 +23,10 @@ type Props = {
   events?: number;
   /** 表示中の月が締切の、未完了のTodoの件数。読み終わるまで省略する。 */
   openTodos?: number;
+  /** 家計簿で出す、日ごとの支出と収入。読み終わるまで省略する。 */
+  dayTotals?: DayTotals;
+  /** 表示中の月の合計。読み終わるまで省略する。 */
+  monthTotals?: MonthTotals;
   /** カレンダーの上に重ねて出す知らせ。 */
   notice?: ReactNode;
   onMonthChange: ChangeMonth;
@@ -40,6 +44,8 @@ export function CalendarScreen({
   items,
   events,
   openTodos,
+  dayTotals,
+  monthTotals,
   notice,
   onMonthChange,
   onDayPress,
@@ -80,7 +86,7 @@ export function CalendarScreen({
         </div>
       </header>
       {view === "account-book" ? (
-        <MonthSummary view="account-book" expense={0} income={0} />
+        <MonthSummary view="account-book" totals={monthTotals} />
       ) : (
         <MonthSummary view="schedule" events={events} openTodos={openTodos} />
       )}
@@ -96,6 +102,7 @@ export function CalendarScreen({
           month={month}
           today={today}
           items={items}
+          dayTotals={view === "account-book" ? dayTotals : undefined}
           onDayPress={onDayPress}
         />
         {notice}

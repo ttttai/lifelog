@@ -492,7 +492,7 @@ test("相手が先に削除していたら、行を外し、理由をシート�
     "「宿に連絡」は削除されています",
   );
   expect(titles()).toEqual([]);
-  expect(status()).toBe("予定もTodoもありません");
+  expect(status()).toBe("予定もTodoも家計簿の記録もありません");
   await user.click(screen.getByRole("button", { name: "知らせを閉じる" }));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   await waitFor(() => expect(dialog).toHaveFocus());
@@ -502,7 +502,9 @@ test("どちらもない日は1つの文だけを、片方だけの日はある�
   const lonely = { ...pack, dueDate: "2027-01-12" };
   const { user } = renderAt("/?day=2027-01-13", [lonely]);
   const dialog = await findSheet();
-  await waitFor(() => expect(status()).toBe("予定もTodoもありません"));
+  await waitFor(() =>
+    expect(status()).toBe("予定もTodoも家計簿の記録もありません"),
+  );
   const headings = () =>
     screen
       .queryAllByRole("heading", { level: 3 })
@@ -522,7 +524,9 @@ test("相手だけのTodoがある日は、自分の表示では、ないと伝�
     { ...pack, memberId: "m2", dueDate: "2027-01-12" },
   ]);
   await findSheet();
-  await waitFor(() => expect(status()).toBe("予定もTodoもありません"));
+  await waitFor(() =>
+    expect(status()).toBe("予定もTodoも家計簿の記録もありません"),
+  );
 });
 
 test.each([
