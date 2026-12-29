@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+
+.wrangler/
+.dev.vars
+.env*
+
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+.superpowers/
+.DS_Store
