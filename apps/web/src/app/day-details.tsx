@@ -1,5 +1,13 @@
-import type { Event, Group, LocalDate, Todo } from "@lifelog/contract";
+import type {
+  AccountBookEntry,
+  Event,
+  Group,
+  LocalDate,
+  Todo,
+} from "@lifelog/contract";
 import { RETRYING, RetryButton } from "../components/load-error";
+import { DayEntries } from "../features/account-book/day-entries";
+import { dayEntryItems } from "../features/account-book/entry-items";
 import { DayEvents } from "../features/events/day-events";
 import { dayEvents } from "../features/events/event-items";
 import { DayTodos } from "../features/todos/day-todos";
@@ -23,6 +31,8 @@ type Props = {
   events: Loaded<Event>;
   /** 押して保存を待つ分も反映したもの。 */
   todos: Loaded<Todo>;
+  /** 固定費も含む。 */
+  entries: Loaded<AccountBookEntry>;
   onTodoChange: (todo: Todo, completed: boolean) => void;
   /** 読み込めなかったものだけを、もう一度読む。 */
   onRetry: () => void;
@@ -35,6 +45,7 @@ export function DayDetails({
   member,
   events,
   todos,
+  entries,
   onTodoChange,
   onRetry,
 }: Props) {
@@ -42,14 +53,19 @@ export function DayDetails({
     events.items &&
     dayEvents(events.items, { date, members: group.members, member });
   const todoItems = todos.items && dayTodos(todos.items, date);
+  const entryItems =
+    entries.items &&
+    dayEntryItems(entries.items, { date, members: group.members, member });
   const unread = [
     { name: "予定", ...events },
     { name: "Todo", ...todos },
+    { name: "家計簿", ...entries },
   ].filter(({ items }) => !items);
   const failed = unread.filter(({ failed }) => failed);
   const retrying = failed.some(({ retrying }) => retrying);
   const isEmpty =
     eventItems?.length === 0 &&
+    entryItems?.length === 0 &&
     todoItems?.every(({ memberId }) => !isShownFor(memberId, member));
   const message =
     failed.length > 0
@@ -59,7 +75,7 @@ export function DayDetails({
         : `${failed.map(({ name }) => name).join("と")}を読み込めませんでした`
       : unread.length > 0
         ? "読み込み中…"
-        : isEmpty && "予定もTodoもありません";
+        : isEmpty && "予定もTodoも家計簿の記録もありません";
 
   return (
     <>
@@ -72,6 +88,7 @@ export function DayDetails({
           onChange={onTodoChange}
         />
       )}
+      {entryItems && <DayEntries items={entryItems} />}
       {/* 変わったことを読み上げるために、文がないときも置いておく。 */}
       <p role="status" className="px-1 text-sm text-sub empty:hidden">
         {message}

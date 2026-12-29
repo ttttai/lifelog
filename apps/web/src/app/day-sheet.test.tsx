@@ -88,7 +88,8 @@ const monthHeading = () => document.querySelector("h1")?.textContent;
 test("日付を押すと、その日の予定が開き、URLに日付が入る", async () => {
   const { user, fetch } = renderAt("/?month=2027-01");
   await screen.findByRole("button", { name: "1月23日 土曜日、予定3件" });
-  const requests = fetch.mock.calls.length;
+  const requested = () => fetch.mock.calls.map(([path]) => path);
+  const before = requested();
 
   await user.click(dayButton("2027-01-23"));
 
@@ -99,7 +100,10 @@ test("日付を押すと、その日の予定が開き、URLに日付が入る",
     ["歯医者", "10:00〜11:00・たろう"],
   ]);
   expect(window.location.search).toBe("?month=2027-01&day=2027-01-23");
-  expect(fetch.mock.calls).toHaveLength(requests);
+  // 予定の表示では、家計簿だけは開いてから読む。
+  expect(requested().slice(before.length)).toEqual([
+    expect.stringContaining("/account-book?"),
+  ]);
 });
 
 test("マスの名前は日付と曜日と祝日と件数で、予定名は説明で読める", async () => {
@@ -136,7 +140,9 @@ test("予定のない日は、そう伝える", async () => {
   renderAt("/?day=2027-01-12");
 
   await findSheet("1月12日(火)");
-  expect(await screen.findByText("予定もTodoもありません")).toBeInTheDocument();
+  expect(
+    await screen.findByText("予定もTodoも家計簿の記録もありません"),
+  ).toBeInTheDocument();
 });
 
 test("読み込み中と失敗のときは、予定がないとは伝えない", async () => {
@@ -153,7 +159,9 @@ test("読み込み中と失敗のときは、予定がないとは伝えない",
       "予定を読み込めませんでした",
     ),
   );
-  expect(screen.queryByText("予定もTodoもありません")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("予定もTodoも家計簿の記録もありません"),
+  ).not.toBeInTheDocument();
 });
 
 test.each(["/?day=2027-01-12", "/?view=account-book&day=2027-01-12"])(
@@ -185,7 +193,7 @@ test.each(["/?day=2027-01-12", "/?view=account-book&day=2027-01-12"])(
     routes[EVENTS] = () => json({ events: [] });
     await user.click(retry);
     await waitFor(() =>
-      expect(status).toHaveTextContent("予定もTodoもありません"),
+      expect(status).toHaveTextContent("予定もTodoも家計簿の記録もありません"),
     );
     expect(retry).not.toBeInTheDocument();
     // ボタンが消えても、フォーカスはシートの中に残る。
