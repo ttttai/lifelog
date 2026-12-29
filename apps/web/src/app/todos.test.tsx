@@ -400,12 +400,8 @@ test("同じ場所でも、間を空けるかキーボードなら次の行を�
   const { user } = renderAt("/todos");
   await findCheckbox("書類を提出する");
   await tapAt(user, "書類を提出する", 200);
-  await new Promise((resolve) => {
-    const started = performance.now();
-    const wait = () =>
-      performance.now() - started > 450 ? resolve(null) : setTimeout(wait, 20);
-    wait();
-  });
+  // jsdomのイベントの時刻は、止めた時計で決まる。
+  await act(() => vi.advanceTimersByTimeAsync(450));
   await tapAt(user, "家賃を振り込む", 200);
   expect(queryCheckbox("家賃を振り込む")).not.toBeInTheDocument();
 
