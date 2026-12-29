@@ -99,16 +99,19 @@ test("切り替えても、カレンダーの位置とマスの大きさが変�
       [["￥9,999,999", "￥999,999", "−￥99,999"], false],
       [["￥9,999,999", "￥9,999,999", "−￥9,999,999"], true],
     ] as const) {
-      await page.getByTestId("month-summary").evaluate(
+      const rewritten = await page.getByTestId("month-summary").evaluate(
         (summary, { amounts, compact }) => {
-          summary.querySelectorAll("p > span:last-child").forEach((span, i) => {
+          const spans = summary.querySelectorAll("p > span:last-child");
+          spans.forEach((span, i) => {
             span.textContent = amounts[i] ?? "";
             // 画面が長い金額に付けるものと同じ指定。
             span.classList.toggle("max-md:text-[11px]", compact);
           });
+          return spans.length;
         },
         { amounts, compact },
       );
+      expect(rewritten).toBe(3);
       expect(await layout(page)).toEqual(first);
       expect(await overflow(page)).toEqual({ x: 0, y: 0, page: 0 });
     }
@@ -117,7 +120,9 @@ test("切り替えても、カレンダーの位置とマスの大きさが変�
   // 長い名前は省略し、短い名前に変えても大きさは変えない。
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
+  await expect(homeHeading(page)).toBeVisible();
   const long = await layout(page);
+  expect(long.cells).toHaveLength(42);
   expect(
     await member
       .getByText(PARTNER)

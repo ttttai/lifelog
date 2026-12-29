@@ -11,18 +11,25 @@ const chromium = (width: number, height: number) => ({
 });
 
 // iPhoneと同じWebKitで、カレンダーの大きさを確かめる。手元ではブラウザの追加が要るので、CIだけで動かす。
-const webkit = process.env.CI
-  ? [
-      {
-        name: "webkit",
-        testMatch: "**/calendar.spec.ts",
-        use: {
-          ...devices["Desktop Safari"],
-          viewport: { width: 375, height: 812 },
+const webkit = (
+  name: string,
+  testMatch: string,
+  dependencies: string[] = [],
+) =>
+  process.env.CI
+    ? [
+        {
+          name,
+          testMatch,
+          dependencies,
+          use: {
+            ...devices["Desktop Safari"],
+            viewport: { width: 375, height: 812 },
+          },
         },
-      },
-    ]
-  : [];
+      ]
+    : [];
+const webkitCalendar = webkit("webkit", "**/calendar.spec.ts");
 
 export default defineConfig({
   // tests/layer-rulesの*.test.tsは違反の見本なので、実行しない。
@@ -44,7 +51,7 @@ export default defineConfig({
       testIgnore: [SETTINGS, INVITATION, SWITCHES],
       use: chromium(1280, 800),
     },
-    ...webkit,
+    ...webkitCalendar,
     // 設定のテストは同じ利用者の表示名を書き換えるので、幅ごとに順番に実行する。
     {
       name: "mobile-settings",
@@ -65,7 +72,7 @@ export default defineConfig({
         "mobile",
         "desktop",
         "desktop-settings",
-        ...webkit.map(({ name }) => name),
+        ...webkitCalendar.map(({ name }) => name),
       ],
       use: chromium(375, 812),
     },
@@ -82,6 +89,7 @@ export default defineConfig({
       dependencies: ["desktop-invitation"],
       use: chromium(375, 812),
     },
+    ...webkit("webkit-switches", SWITCHES, ["switches"]),
   ],
   webServer: {
     // 手元のデータを消さないように、専用の場所のDBを毎回作り直す。
