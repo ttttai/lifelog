@@ -9,6 +9,20 @@ const chromium = (width: number, height: number) => ({
   viewport: { width, height },
 });
 
+// iPhoneと同じWebKitで、カレンダーの大きさを確かめる。手元ではブラウザの追加が要るので、CIだけで動かす。
+const webkit = process.env.CI
+  ? [
+      {
+        name: "webkit",
+        testMatch: "**/calendar.spec.ts",
+        use: {
+          ...devices["Desktop Safari"],
+          viewport: { width: 375, height: 812 },
+        },
+      },
+    ]
+  : [];
+
 export default defineConfig({
   // tests/layer-rulesの*.test.tsは違反の見本なので、実行しない。
   testDir: "tests/e2e",
@@ -29,6 +43,7 @@ export default defineConfig({
       testIgnore: [SETTINGS, INVITATION],
       use: chromium(1280, 800),
     },
+    ...webkit,
     // 設定のテストは同じ利用者の表示名を書き換えるので、幅ごとに順番に実行する。
     {
       name: "mobile-settings",
@@ -45,7 +60,12 @@ export default defineConfig({
     {
       name: "mobile-invitation",
       testMatch: INVITATION,
-      dependencies: ["mobile", "desktop", "desktop-settings"],
+      dependencies: [
+        "mobile",
+        "desktop",
+        "desktop-settings",
+        ...webkit.map(({ name }) => name),
+      ],
       use: chromium(375, 812),
     },
     {

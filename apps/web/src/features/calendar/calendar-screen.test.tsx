@@ -93,14 +93,17 @@ test("今日の日付にだけ印が付く", () => {
   expect(day("2026-12-28")).not.toHaveClass("bg-ink");
 });
 
-test("画面に戻ったとき、日付が変わっていれば印が移る", () => {
+test.each([
+  ["タブの表示", () => document.dispatchEvent(new Event("visibilitychange"))],
+  ["ウィンドウの選択", () => window.dispatchEvent(new Event("focus"))],
+])("画面に戻ったとき、日付が変わっていれば印が移る: %s", (_, comeBack) => {
   render(<CalendarScreen />);
 
   // タイマーは進めずに、時計だけを進める。端末が眠っていた状態にあたる。
   vi.setSystemTime(new Date("2026-12-30T03:00:00Z"));
   expect(marked()).toEqual(["2026-12-29"]);
   act(() => {
-    document.dispatchEvent(new Event("visibilitychange"));
+    comeBack();
   });
 
   expect(marked()).toEqual(["2026-12-30"]);
