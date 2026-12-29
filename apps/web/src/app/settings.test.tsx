@@ -71,7 +71,7 @@ const saveRenamed =
     return json(renamed);
   };
 
-test("メニューはカレンダーと追加と設定で、今の画面に印が付く", async () => {
+test("メニューはカレンダー、Todo、追加、設定で、今の画面に印が付く", async () => {
   const { user } = renderAt("/");
   await findHome();
 
@@ -80,7 +80,7 @@ test("メニューはカレンダーと追加と設定で、今の画面に印�
       .getAllByRole("link")
       .map((link) => link.textContent),
     // 幅ごとに片方の「追加」だけを見せる。CSSのないここでは両方ある。
-  ).toEqual(["追加", "カレンダー", "追加", "設定"]);
+  ).toEqual(["追加", "カレンダー", "Todo", "追加", "設定"]);
   expect(menuLink("カレンダー")).toHaveAttribute("aria-current", "page");
   expect(menuLink("設定")).not.toHaveAttribute("aria-current");
   expect(

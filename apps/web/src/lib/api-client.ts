@@ -97,3 +97,6 @@ export const rejectedField = (error: unknown, path: string) =>
   error instanceof ApiError
     ? error.fields.find((item) => item.path === path)
     : undefined;
+
+export const isNotFound = (error: unknown) =>
+  error instanceof ApiError && error.code === "not_found";

@@ -6,13 +6,14 @@ import { headerActionClass, SubHeader } from "../../components/sub-header";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { cn } from "../../lib/cn";
 import { focusHeading } from "../../lib/focus-heading";
-import { eventOwner } from "./event-items";
+import { ownerOf } from "../../lib/member-owner";
+import { hasFailed } from "../../lib/query-client";
 import { BackButton, EventDeleted, EventLoading } from "./event-placeholders";
 import { fullPeriodLabel } from "./period-label";
 import { recurrenceLabel } from "./recurrence-label";
 import { barClasses } from "./tone-classes";
 import { useDeleteEvent } from "./use-event-mutations";
-import { hasFailed, useEvent } from "./use-events";
+import { useEvent } from "./use-events";
 
 type Props = {
   group: Group;
@@ -125,7 +126,7 @@ function EventContent({
   members: Group["members"];
   today: LocalDate;
 }) {
-  const { tone, name } = eventOwner(event, members);
+  const { tone, name } = ownerOf(event.memberId, members);
   return (
     <>
       <div className="mt-5 flex gap-[11px]">

@@ -1,4 +1,4 @@
-import type { Event, Group } from "@lifelog/contract";
+import type { Event, Group, Todo } from "@lifelog/contract";
 import { vi } from "vitest";
 
 type Handler = (body: unknown, url: URL) => Response | Promise<Response>;
@@ -40,6 +40,7 @@ export function stubSession(email?: string, group: Group | null = null) {
     "GET /api/me": () =>
       session.email ? me() : apiError("unauthenticated", 401),
     "GET /api/groups/g1/events": () => json({ events: [] }),
+    "GET /api/groups/g1/todos/open": () => json({ todos: [] }),
     "GET /api/local-login/users": () =>
       json({
         users: [
@@ -87,3 +88,16 @@ export const sampleEvent = (event: Partial<Event> = {}): Event => {
     ...event,
   };
 };
+
+export const sampleTodo = (todo: Partial<Todo> = {}): Todo => ({
+  id: todo.title ?? "t1",
+  title: "Todo",
+  dueDate: null,
+  memberId: null,
+  eventId: null,
+  eventTitle: null,
+  note: null,
+  completedAt: null,
+  version: 1,
+  ...todo,
+});
