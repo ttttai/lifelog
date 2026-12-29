@@ -25,7 +25,7 @@ import {
   Settings,
   SettingsLayout,
 } from "./settings-routes";
-import { todoUrl, validateTodoSearch } from "./todo-search";
+import { validateTodoSearch } from "./todo-search";
 import { Todos } from "./todos-page";
 
 const rootRoute = createRootRoute({
@@ -133,7 +133,6 @@ export function createAppRouter() {
         groupNameRoute,
       ]),
     ]),
-    rewrite: todoUrl,
     defaultNotFoundComponent: NotFound,
     defaultErrorComponent: RouteError,
     defaultPendingComponent: Loading,

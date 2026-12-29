@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { cn } from "../lib/cn";
 import { Screen } from "./screen";
 import { Button } from "./ui/button";
@@ -15,17 +16,23 @@ export function LoadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-type RetryProps = { retrying: boolean; onRetry: () => void };
+type RetryProps = {
+  retrying: boolean;
+  onRetry: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
+};
 
 /** 試し直している間も、押したボタンを残す。 */
 export function RetryButton({
   retrying,
   onRetry,
+  buttonRef,
   className,
 }: RetryProps & { className?: string }) {
   // disabledにするとフォーカスが外れる。
   return (
     <Button
+      ref={buttonRef}
       aria-disabled={retrying}
       onClick={() => {
         if (!retrying) onRetry();
@@ -41,6 +48,7 @@ export function RetryButton({
 export function LoadErrorNotice({
   retrying,
   onRetry,
+  buttonRef,
   className,
 }: RetryProps & { className?: string }) {
   return (
@@ -52,7 +60,12 @@ export function LoadErrorNotice({
     >
       {/* 同じ文のままだと、もう一度失敗しても読み上げられない。 */}
       <p role="alert">{retrying ? RETRYING : MESSAGE}</p>
-      <RetryButton retrying={retrying} onRetry={onRetry} className="shrink-0" />
+      <RetryButton
+        retrying={retrying}
+        onRetry={onRetry}
+        buttonRef={buttonRef}
+        className="shrink-0"
+      />
     </div>
   );
 }
