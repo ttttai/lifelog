@@ -553,6 +553,9 @@ test("読み込みを試し直すと、予定が出る", async () => {
   await user.click(await screen.findByRole("button", { name: "もう一度試す" }));
 
   expect(await screen.findByText("温泉旅行")).toBeInTheDocument();
+  // 押したボタンが消えるので、見出しに移る。
+  const title = await heading("予定");
+  await waitFor(() => expect(title).toHaveFocus());
   // 直接開いたので、戻るとその予定の月のカレンダーになる。
   await user.click(button("戻る"));
   expect(await findHome()).toHaveTextContent("2027年1月");
@@ -602,6 +605,63 @@ test("編集で読み直せないときも、試し直していることを伝�
     "もう一度読み込んでいます",
   );
 });
+
+test("編集で試し直して入力欄が出ると、見出しに移る", async () => {
+  const { user, routes } = renderAt("/events/trip/edit");
+  const get = routes[`GET ${EVENTS}/trip`] ?? offline;
+  routes[`GET ${EVENTS}/trip`] = offline;
+  await heading("予定を編集");
+  await skipRetries();
+  routes[`GET ${EVENTS}/trip`] = get;
+  await user.click(await screen.findByRole("button", { name: "もう一度試す" }));
+
+  expect(await screen.findByLabelText("予定名")).toHaveValue("温泉旅行");
+  const title = await heading("予定を編集");
+  await waitFor(() => expect(title).toHaveFocus());
+});
+
+test("試し直している間にほかへ移したフォーカスは、動かさない", async () => {
+  const { user, routes } = renderAt("/events/trip");
+  const get = routes[`GET ${EVENTS}/trip`] ?? offline;
+  routes[`GET ${EVENTS}/trip`] = offline;
+  await heading("予定");
+  await skipRetries();
+  let finish = () => {};
+  routes[`GET ${EVENTS}/trip`] = (body, url) =>
+    new Promise((resolve) => {
+      finish = () => resolve(get(body, url));
+    });
+  await user.click(await screen.findByRole("button", { name: "もう一度試す" }));
+  act(() => button("戻る").focus());
+  await act(async () => finish());
+
+  expect(await screen.findByText("温泉旅行")).toBeInTheDocument();
+  expect(button("戻る")).toHaveFocus();
+});
+
+test.each([
+  ["1999-12-31", "2000-01"],
+  ["2100-01-01", "2099-12"],
+])(
+  "予定に使えない%sの詳細からは追加できず、「追加」は今日になる",
+  async (day, month) => {
+    const { user } = renderAt(`/?month=${month}&day=${day}`);
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("予定はありません")).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "＋ この日に追加" }),
+    ).not.toBeInTheDocument();
+
+    // シートの外は押せないので、メニューの「追加」の行き先を直接開く。
+    const [add] = screen.getAllByRole("link", { name: "追加", hidden: true });
+    await act(async () => add?.click());
+
+    await heading("予定を追加");
+    expect(field("開始日")).toHaveValue("2027-01-14");
+    await user.click(button("キャンセル"));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  },
+);
 
 test("編集を開くと、入力欄が出た後も見出しにフォーカスが残る", async () => {
   const { user } = renderAt("/events/trip");
