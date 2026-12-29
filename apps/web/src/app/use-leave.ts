@@ -26,6 +26,9 @@ export function useLeave(home: "/" | "/todos" = "/") {
       to: home,
       search: (current) => ({
         ...current,
+        // 追加の画面に最初に入れておいたものを、次の追加に引き継がない。
+        event: undefined,
+        ...(home === "/todos" && { day: undefined }),
         ...(date && { month: calendarMonth(date, today) }),
       }),
       replace: true,

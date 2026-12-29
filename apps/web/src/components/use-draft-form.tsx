@@ -19,6 +19,8 @@ export function isIncompleteDate(form: HTMLFormElement, name: string) {
 type Options<Values, Draft> = {
   id: string;
   initialValues: Values;
+  /** 開いたときから出しておく理由。 */
+  initialErrors?: DraftErrors<Draft>;
   parse: (values: Values, form: HTMLFormElement) => ParsedDraft<Draft>;
   onSave: SaveDraft<Draft>;
 };
@@ -27,21 +29,25 @@ type Options<Values, Draft> = {
 export function useDraftForm<Values, Draft extends object>({
   id,
   initialValues,
+  initialErrors = {},
   parse,
   onSave,
 }: Options<Values, Draft>) {
   type Path = keyof Draft & string;
   const formRef = useRef<HTMLFormElement>(null);
   const [values, setValues] = useState(initialValues);
-  const [errors, setErrors] = useState<DraftErrors<Draft>>({});
+  const [errors, setErrors] = useState(initialErrors);
   const [failed, setFailed] = useState(false);
   // 保存中かどうかは描き直すまで伝わらないので、その前に続けて押された分はここで防ぐ。
   const sending = useRef(false);
+  const [saving, setSaving] = useState(false);
 
   const fieldId = (path: Path) => `${id}-${path}`;
 
   // 直した項目と、それに合わせて変わる項目の理由を消す。
   const change = (update: (current: Values) => Values, ...paths: Path[]) => {
+    // 送った後に変えた分は、保存されずに消えてしまう。
+    if (sending.current) return;
     setValues(update);
     setErrors((current) => {
       const rest = { ...current };
@@ -64,6 +70,7 @@ export function useDraftForm<Values, Draft extends object>({
 
   const endWithFailure = (error?: unknown) => {
     sending.current = false;
+    setSaving(false);
     if (!error) return;
     const rejected = Object.fromEntries(
       (error instanceof ApiError ? error.fields : [])
@@ -89,12 +96,15 @@ export function useDraftForm<Values, Draft extends object>({
     }
     setErrors({});
     sending.current = true;
+    setSaving(true);
     onSave(parsed.draft, endWithFailure);
   };
 
   return {
     values,
     errors,
+    /** 保存を待つ間は変えられない。disabledにするとフォーカスが外れる。 */
+    readOnly: saving,
     change,
     fieldId,
     /** 入力欄に付ける属性。 */

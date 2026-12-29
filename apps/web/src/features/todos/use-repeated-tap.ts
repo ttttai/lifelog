@@ -7,7 +7,7 @@ const DISTANCE_PX = 24;
 type Tap = { x: number; y: number; at: number };
 
 /**
- * 押した行が消えると次の行が同じ場所に来るので、ダブルタップの2回目で
+ * 押した行が消えたり移ったりすると、次の行が同じ場所に来るので、ダブルタップの2回目で
  * 次の行まで押してしまう。それを見分ける。
  */
 export function useRepeatedTap() {
@@ -21,7 +21,7 @@ export function useRepeatedTap() {
       current.current =
         detail > 0 ? { x: clientX, y: clientY, at: timeStamp } : undefined;
     },
-    /** 行が消える操作をしたら呼ぶ。 */
+    /** 行が消えるか移る操作をしたら呼ぶ。 */
     remember: (todoId: string) => {
       removed.current = current.current && { ...current.current, todoId };
     },

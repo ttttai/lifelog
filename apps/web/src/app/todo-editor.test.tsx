@@ -602,6 +602,167 @@ test("選ぶ画面は、読み込み中、失敗、予定のない月をそれ�
   );
 });
 
+const pressBack = () => act(async () => window.history.back());
+const openPicker = async (user: ReturnType<typeof renderAt>["user"]) => {
+  await user.click(button(/^紐づく予定/));
+  const picker = await findPicker();
+  await within(picker).findByText("ヨガ");
+  return picker;
+};
+const pickerClosed = () =>
+  waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+test("選ぶ画面でブラウザの「戻る」を押すと、選ぶ画面だけが閉じて入力は残る", async () => {
+  const { user } = renderAt("/todos");
+  await user.click(await menuAdd());
+  await openForm();
+  await user.type(field("タイトル"), "本を返す");
+  await openPicker(user);
+  await pressBack();
+
+  await pickerClosed();
+  expect(field("タイトル")).toHaveValue("本を返す");
+  await waitFor(() => expect(button("紐づく予定: なし")).toHaveFocus());
+
+  // 「進む」でも、入力は残る。
+  await act(async () => window.history.forward());
+  await findPicker();
+  expect(screen.getByLabelText("タイトル")).toHaveValue("本を返す");
+  await user.keyboard("{Escape}");
+  await pickerClosed();
+
+  await user.click(button("キャンセル"));
+  await heading("Todo");
+});
+
+test.each([
+  ["予定を選んで", "友人とランチ"],
+  ["Escapeで", undefined],
+])("%s閉じた後も、保存すると元の画面に戻る", async (_, choice) => {
+  const { user, sent } = renderAt("/todos?todoMember=m2");
+  await user.click(await menuAdd());
+  await openForm();
+  await user.type(field("タイトル"), "本を返す");
+  change(DUE, "2027-02-10");
+  const picker = await openPicker(user);
+  if (choice) await user.click(within(picker).getByText(choice));
+  else await user.keyboard("{Escape}");
+  await pickerClosed();
+  expect(field("タイトル")).toHaveValue("本を返す");
+  await user.click(save());
+
+  await heading("Todo");
+  expect(window.location.search).toContain("todoMember=m2");
+  expect(sent("POST")).toMatchObject([{ eventId: choice ? "lunch" : null }]);
+});
+
+test.each(["/todos/new", "/todos/packing/edit"])(
+  "%sを直接開いて予定を選んでも、キャンセルするとTodoの一覧に移る",
+  async (path) => {
+    const { user } = renderAt(path);
+    await screen.findByLabelText("タイトル");
+    const picker = await openPicker(user);
+    await user.click(within(picker).getByText("ヨガ"));
+    await screen.findByRole("button", { name: "紐づく予定: ヨガ" });
+    await pickerClosed();
+    await user.click(button("キャンセル"));
+
+    await heading("Todo");
+  },
+);
+
+test("選んである予定は、その月を見ていなくてもわかる", async () => {
+  const { user } = renderAt("/todos/packing/edit");
+  await screen.findByLabelText("タイトル");
+  change(DUE, "2027-05-10");
+  const picker = await openPicker(user);
+
+  expect(within(picker).getByText("選択中: 温泉旅行")).toBeInTheDocument();
+});
+
+test("追加の画面を直接開いてやめたら、日付と予定を次のTodoに引き継がない", async () => {
+  const { user } = renderAt("/todos/new?event=trip&day=2027-01-24");
+  await openForm();
+  await user.click(button("キャンセル"));
+  await heading("Todo");
+  expect(window.location.search).toBe("");
+
+  await user.click(await menuAdd());
+  await openForm();
+  expect(field(DUE)).toHaveValue("");
+  expect(button("紐づく予定: なし")).toBeInTheDocument();
+});
+
+test.each(["/todos", "/events/new"])(
+  "%sのURLに残った予定は、次の追加に引き継がない",
+  async (path) => {
+    const { user } = renderAt(`${path}?event=trip`);
+    if (path === "/events/new") {
+      await heading("追加");
+      await user.click(button("キャンセル"));
+      await findHome();
+    } else {
+      await heading("Todo");
+    }
+    await user.click(await menuAdd());
+    await heading("追加");
+    await user.click(radio("Todo"));
+    await openForm();
+    expect(button("紐づく予定: なし")).toBeInTheDocument();
+    expect(field(DUE)).toHaveValue("");
+  },
+);
+
+test("削除された予定から追加を開いたら、紐づかないことを伝える", async () => {
+  const { user, deleteEvent } = renderAt("/todos/new?event=trip");
+  deleteEvent("trip");
+  await openForm();
+
+  expect(button("紐づく予定: なし")).toHaveAccessibleDescription(
+    "紐づく予定が見つかりません。選び直してください",
+  );
+  const picker = await openPicker(user);
+  await user.click(within(picker).getByText("ヨガ"));
+  const row = await screen.findByRole("button", { name: "紐づく予定: ヨガ" });
+  expect(row).not.toHaveAccessibleDescription();
+});
+
+test("繰り返しの予定から追加すると、次の回の開始日が締切日になる", async () => {
+  renderAt("/todos/new?event=yoga");
+  await openForm();
+
+  expect(field(DUE)).toHaveValue("2027-01-19");
+});
+
+test("保存している間は入力できず、フォーカスは残り、失敗したら続きを入れられる", async () => {
+  const { user, routes } = renderAt("/todos/new?event=trip");
+  await openForm();
+  await user.type(field("タイトル"), "本");
+  routes[`POST ${TODOS}`] = () => apiError("internal_error", 500);
+  const finish = hold(routes, `POST ${TODOS}`);
+  // フォーカスを動かさずに保存する。
+  act(() => save().click());
+  await waitFor(() => expect(save()).toHaveAttribute("aria-disabled", "true"));
+
+  await user.keyboard("を返す");
+  expect(field("タイトル")).toHaveValue("本");
+  expect(field("タイトル")).toHaveFocus();
+  for (const name of ["タイトル", DUE, "メモ"]) {
+    expect(field(name)).toHaveAttribute("readonly");
+  }
+  await user.click(radio("はなこ"));
+  expect(radio("全員")).toBeChecked();
+  await user.click(button("締切日を消す"));
+  expect(field(DUE)).toHaveValue("2027-01-22");
+  await user.click(button("紐づく予定: 温泉旅行"));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+  await finish();
+  await screen.findByRole("alert");
+  await user.type(field("タイトル"), "を返す");
+  expect(field("タイトル")).toHaveValue("本を返す");
+});
+
 test("選んだ予定を相手が消していたら、そのそばに理由を出し、選び直せる", async () => {
   const { user, deleteEvent, todos } = renderAt("/todos/packing/edit");
   await user.type(await screen.findByLabelText("タイトル"), "（大）");
@@ -794,6 +955,89 @@ test("予定の画面で完了にできなければ、元に戻して伝える",
   expect(checkbox("荷造りをする")).not.toBeChecked();
 });
 
+const second = sampleTodo({
+  ...packing,
+  id: "tickets",
+  title: "切符を買う",
+  dueDate: "2027-01-22",
+});
+
+test("予定の画面でも、ダブルタップの2回目では次のTodoを押さない", async () => {
+  const { user, todos } = renderAt("/events/trip", {
+    todos: [packing, second],
+  });
+  await screen.findByText("荷造りをする");
+  const tap = (title: string) =>
+    user.pointer([
+      {
+        keys: "[MouseLeft]",
+        target: checkbox(title),
+        coords: { clientX: 30, clientY: 200 },
+      },
+    ]);
+  await tap("荷造りをする");
+  await tap("切符を買う");
+
+  expect(checkbox("切符を買う")).not.toBeChecked();
+  await waitFor(() => expect(todos.get("packing")?.completedAt).toBeTruthy());
+  expect(todos.get("tickets")?.completedAt).toBeNull();
+});
+
+test("予定の画面で押したTodoが削除されていたら、近い行に移る", async () => {
+  const { user, todos } = renderAt("/events/trip", {
+    todos: [packing, second],
+  });
+  await screen.findByText("荷造りをする");
+  todos.delete("packing");
+  await user.click(checkbox("荷造りをする"));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "「荷造りをする」は削除されています",
+  );
+  await waitFor(() => expect(checkbox("切符を買う")).toHaveFocus());
+});
+
+test("予定の画面で、読み直してフォーカスのある題名の行が消えても、見出しに移る", async () => {
+  const { todos } = renderAt("/events/trip");
+  (await link(/荷造りをする/)).focus();
+  todos.delete("packing");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+    window.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  await waitFor(() =>
+    expect(screen.queryByText("荷造りをする")).not.toBeInTheDocument(),
+  );
+
+  expect(await heading("予定")).toHaveFocus();
+});
+
+test("予定の画面で、読み直して失敗の知らせが消えても、フォーカスを失わない", async () => {
+  const { user, routes, todos } = renderAt("/events/trip");
+  await screen.findByText("荷造りをする");
+  routes[`PUT ${TODOS}/packing/completion`] = offline;
+  await user.click(checkbox("荷造りをする"));
+  await screen.findByRole("alert");
+  button("知らせを閉じる").focus();
+
+  // 答えを受け取れなかっただけで、済んでいた。
+  todos.set("packing", {
+    ...packing,
+    completedAt: "2027-01-14T02:00:00.000Z",
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+    window.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+
+  expect(await heading("予定")).toHaveFocus();
+});
+
 test("紐づくTodoを読み込めなくても予定は出て、Todoだけを試し直せる", async () => {
   const { user, routes } = renderAt("/events/trip");
   const get = routes[`GET ${EVENTS}/trip/todos`] ?? offline;
@@ -899,6 +1143,26 @@ test("予定の名前を変えると、Todoを読み直す", async () => {
   expect(
     await screen.findByRole("button", { name: "紐づく予定: 温泉旅行2" }),
   ).toBeInTheDocument();
+});
+
+test("予定の保存を待たずに戻っても、済んだらTodoを読み直す", async () => {
+  const { user, routes, fetch } = renderAt("/events/trip");
+  await screen.findByText("荷造りをする");
+  await user.click(await link("編集"));
+  await user.type(await screen.findByLabelText("予定名"), "2");
+  const finish = hold(routes, `PUT ${EVENTS}/trip`);
+  const reads = () =>
+    fetch.mock.calls.filter(([path]) => path === `${EVENTS}/trip/todos`).length;
+  await user.click(save());
+  await pressBack();
+  await heading("予定");
+  await screen.findByText("荷造りをする");
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  const before = reads();
+
+  await finish();
+
+  await waitFor(() => expect(reads()).toBeGreaterThan(before));
 });
 
 test.each(["/todos/new", "/todos/packing/edit"])(

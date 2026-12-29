@@ -7,7 +7,7 @@ const byPosition = (a: Node, b: Node) =>
   a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 
 /**
- * 一覧の画面のフォーカスを扱う。フォーカスのある行やボタンが、読み直しなどで
+ * Todoを並べる画面のフォーカスを扱う。フォーカスのある行やボタンが、読み直しなどで
  * 消えたときも、近い行か画面の見出しに移して失わない。
  *
  * refに渡す関数は、描くたびに変わると、消えたのか描き直したのかを
@@ -94,8 +94,8 @@ export function createTodoFocus() {
         }
       };
     },
-    /** ほかの、消えることのあるボタン。見出しに移る。 */
-    buttonRef: (button: HTMLButtonElement | null) => () => {
+    /** ほかの、消えることのあるボタンやリンク。見出しに移る。 */
+    buttonRef: (button: HTMLElement | null) => () => {
       if (isFocused(button)) rescue(() => undefined);
     },
     isMounted: () => screen !== null,

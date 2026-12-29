@@ -8,6 +8,8 @@ type Props<T extends string> = {
   labelClassName?: string;
   /** 選んだ値が正しくない理由の要素のid。 */
   errorId?: string;
+  /** 選び直せない間。フォーカスは外さない。 */
+  readOnly?: boolean;
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
@@ -19,6 +21,7 @@ export function SegmentedControl<T extends string>({
   label,
   labelClassName = "sr-only",
   errorId,
+  readOnly,
   options,
   value,
   onChange,
@@ -32,6 +35,7 @@ export function SegmentedControl<T extends string>({
     <fieldset
       className="min-w-0"
       aria-describedby={errorId}
+      aria-disabled={readOnly || undefined}
       data-invalid={errorId ? "" : undefined}
     >
       <legend className={labelClassName}>{label}</legend>
