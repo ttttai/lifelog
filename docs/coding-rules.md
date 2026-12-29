@@ -1,0 +1,94 @@
+# コーディングルール
+
+## 構成
+
+APIは機能ごとにフォルダを分け、その中を3層にします。
+
+- `presentation`: リクエストを受け取り、入力を検証し、レスポンスを返す
+- `application`: 処理の流れを組み立てる。一般にservice層と呼ばれる役割はここが担う
+- `infrastructure`: D1への保存など、外部とのやり取りを行う
+
+割り勘の計算などの業務ルールは `packages/domain` に置きます。
+
+家計簿の機能名は `account-book` とします。ファイル名は `create-expense.ts` のように、何をするかがわかる名前にします。
+
+## lintで確認するルール
+
+次の2つで確認します。どちらもCIで実行し、違反はすべてエラーにします。
+
+```sh
+pnpm lint         # Biome（biome.json）
+pnpm lint:layers  # Biomeで表せないルール（scripts/）
+```
+
+### 依存の向き
+
+依存を一方向にそろえ、業務ルールをHonoやD1なしでテストできるようにします。型だけの読み込み、再エクスポート、`import()` も対象です。
+
+| 場所 | 読み込めないもの | 理由 | 直し方 |
+| --- | --- | --- | --- |
+| `packages/domain` | 外部パッケージ、`apps/*`、ほかの`packages/*` | 業務ルールを何にも依存させない | 必要な値は引数で受け取る |
+| `application` | Hono、Drizzle、`cloudflare:*`、`@cloudflare/*`、`presentation`、`infrastructure` | 処理の流れをHTTPやDBから切り離す | `application`にinterfaceを定義し、実装を引数で受け取る |
+| `application` | `D1Database`や`Env`などのWorkersの型 | importなしでも依存できてしまう | 同上 |
+| `presentation` | Drizzle、`infrastructure` | DBの操作は`application`を経由する | `application`の関数を呼ぶ |
+| `infrastructure` | `presentation` | 依存が逆向きになる | 共有する型は`application`に置く |
+| `apps/api/src`のその他の場所 | `infrastructure` | 実装の組み立てを1か所にまとめる | `index.ts`で組み立てて渡す |
+| `apps/web` | `apps/api`のファイル | 画面とAPIを別々に変えられるようにする | HTTPで呼び、型は`packages/contract`に置く |
+| `apps/api`の外 | `apps/api/src`の`infrastructure` | 実装はAPIの中だけで使う | 共有する形は`packages/contract`に置く |
+| `apps/api/src/modules/<機能>` | ほかの機能のフォルダ | 機能を独立して変えられるようにする | 業務ルールは`packages/domain`へ移す。組み合わせは`app.ts`や`index.ts`で行う |
+| `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` | 同上 | 共通の部品は`lib/`へ移す。組み合わせは`app/`で行う |
+
+例外は次の3つです。
+
+- `apps/api/src/index.ts` は `infrastructure` を読み込めます。
+- `packages/domain` のテスト（`*.test.ts`）は `vitest` を読み込めます。
+- `apps/api/test` のテストは `apps/api/src` を読み込めます。
+
+Workersの型を新しく使い始めるときは、`biome.json`の`deniedGlobals`にあるか確認し、なければ追加します。
+
+### 読み込み先がわかる書き方
+
+次の書き方はBiomeが読み込み先を調べられないので使えません。例外は、`packages/domain` と `apps/api/src` 以外のテストだけです。
+
+- `require()`、`import x = require()`
+- 型の位置の `import("...")`
+- 文字列リテラル以外を渡す `import()`（テンプレート文字列や変数）
+- `import.meta.glob`
+
+ファイルの先頭の `import type` か、`import("./file")` に書き換えます。
+
+`packages/domain` と `application` では `/// <reference ...>` も使えません。型の定義を読み込んで、外部やWorkersに依存できてしまうためです。必要な型はinterfaceとして定義します。
+
+### `useEffect`
+
+`apps/web` では `useEffect` を直接使えません。描画の中で計算できる値やイベントで足りる処理に使うと、余分な再描画や不具合の原因になるためです。
+
+- データの取得: TanStack Query（`useQuery`、`useMutation`）を使う
+- ほかの値から計算できる値: 描画の中で計算する
+- 操作への反応: イベントハンドラに書く
+
+外部との同期などで必要な場合は、`apps/web/src/lib/effects/` に共通フックを作り、理由をコメントで残します。このフォルダは必要になるまで作りません。
+
+`react` は `import { useState } from "react"` のように名前を指定して読み込みます。`import * as React` や `import React` では `useEffect` の使用を追えないためエラーにします。型だけを使う `import type` は使えます。
+
+### そのほか
+
+| ルール | 理由 | 直し方 |
+| --- | --- | --- |
+| `any`を使わない | 型の確認が効かなくなる | 具体的な型を書く。外から来る値は`unknown`で受けて検証する |
+| lintを無効化するコメントには理由を書く | あとで消せるか判断できるようにする | `// biome-ignore lint/<グループ>/<ルール>: 理由` の形にする |
+| 循環importをしない | 読み込む順番で値が未定義になる | 共通する部分を別のファイルに分ける |
+
+## レビューで確認すること
+
+lintでは判断できないので、レビューで確認します。
+
+- 業務ルールが `packages/domain` にあり、`application`、`presentation`、`infrastructure`、画面に書かれていないこと
+- 各層が役割どおりであること。入力の検証は `presentation`、処理の流れは `application`、外部とのやり取りは `infrastructure`
+- 画面のデータ取得にTanStack Queryを使っていること
+- `DatabasePing` のような `infrastructure` の実装が、失敗の原因をログに残してから投げ直していること
+- `apps/web/src/lib/effects/` のフックが本当に必要で、理由がコメントにあること
+- lintを無効化する理由が妥当であること
+- 別のファイルの再エクスポートを経由して、依存の向きのルールをすり抜けていないこと
+- `biome.json`の`deniedGlobals`にないWorkersのグローバル（型や`caches`のような値）を`application`で使っていないこと。以前からあるものも含む。見つけたら`deniedGlobals`に追加する
+- 機能名とファイル名が「構成」の決まりに合っていること
