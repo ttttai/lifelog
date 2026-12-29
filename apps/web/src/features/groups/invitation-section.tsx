@@ -1,3 +1,5 @@
+import type { CreateInvitationResponse } from "@lifelog/contract";
+import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { InviteLink, invitationUrl } from "./invite-link";
 import {
@@ -25,35 +27,39 @@ function formatExpiry(expiresAt: string) {
 
 export function InvitationSection({ groupId }: { groupId: string }) {
   const create = useCreateInvitation();
+  // 作り直しに失敗しても消えないように、最後に作れたリンクを別に持つ。
+  const [link, setLink] = useState<CreateInvitationResponse>();
 
   return (
     <div className="mt-4">
-      {create.data && (
+      {link && (
         <div className="mb-3">
-          <InviteLink url={invitationUrl(create.data.token)} />
+          <InviteLink url={invitationUrl(link.token)} />
           <p className="mt-2 text-xs text-sub">
-            {formatExpiry(create.data.expiresAt)}まで
+            {formatExpiry(link.expiresAt)}まで
           </p>
         </div>
       )}
       {/* disabledにするとフォーカスが外れる。二重の送信はonClickで防ぐ。 */}
       <Button
-        variant={create.data ? "outline" : "default"}
+        variant={link ? "outline" : "default"}
         aria-disabled={create.isPending || undefined}
         onClick={() => {
-          if (!create.isPending) create.mutate(groupId);
+          if (!create.isPending) {
+            create.mutate(groupId, { onSuccess: setLink });
+          }
         }}
       >
-        {create.data ? "作り直す" : "招待リンクを作る"}
+        {link ? "作り直す" : "招待リンクを作る"}
       </Button>
-      {create.data && (
-        <p className="mt-2 text-xs text-sub">
-          作り直すと、前のリンクは使えなくなります。
-        </p>
-      )}
+      <p className="mt-2 text-xs text-sub">
+        新しく作ると、前に作ったリンクは使えなくなります。
+      </p>
       {create.isError && (
         <p role="alert" className="mt-2 text-sm text-danger">
-          {createInvitationErrorMessage(create.error)}
+          {link
+            ? "作り直せませんでした。前のリンクは使えなくなっている可能性があります。もう一度お試しください"
+            : createInvitationErrorMessage(create.error)}
         </p>
       )}
     </div>

@@ -125,6 +125,31 @@ describe("メンバーと招待", () => {
     return view;
   }
 
+  const WARNING = "新しく作ると、前に作ったリンクは使えなくなります。";
+
+  test("作る前から、前のリンクが使えなくなることを伝える", async () => {
+    await open();
+
+    expect(button("招待リンクを作る")).toBeVisible();
+    expect(screen.getByText(WARNING)).toBeVisible();
+  });
+
+  test("作り直しに失敗しても、前のリンクは残して理由を出す", async () => {
+    const { routes, user } = await open();
+    await user.click(button("招待リンクを作る"));
+    await screen.findByText(URL_TEXT);
+    routes[INVITE] = offline;
+
+    await user.click(button("作り直す"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "作り直せませんでした。前のリンクは使えなくなっている可能性があります。もう一度お試しください",
+    );
+    expect(screen.getByText(URL_TEXT)).toBeVisible();
+    expect(screen.getByText("1月5日 20:15まで")).toBeVisible();
+    expect(button("作り直す")).toBeEnabled();
+  });
+
   test("1人のときは招待リンクを作れて、期限を日本時間で出す", async () => {
     const { user } = await open();
 
@@ -133,9 +158,7 @@ describe("メンバーと招待", () => {
     expect(await screen.findByText(URL_TEXT)).toBeVisible();
     expect(screen.getByText("1月5日 20:15まで")).toBeVisible();
     expect(button("リンクを共有する")).toBeVisible();
-    expect(
-      screen.getByText("作り直すと、前のリンクは使えなくなります。"),
-    ).toBeVisible();
+    expect(screen.getAllByText(/使えなくなります/)).toHaveLength(1);
   });
 
   test("作り直すと、新しいリンクになる", async () => {
@@ -328,6 +351,52 @@ describe("招待されたリンクを開く", () => {
     await user.dblClick(button("参加する"));
     expect(button("参加する")).toHaveAttribute("aria-disabled", "true");
     expect(calls(fetch, "/api/invitations/accept")).toHaveLength(1);
+  });
+
+  // 参加はできたのに、応答が届かなかった状態。
+  test.each([
+    ["すぐに読み直せる", false],
+    ["もう一度押したときに読み直せる", true],
+  ])(
+    "応答が失われても、参加できていればカレンダーに移る: %s",
+    async (_, meLost) => {
+      const { session, routes, user } = await openInvitation();
+      const me = routes["GET /api/me"] as NonNullable<(typeof routes)[string]>;
+      routes[ACCEPT] = () => {
+        session.group = joinedGroup;
+        if (meLost) routes["GET /api/me"] = offline;
+        throw new TypeError("Failed to fetch");
+      };
+      await user.type(displayName(), "はなこ");
+      const length = window.history.length;
+      await user.click(button("参加する"));
+      if (meLost) {
+        await screen.findByRole("alert");
+        routes["GET /api/me"] = me;
+        routes[ACCEPT] = () => apiError("invitation_used", 410);
+        await user.click(button("参加する"));
+      }
+
+      expect(await heading("ふたりの家")).toBeVisible();
+      expect(window.location.pathname).toBe("/");
+      expect(window.history.length).toBe(length);
+    },
+  );
+
+  test("別のグループに入っていたら、カレンダーに移さず理由を出す", async () => {
+    const { session, routes, user } = await openInvitation();
+    routes[ACCEPT] = () => {
+      session.group = { ...joinedGroup, name: "別の家" };
+      return apiError("already_in_group", 409);
+    };
+    await user.type(displayName(), "はなこ");
+
+    await user.click(button("参加する"));
+
+    expect(
+      await heading("すでにグループに入っているため、参加できません"),
+    ).toBeVisible();
+    expect(window.location.pathname).toBe(PATH);
   });
 
   test("通信に失敗したら理由を出し、入力は残る", async () => {
