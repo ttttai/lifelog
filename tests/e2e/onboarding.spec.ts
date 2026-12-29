@@ -20,6 +20,9 @@ test("グループを作ると、再読み込みしてもグループの画面�
   await page.getByLabel("グループ名").fill("ふたりの家");
   await page.getByLabel("グループ名").press("Enter");
 
+  await expect(page.getByRole("heading", { name: "相手を招待" })).toBeFocused();
+  await page.getByRole("button", { name: "カレンダーへ進む" }).click();
+
   const heading = page.getByRole("heading", { name: "ふたりの家" });
   await expect(heading).toBeVisible();
   await expect(page.getByText("たろう")).toBeVisible();

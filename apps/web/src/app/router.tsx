@@ -4,9 +4,12 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { Loading } from "../components/loading";
+import { InvitePartnerProvider } from "../features/groups/invite-partner";
+import { InvitePartnerScreen } from "../features/groups/invite-partner-screen";
 import { AppShell } from "./app-shell";
 import { focusHeadingOnNavigation } from "./focus-heading";
 import { Home } from "./home";
+import { Invitation } from "./invitation-routes";
 import { NotFound, RouteError } from "./route-fallbacks";
 import {
   DisplayName,
@@ -16,11 +19,28 @@ import {
   SettingsLayout,
 } from "./settings-routes";
 
-const rootRoute = createRootRoute({ component: AppShell });
+const rootRoute = createRootRoute({
+  component: () => (
+    <InvitePartnerProvider>
+      <AppShell />
+    </InvitePartnerProvider>
+  ),
+});
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   component: Home,
+});
+const invitePartnerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invite-partner",
+  component: InvitePartnerScreen,
+  staticData: { hideMenu: true },
+});
+const invitationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invite/$token",
+  component: Invitation,
 });
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -57,6 +77,8 @@ export function createAppRouter() {
   const router = createRouter({
     routeTree: rootRoute.addChildren([
       homeRoute,
+      invitePartnerRoute,
+      invitationRoute,
       settingsRoute.addChildren([
         settingsIndexRoute,
         displayNameRoute,
@@ -78,5 +100,6 @@ declare module "@tanstack/react-router" {
   }
   interface StaticDataRouteOption {
     hideBottomMenu?: boolean;
+    hideMenu?: boolean;
   }
 }

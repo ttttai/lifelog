@@ -9,6 +9,7 @@ const buttonVariants = cva(
       variant: {
         default: "bg-ink text-white",
         outline: "border border-line bg-white text-ink",
+        secondary: "bg-surface text-ink",
         text: "text-sm font-normal text-sub",
       },
     },
