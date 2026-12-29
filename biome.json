@@ -260,10 +260,32 @@
                     "message": "presentationはDBを直接使えません。applicationを経由してください（docs/coding-rules.md）"
                   },
                   {
+                    "group": ["cloudflare:*", "@cloudflare/**"],
+                    "message": "presentationはDBやWorkersに依存できません。applicationを経由してください（docs/coding-rules.md）"
+                  },
+                  {
                     "group": ["**/infrastructure", "**/infrastructure/**"],
                     "message": "presentationはinfrastructureを読み込めません。applicationを経由してください（docs/coding-rules.md）"
                   }
                 ]
+              }
+            },
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "Env": "presentationではWorkersの型Envを使えません。applicationを経由してください（docs/coding-rules.md）",
+                  "Cloudflare": "presentationではWorkersの型Cloudflareを使えません。applicationを経由してください（docs/coding-rules.md）",
+                  "D1Database": "presentationではWorkersの型D1Databaseを使えません。applicationを経由してください（docs/coding-rules.md）",
+                  "D1DatabaseSession": "presentationではWorkersの型D1DatabaseSessionを使えません。applicationを経由してください（docs/coding-rules.md）",
+                  "D1PreparedStatement": "presentationではWorkersの型D1PreparedStatementを使えません。applicationを経由してください（docs/coding-rules.md）",
+                  "D1Result": "presentationではWorkersの型D1Resultを使えません。applicationを経由してください（docs/coding-rules.md）",
+                  "D1ExecResult": "presentationではWorkersの型D1ExecResultを使えません。applicationを経由してください（docs/coding-rules.md）",
+                  "D1Response": "presentationではWorkersの型D1Responseを使えません。applicationを経由してください（docs/coding-rules.md）",
+                  "D1Meta": "presentationではWorkersの型D1Metaを使えません。applicationを経由してください（docs/coding-rules.md）",
+                  "D1SessionBookmark": "presentationではWorkersの型D1SessionBookmarkを使えません。applicationを経由してください（docs/coding-rules.md）",
+                  "D1SessionConstraint": "presentationではWorkersの型D1SessionConstraintを使えません。applicationを経由してください（docs/coding-rules.md）"
+                }
               }
             }
           }
@@ -300,8 +322,12 @@
               "options": {
                 "paths": {
                   "react": {
-                    "importNames": ["useEffect"],
-                    "message": "useEffectは直接使えません。必要な場合はapps/web/src/lib/effects/の共通フックを使ってください（docs/coding-rules.md）"
+                    "importNames": [
+                      "useEffect",
+                      "useLayoutEffect",
+                      "useInsertionEffect"
+                    ],
+                    "message": "useEffect、useLayoutEffect、useInsertionEffectは直接使えません。必要な場合はapps/web/src/lib/effects/の共通フックを使ってください（docs/coding-rules.md）"
                   }
                 }
               }

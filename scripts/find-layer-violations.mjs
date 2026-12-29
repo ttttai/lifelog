@@ -105,6 +105,12 @@ export function findLayerViolations(root, file) {
     },
   }).visit(program);
 
+  // 層のフォルダの外に置くと、どの層のルールもかからない。
+  if (API_MODULES.test(file) && !API_MODULE_LAYER.test(file)) {
+    // 違反ファイルに@expectを書けるように、最初の文の位置で知らせる。
+    report(program.body[0] ?? program, "module-layer-folder");
+  }
+
   const forbidsReference =
     file.startsWith("packages/domain/") || API_APPLICATION.test(file);
   if (forbidsReference) {
@@ -126,6 +132,10 @@ function boundaryRule(file, source) {
   // 画面はHTTPとpackages/contractだけを通してAPIを使う。
   if (file.startsWith("apps/web/") && isInside(target, "apps/api")) {
     return "web-imports-api";
+  }
+  // 組み立てのファイルを読み込むと、そこを経由して実装まで届く。
+  if (API_LAYER.test(file) && API_ENTRY.test(target)) {
+    return "layer-imports-entry";
   }
   if (!file.startsWith("apps/api/") && API_INFRASTRUCTURE.test(target)) {
     return "api-infrastructure";
@@ -152,6 +162,13 @@ function boundaryRule(file, source) {
 const DOMAIN = "packages/domain";
 const LAYERED = /^(packages\/domain|apps\/api\/src)\//;
 const API_APPLICATION = /^apps\/api\/src\/(.*\/)?application\//;
+const API_MODULES = /^apps\/api\/src\/modules\//;
+const API_MODULE_LAYER =
+  /^apps\/api\/src\/modules\/[^/]+\/(presentation|application|infrastructure)\//;
+const API_LAYER =
+  /^apps\/api\/src\/(.*\/)?(presentation|application|infrastructure)\//;
+// apps/api/srcそのものは、index.tsの読み込みになる。
+const API_ENTRY = /^apps\/api\/src(\/(app|index)(\.[cm]?[jt]sx?)?)?$/;
 const API_INFRASTRUCTURE = /^apps\/api\/src\/(.*\/)?infrastructure(\/|$)/;
 const FEATURE_FOLDERS = ["apps/api/src/modules", "apps/web/src/features"];
 

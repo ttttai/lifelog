@@ -5,10 +5,17 @@ LifeLogで作業するエージェント向けのルールです。アプリの�
 ## 進め方
 
 1. **仕様を固める**: 実装の前に grill me（`grilling` スキル）で利用者に質問し、未決定の点をなくす。
-2. **記録する**: superpowersでspecとplanを作り、どちらもGitにコミットする。
-3. **issueを切る**: 作業はissueを起点に進める。大きいものはsub-issueに分ける。
-4. **実装する**: superpowersを使い、planに沿って進める。
-5. **PRを作る**: 下の「PRの書き方」に従う。
+2. **記録する**: superpowersでspecとplanを作り、どちらもGitにコミットする。specは `docs/superpowers/specs`、planは `docs/superpowers/plans` に置く。
+3. **issueを切る**: 作業はissueを起点に進める。親issueの下にsub-issueを作り、1つのsub-issueを1つのPRにする。
+4. **実装する**: superpowersを使い、planに沿って実装し、動作を確認する。
+5. **レビューする**: superpowersでレビューする。
+6. **PRを作る**: 下の「PRの書き方」に従う。
+7. **Codexのレビューに対応する**: 下の「Codexのレビュー」に従う。
+8. **マージする**: 利用者が行う。
+
+## issueの書き方
+
+issueは、それだけ読めば何を作るかが決まる詳しさで書く。仕様書にないことは推測で決めず、「未決定の点」に書いて利用者に確認する。
 
 ## PRの書き方
 
@@ -22,6 +29,12 @@ LifeLogで作業するエージェント向けのルールです。アプリの�
 文章は [yomiyasu](https://github.com/nanaism/yomiyasu) スキルで推敲し、わかりやすい日本語にする。
 
 画面のキャプチャと、画面の遷移を示すGIFまたは動画を本文に添付する。画面に影響しない変更では、その旨を書く。
+
+画像、GIF、動画は `pr-assets` ブランチに置き、本文から参照する。
+
+## Codexのレビュー
+
+PRでCodexのレビューを受け、指摘に対応する。Codexとの往復は2回までとする。意見が割れたら利用者が判断する。
 
 ## 設計
 
