@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const BASE_URL = "http://localhost:8787";
+const SETTINGS = "**/settings.spec.ts";
 
 const chromium = (width: number, height: number) => ({
   ...devices["Desktop Chrome"],
@@ -17,8 +18,20 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "mobile", use: chromium(375, 812) },
-    { name: "desktop", use: chromium(1280, 800) },
+    { name: "mobile", testIgnore: SETTINGS, use: chromium(375, 812) },
+    { name: "desktop", testIgnore: SETTINGS, use: chromium(1280, 800) },
+    // 設定のテストは同じ利用者の表示名を書き換えるので、幅ごとに順番に実行する。
+    {
+      name: "mobile-settings",
+      testMatch: SETTINGS,
+      use: chromium(375, 812),
+    },
+    {
+      name: "desktop-settings",
+      testMatch: SETTINGS,
+      dependencies: ["mobile-settings"],
+      use: chromium(1280, 800),
+    },
   ],
   webServer: {
     // 手元のデータを消さないように、専用の場所のDBを毎回作り直す。

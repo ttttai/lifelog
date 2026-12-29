@@ -1,7 +1,6 @@
 import type { Group } from "@lifelog/contract";
 import type { ReactNode } from "react";
 import { Screen } from "../../components/screen";
-import { SavedNotice } from "./saved-notice";
 import { SettingRow } from "./setting-row";
 
 // ログアウトとメールアドレスはauthのものなので、app/から受け取る。
@@ -35,7 +34,6 @@ export function SettingsScreen({
         {logout}
         <p className="mt-1 text-xs text-sub wrap-anywhere">{email}</p>
       </div>
-      <SavedNotice path="/settings" />
     </Screen>
   );
 }
