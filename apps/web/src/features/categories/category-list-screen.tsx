@@ -34,6 +34,10 @@ type Props = {
 export function CategoryListScreen({ group, kind, onKindChange }: Props) {
   const { data } = useQuery(categoriesQuery(group.id, kind));
   const isEmpty = data?.categories.length === 0;
+  // 保存を待つ間に種類を切り替えても、失敗した理由を、その種類に戻ったときに出す。
+  const [failures, setFailures] = useState<
+    Partial<Record<CategoryKind, string>>
+  >({});
 
   return (
     <Screen className="px-5 pt-1">
@@ -58,14 +62,35 @@ export function CategoryListScreen({ group, kind, onKindChange }: Props) {
         <KindSwitch value={kind} onChange={onKindChange} />
       </div>
       {/* 前の種類の知らせや、動かしている途中の行を残さない。 */}
-      <CategoryList key={kind} group={group} kind={kind} />
+      <CategoryList
+        key={kind}
+        group={group}
+        kind={kind}
+        failure={failures[kind]}
+        onFailureChange={(failure) =>
+          setFailures((current) => ({ ...current, [kind]: failure }))
+        }
+      />
     </Screen>
   );
 }
 
-function CategoryList({ group, kind }: Omit<Props, "onKindChange">) {
+type ListProps = {
+  group: Group;
+  kind: CategoryKind;
+  /** 最後に変更を保存できなかった理由。 */
+  failure?: string;
+  onFailureChange: (failure: string | undefined) => void;
+};
+
+function CategoryList({ group, kind, failure, onFailureChange }: ListProps) {
   const query = useQuery(categoriesQuery(group.id, kind));
-  const changes = useCategoryChanges(group.id, kind, query.data?.categories);
+  const changes = useCategoryChanges(
+    group.id,
+    kind,
+    query.data?.categories,
+    onFailureChange,
+  );
   // 動かした結果などの読み上げ。
   const [message, setMessage] = useState("");
   const [focus] = useState(createRowFocus);
@@ -209,12 +234,12 @@ function CategoryList({ group, kind }: Omit<Props, "onKindChange">) {
                 className="static w-full"
               />
             )}
-            {changes.failure && (
+            {failure && (
               <p
                 role="alert"
                 className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-danger shadow-lg"
               >
-                {changes.failure}
+                {failure}
               </p>
             )}
           </div>

@@ -10,7 +10,6 @@ import {
   useMutationState,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useState } from "react";
 import { ApiError, isNotFound, requestJson } from "../../lib/api-client";
 import { checkGroup } from "../../lib/query-client";
 import { applyChange, type CategoryChange } from "./category-list";
@@ -107,9 +106,10 @@ export function useCategoryChanges(
   groupId: string,
   kind: CategoryKind,
   saved: Category[] | undefined,
+  /** 最後に保存できなかった理由が変わったとき。画面から消えた後に呼ぶこともある。 */
+  setFailure: (failure: string | undefined) => void,
 ) {
   const client = useQueryClient();
-  const [failure, setFailure] = useState<string>();
   // 保存が始まるか終わったら描き直す。
   useMutationState({ filters: pendingFilters(groupId, kind) });
   // useMutationStateの値は遅れて変わるので、操作した直後の描画でも合うように、今の分を読む。
@@ -119,8 +119,6 @@ export function useCategoryChanges(
   return {
     /** 保存を待つ間は、変更した後の一覧。 */
     categories,
-    /** 最後に保存できなかった理由。 */
-    failure,
     /** 保存できなければ、onFailureを呼ぶ。 */
     change: async (next: CategoryChange, onFailure: () => void) => {
       setFailure(undefined);
