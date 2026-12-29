@@ -230,7 +230,15 @@
                   "Artifacts": "applicationではWorkersの型Artifactsを使えません。interfaceを定義してください（docs/coding-rules.md）",
                   "Container": "applicationではWorkersの型Containerを使えません。interfaceを定義してください（docs/coding-rules.md）",
                   "ScheduledEvent": "applicationではWorkersの型ScheduledEventを使えません。interfaceを定義してください（docs/coding-rules.md）",
-                  "caches": "applicationではWorkerscachesを使えません。interfaceを定義してください（docs/coding-rules.md）"
+                  "AgentMemoryNamespace": "applicationではWorkersの型AgentMemoryNamespaceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "HostedImagesBinding": "applicationではWorkersの型HostedImagesBindingを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "RealtimeKitBinding": "applicationではWorkersの型RealtimeKitBindingを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "ToMarkdownService": "applicationではWorkersの型ToMarkdownServiceを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "WebSearch": "applicationではWorkersの型WebSearchを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "SqlStorage": "applicationではWorkersの型SqlStorageを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "HTMLRewriter": "applicationではWorkersのHTMLRewriterを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "WebSocketPair": "applicationではWorkersのWebSocketPairを使えません。interfaceを定義してください（docs/coding-rules.md）",
+                  "caches": "applicationではWorkersのcachesを使えません。interfaceを定義してください（docs/coding-rules.md）"
                 }
               }
             }

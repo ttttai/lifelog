@@ -38,7 +38,7 @@ pnpm lint:layers  # Biomeで表せないルール（scripts/）
 | `apps/api/src/modules/<機能>` | ほかの機能のフォルダ | 機能を独立して変えられるようにする | 業務ルールは`packages/domain`へ移す。組み合わせは`app.ts`や`index.ts`で行う |
 | `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` | 同上 | 共通の部品は`lib/`へ移す。組み合わせは`app/`で行う |
 
-例外は次の2つです。
+例外は次の3つです。
 
 - `apps/api/src/index.ts` は `infrastructure` を読み込めます。
 - `packages/domain` のテスト（`*.test.ts`）は `vitest` を読み込めます。
@@ -90,5 +90,5 @@ lintでは判断できないので、レビューで確認します。
 - `apps/web/src/lib/effects/` のフックが本当に必要で、理由がコメントにあること
 - lintを無効化する理由が妥当であること
 - 別のファイルの再エクスポートを経由して、依存の向きのルールをすり抜けていないこと
-- Workersに新しく増えたグローバル（型や`caches`のような値）を`application`で使っていないこと。見つけたら`biome.json`の`deniedGlobals`に追加する
+- `biome.json`の`deniedGlobals`にないWorkersのグローバル（型や`caches`のような値）を`application`で使っていないこと。以前からあるものも含む。見つけたら`deniedGlobals`に追加する
 - 機能名とファイル名が「構成」の決まりに合っていること
