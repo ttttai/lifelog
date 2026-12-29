@@ -1,4 +1,5 @@
-import type { Event } from "@lifelog/contract";
+import type { Event, LocalDate } from "@lifelog/contract";
+import { monthDayLabel, weekdayName } from "../../lib/date-label";
 
 type Period = Pick<Event, "startDate" | "endDate" | "startTime" | "endTime">;
 
@@ -24,4 +25,33 @@ export function periodLabel({
   const point = (date: string, time: string | null) =>
     time ? `${dateLabel(date)} ${time}` : dateLabel(date);
   return `${point(startDate, startTime)}〜${point(endDate, endTime)}`;
+}
+
+/** 予定の画面に出す期間。今年でなければ年も付ける。 */
+export function fullPeriodLabel(
+  { startDate, endDate, startTime, endTime }: Period,
+  today: LocalDate,
+): string {
+  const yearOf = (date: LocalDate) => date.slice(0, 4);
+  const label = (date: LocalDate) =>
+    `${monthDayLabel(date)}(${weekdayName(date)})`;
+  const withYear = (date: LocalDate) =>
+    `${Number(yearOf(date))}年${label(date)}`;
+  const sameYear = yearOf(startDate) === yearOf(endDate);
+
+  const start =
+    sameYear && yearOf(startDate) === yearOf(today)
+      ? label(startDate)
+      : withYear(startDate);
+  if (startDate === endDate) {
+    return startTime ? `${start} ${startTime}〜${endTime}` : `${start}・終日`;
+  }
+  const end = !sameYear
+    ? withYear(endDate)
+    : startDate.slice(0, 7) === endDate.slice(0, 7)
+      ? `${Number(endDate.slice(8))}日(${weekdayName(endDate)})`
+      : label(endDate);
+  return startTime
+    ? `${start} ${startTime}〜${end} ${endTime}`
+    : `${start}〜${end}・終日`;
 }

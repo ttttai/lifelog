@@ -9,13 +9,15 @@ type Props = {
   onClose: () => void;
   /** 上から順に並べる、種類ごとのまとまり。 */
   children: ReactNode;
+  footer: ReactNode;
 };
 
-export function DaySheet({ date, onClose, children }: Props) {
+export function DaySheet({ date, onClose, children, footer }: Props) {
   return (
     <Sheet
       title={`${monthDayLabel(date)}(${weekdayName(date)})`}
       onClose={onClose}
+      footer={footer}
       // Safariは押したボタンにフォーカスを移さないので、日付から探して戻す。
       onReturnFocus={() => focusDay(date)}
     >

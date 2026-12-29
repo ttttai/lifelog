@@ -1,6 +1,7 @@
 import { type Group, toYearMonth } from "@lifelog/contract";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LoadErrorNotice } from "../components/load-error";
+import { buttonVariants } from "../components/ui/button";
 import { CalendarScreen } from "../features/calendar/calendar-screen";
 import { DaySheet } from "../features/calendar/day-sheet";
 import { DayEvents } from "../features/events/day-events";
@@ -64,7 +65,20 @@ export function CalendarPage({ group }: { group: Group }) {
         onViewChange={(view) => change(() => ({ view }))}
       />
       {search.day && (
-        <DaySheet key={search.day} date={search.day} onClose={daySheet.close}>
+        <DaySheet
+          key={search.day}
+          date={search.day}
+          onClose={daySheet.close}
+          footer={
+            <Link
+              to="/events/new"
+              search={{ day: search.day }}
+              className={buttonVariants({ className: "text-[15px]" })}
+            >
+              ＋ この日に追加
+            </Link>
+          }
+        >
           <DayEvents
             date={search.day}
             events={events.data?.events}

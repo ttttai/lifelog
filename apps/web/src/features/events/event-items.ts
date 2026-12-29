@@ -57,6 +57,12 @@ const toneOf = (event: Event, members: Group["members"]): Tone => {
   return owner ? tones[owner.color] : "everyone";
 };
 
+/** 誰の予定か。まだ読み直していない相手の名前はわからないので、省略する。 */
+export const eventOwner = (event: Event, members: Group["members"]) => ({
+  tone: toneOf(event, members),
+  name: event.memberId === null ? "全員" : ownerOf(event, members)?.displayName,
+});
+
 /** 予定の1回分を、カレンダーに出す1件にする。memberを省略すると全体。 */
 export function eventItems(
   events: Event[],
@@ -82,15 +88,17 @@ export function dayEvents(
 ) {
   return occurrencesOf(events, member, date, date)
     .sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0))
-    .map(({ event, startDate, endDate, key }) => ({
-      key,
-      title: event.title,
-      tone: toneOf(event, members),
-      when: periodLabel({ ...event, startDate, endDate }),
-      // まだ読み直していない相手の名前はわからないので、出さない。
-      owner:
-        event.memberId === null ? "全員" : ownerOf(event, members)?.displayName,
-    }));
+    .map(({ event, startDate, endDate, key }) => {
+      const { tone, name } = eventOwner(event, members);
+      return {
+        key,
+        eventId: event.id,
+        title: event.title,
+        tone,
+        when: periodLabel({ ...event, startDate, endDate }),
+        owner: name,
+      };
+    });
 }
 
 /** 表示中の月に1日でも重なる件数。 */
