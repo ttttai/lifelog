@@ -51,6 +51,8 @@ export function NameFormScreen<Body extends Record<string, string>>({
         ME_QUERY_KEY,
         (me) => me && { ...me, group },
       );
+      // 続けて保存すると応答の順が入れ替わることがあるので、最後に読み直してそろえる。
+      void queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
     },
     onError: (failure) => {
       if (!(failure instanceof ApiError)) return;
