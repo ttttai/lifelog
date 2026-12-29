@@ -1,0 +1,54 @@
+import { vi } from "vitest";
+
+type Handler = (body: unknown) => Response | Promise<Response>;
+
+export const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status });
+
+export const apiError = (code: string, status: number) =>
+  json({ error: { code } }, status);
+
+export const offline: Handler = () => {
+  throw new TypeError("Failed to fetch");
+};
+
+// キーは「GET /api/me」の形。
+export function stubApi(routes: Record<string, Handler>) {
+  const fetch = vi.fn(async (path: string, init: RequestInit) => {
+    const key = `${init.method} ${path}`;
+    const handler = routes[key];
+    if (!handler) {
+      throw new Error(`想定外のリクエストです: ${key}`);
+    }
+    return handler(init.body ? JSON.parse(init.body as string) : undefined);
+  });
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+
+// 仮ログインのAPIを、ログインしている人を覚える形で真似る。
+export function stubSession(email?: string) {
+  const session = { email };
+  const me = () =>
+    json({ user: { id: `id-${session.email}`, email: session.email } });
+  const routes: Record<string, Handler> = {
+    "GET /api/me": () =>
+      session.email ? me() : apiError("unauthenticated", 401),
+    "GET /api/local-login/users": () =>
+      json({
+        users: [
+          { email: "user1@example.com", label: "開発用1" },
+          { email: "user2@example.com", label: "開発用2" },
+        ],
+      }),
+    "POST /api/local-login": (body) => {
+      session.email = (body as { email: string }).email;
+      return me();
+    },
+    "DELETE /api/local-login": () => {
+      session.email = undefined;
+      return new Response(null, { status: 204 });
+    },
+  };
+  return { session, routes, fetch: stubApi(routes) };
+}

@@ -6,3 +6,8 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+// ルーターが画面の切り替えで呼ぶが、jsdomにはない。
+if (typeof window !== "undefined") {
+  window.scrollTo = () => {};
+}

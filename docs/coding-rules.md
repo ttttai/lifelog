@@ -10,6 +10,8 @@ APIは機能ごとにフォルダを分け、その中を3層にします。
 
 複数の機能が使うコードは `apps/api/src/shared/` に置き、中を同じ3層に分けます。
 
+画面の共通の部品は `apps/web/src/components/` に置きます（`ui/` はshadcn/uiの書き方の部品）。`features` から読み込めます。
+
 割り勘の計算などの業務ルールは `packages/domain` に置きます。
 
 家計簿の機能名は `account-book` とします。ファイル名は `create-expense.ts` のように、何をするかがわかる名前にします。
@@ -41,7 +43,7 @@ pnpm lint:layers  # Biomeで表せないルール（scripts/）
 | `apps/api`の外 | `apps/api/src`の`infrastructure` | 実装はAPIの中だけで使う | 共有する形は`packages/contract`に置く |
 | `apps/api/src/modules/<機能>` | ほかの機能のフォルダ | 機能を独立して変えられるようにする | 業務ルールは`packages/domain`へ移す。組み合わせは`app.ts`や`index.ts`で行う |
 | `apps/api/src/shared` | `apps/api/src/modules` | 共通コードを経由して、機能どうしがつながってしまう | 機能に必要なものは引数で受け取る |
-| `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` | 同上 | 共通の部品は`lib/`へ移す。組み合わせは`app/`で行う |
+| `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` | 同上 | 共通の部品は`components/`か`lib/`へ移す。組み合わせは`app/`で行う |
 
 `apps/api/src/modules/` のファイルは、`<機能>/presentation`、`<機能>/application`、`<機能>/infrastructure` のどれかに置きます。`apps/api/src/shared/` のファイルは、`shared/presentation`、`shared/application`、`shared/infrastructure` のどれかに置きます。ほかの場所にはどの層のルールもかからないため、エラーにします。
 
