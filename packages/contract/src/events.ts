@@ -113,7 +113,12 @@ const queryDate = (name: string) => {
 
 export const eventsQuerySchema = z
   .object({ from: queryDate("開始日"), to: queryDate("終了日") })
-  .refine(({ from, to }) => isEventRange(from, to), {
-    path: ["to"],
-    error: `期間は開始日から${EVENT_RANGE_MAX_DAYS}日以内で指定してください`,
-  });
+  .refine(
+    // 日付そのものの誤りは、それぞれの項目で知らせる。
+    ({ from, to }) =>
+      !isLocalDate(from) || !isLocalDate(to) || isEventRange(from, to),
+    {
+      path: ["to"],
+      error: `期間は開始日から${EVENT_RANGE_MAX_DAYS}日以内で指定してください`,
+    },
+  );
