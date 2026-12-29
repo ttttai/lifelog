@@ -13,8 +13,8 @@ const texts = (amount: number) =>
   amounts(amount).flatMap((line) =>
     [...line.querySelectorAll("span")].map(({ textContent }) => textContent),
   );
-const size = (amount: number) =>
-  /text-\[[^\]]+\]/.exec(amounts(amount)[0]?.innerHTML ?? "")?.[0];
+const size = (expense: number, income = 0) =>
+  /text-\[[^\]]+\]/.exec(amounts(expense, income)[0]?.innerHTML ?? "")?.[0];
 
 test("支出の下に、「+」を付けた収入を出し、0円のものは出さない", () => {
   expect(amounts(2380, 520_000).map((line) => line.textContent)).toEqual([
@@ -26,19 +26,35 @@ test("支出の下に、「+」を付けた収入を出し、0円のものは出
 });
 
 test("文字数が増えるごとに、3段階で字を小さくする", () => {
-  const steps = [98_000, 142_000, 1_234_567].map(size);
+  const income = (amount: number) => size(0, amount);
+  const steps = [size(98_000), size(142_000), income(142_000)];
 
   expect(new Set(steps).size).toBe(3);
   expect(size(980)).toBe(steps[0]);
-  expect(size(9_999_999)).toBe(steps[2]);
+  expect(size(88_880_000)).toBe(steps[0]);
+  expect(size(288_880_000)).toBe(steps[1]);
+  expect(income(288_880_000)).toBe(steps[2]);
+});
+
+test("収入だけの日は、2行入らない高さでも収入を出す", () => {
+  const isHidden = (line?: HTMLElement) =>
+    line?.classList.contains("single:hidden");
+
+  expect(amounts(2380, 520_000).map(isHidden)).toEqual([false, true]);
+  expect(amounts(0, 520_000).map(isHidden)).toEqual([false]);
 });
 
 test.each([
-  [10_000_000, "1,000万", "10,000,000"],
+  [1_000_000, "100万", "1,000,000"],
+  [9_999_999, "999万", "9,999,999"],
   [99_999_999, "9,999万", "99,999,999"],
   [123_456_789, "12,345万", "123,456,789"],
 ])("狭い画面では万円未満を切り捨てる: %i", (amount, narrow, wide) => {
   expect(texts(amount)).toEqual([narrow, wide]);
+});
+
+test("狭い画面でも、100万円未満は正確に出す", () => {
+  expect(texts(999_999)).toEqual(["999,999"]);
 });
 
 test("広い画面にも入らなければ、どちらでも万円未満を切り捨てる", () => {

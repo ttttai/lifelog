@@ -176,7 +176,7 @@ test("ダブルクリックでは1件だけを完了にし、知らせが重な�
   const [first, second, third] = drafts.map(({ title }) => title);
   if (!first || !second || !third) throw new Error("Todoがありません");
 
-  await checkbox(page, first).dblclick();
+  await untilSaved(page, () => checkbox(page, first).dblclick());
   await expect(page.getByText(`「${first}」を完了にしました`)).toBeVisible();
   await expect(checkbox(page, second)).not.toBeChecked();
 
