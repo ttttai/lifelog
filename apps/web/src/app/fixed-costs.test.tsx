@@ -756,7 +756,7 @@ test.each(["保存", "終了"])(
       await user.click(button("終了する"));
     }
     const dialog = await screen.findByRole("alertdialog", {
-      name: "ほかの人が先に変更しました",
+      name: "この記録は、先に変更されています",
     });
     await user.click(
       within(dialog).getByRole("button", { name: "編集に戻る" }),

@@ -10,6 +10,7 @@ import { CancelButton, SaveButton } from "../../components/form-header";
 import { Screen } from "../../components/screen";
 import { SubHeader } from "../../components/sub-header";
 import type { CategoryPickerSlot } from "../../lib/category-choice";
+import { newId } from "../../lib/new-id";
 import { FixedCostForm } from "./fixed-cost-form";
 import { newContent } from "./fixed-cost-form-values";
 import { useCreateFixedCost } from "./use-fixed-cost-mutations";
@@ -37,7 +38,7 @@ export function AddFixedCostScreen({
   const formId = useId();
   const create = useCreateFixedCost(group.id);
   // 応答が届かずに保存し直しても、同じ固定費になる。
-  const [id] = useState(() => crypto.randomUUID());
+  const [id] = useState(newId);
 
   return (
     <Screen className="px-5 pt-1">

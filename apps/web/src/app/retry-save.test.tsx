@@ -41,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -186,6 +187,25 @@ test.each(KINDS)(
 );
 
 test.each(KINDS)(
+  "httpで開いてrandomUUIDがなくても、追加できる: $name",
+  async ({ path, title, fill }) => {
+    const { crypto } = globalThis;
+    vi.stubGlobal("crypto", {
+      getRandomValues: (bytes: Uint8Array<ArrayBuffer>) =>
+        crypto.getRandomValues(bytes),
+    });
+    const { user, sent } = renderAt(path);
+    await heading(title);
+    await fill(user);
+    await save(user);
+    await left();
+
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0].id).toMatch(UUID);
+  },
+);
+
+test.each(KINDS)(
   "保存した後に、もう一度追加を開くと、idが変わる: $name",
   async ({ path, title, fill }) => {
     const ids: string[] = [];
@@ -211,7 +231,7 @@ test.each(KINDS)(
 );
 
 test.each(KINDS)(
-  "ほかの人が先に変えていたら、そう伝えて、入力は消さない: $name",
+  "もう保存されていて内容が違えば、そう伝えて、入力は消さない: $name",
   async ({ path, title, main, fill, value }) => {
     const { user, answerAll } = renderAt(path);
     await heading(title);
@@ -221,7 +241,7 @@ test.each(KINDS)(
     await save(user);
 
     expect(await alertText()).toBe(
-      "この記録は、もう保存されていて、ほかの人が変更しました",
+      "この記録は、もう保存されていて、いまの入力とは内容が違います。キャンセルして、保存された内容を確かめてください",
     );
     expect(field(main)).toHaveValue(value);
   },
