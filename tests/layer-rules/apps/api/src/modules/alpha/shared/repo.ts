@@ -1,2 +1,2 @@
-// @expect lint/style/noRestrictedImports layer-rules/module-layer-folder
+// @expect lint/style/noRestrictedImports layer-rules/layer-folder
 export * from "../infrastructure/repo";
