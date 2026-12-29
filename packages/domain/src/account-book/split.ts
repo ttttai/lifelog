@@ -77,6 +77,19 @@ export function splitAmount({
   }
 }
 
+/**
+ * 2人で分けて、片方の負担額をtypedにしたときの、もう片方の負担額。
+ * typedが負担額として正しくないか、amountを超えていればundefined。
+ */
+export function remainingShare(
+  amount: number,
+  typed: number,
+): number | undefined {
+  return Number.isInteger(typed) && typed >= 0 && typed <= amount
+    ? amount - typed
+    : undefined;
+}
+
 /** 保存した分け方と負担額を、splitAmountに渡せる形に戻す。 */
 export function splitFrom(method: SplitMethod, shares: Share[]): Split {
   switch (method) {

@@ -753,6 +753,7 @@ test("読み込めなければ、もう一度試せる", async () => {
   expect(await screen.findByLabelText("金額")).toHaveValue("5,000");
 });
 
+// 画面を開くたびに、自分の情報も読み直す。それをやめると、分け方が出ず、保存もできなくなる。
 test("参加したばかりの相手の負担があれば、グループを読み直して分け方を出す", async () => {
   const halved = sampleExpense({
     ...dinner,

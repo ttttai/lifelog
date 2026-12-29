@@ -3,6 +3,10 @@ import { TextField } from "../../components/text-field";
 import { cn } from "../../lib/cn";
 import { useYenInput } from "./use-yen-input";
 
+// 標準の大きさでは30px。文字を大きくしても8桁が収まるように、画面の幅で抑える。
+// 記号と数字がずれないように、高さと余白は文字の大きさに合わせる。
+const sizeClass = "h-[calc(58em/30)] pb-[0.4em] text-[min(1.875rem,9.4vw)]";
+
 type Props = {
   kind: TransactionKind;
   value: string;
@@ -24,7 +28,8 @@ export function AmountField({ kind, value, error, readOnly, onChange }: Props) {
         readOnly={readOnly}
         error={error}
         className={cn(
-          "h-[58px] pt-0 pb-3 pl-7 text-[30px] placeholder:text-faint",
+          sizeClass,
+          "block pt-0 pl-[calc(28em/30)] placeholder:text-faint",
           color,
         )}
         {...useYenInput(onChange)}
@@ -33,7 +38,8 @@ export function AmountField({ kind, value, error, readOnly, onChange }: Props) {
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute top-4 left-0 flex h-[58px] items-center pb-3 text-[30px] font-bold",
+          "pointer-events-none absolute top-4 left-0 flex items-center font-bold",
+          sizeClass,
           color,
         )}
       >
