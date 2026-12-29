@@ -526,6 +526,7 @@ test("締切日の月の予定から選び、選ぶと押した行に戻る", as
     name: "紐づく予定: 友人とランチ",
   });
   await waitFor(() => expect(row).toHaveFocus());
+  await pickerClosed();
 
   await user.click(row);
   expect(
@@ -546,6 +547,7 @@ test("締切日がなければ選んである予定の月、それもなけれ�
   await waitFor(() => expect(pickerMonth(picker)).toBe("2027年2月"));
 
   await user.click(within(picker).getByText("なし"));
+  await pickerClosed();
   await user.click(
     await screen.findByRole("button", { name: "紐づく予定: なし" }),
   );
@@ -626,8 +628,16 @@ const openPicker = async (user: ReturnType<typeof renderAt>["user"]) => {
   await within(picker).findByText("ヨガ");
   return picker;
 };
-const pickerClosed = () =>
-  waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+/**
+ * jsdomではどこを押しても同じ場所になるので、閉じた直後の操作がダブルタップとして
+ * 扱われないように、間を空ける。
+ */
+const pickerClosed = async () => {
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  await act(() => vi.advanceTimersByTimeAsync(450));
+};
 
 test("選ぶ画面でブラウザの「戻る」を押すと、選ぶ画面だけが閉じて入力は残る", async () => {
   const { user } = renderAt("/todos");
@@ -857,6 +867,7 @@ test("選んだ予定を相手が消していたら、そのそばに理由を�
     name: "紐づく予定: なし",
   });
   expect(cleared).not.toHaveAccessibleDescription();
+  await pickerClosed();
   await user.click(save());
   await heading("Todo");
   expect(todos.get("packing")).toMatchObject({

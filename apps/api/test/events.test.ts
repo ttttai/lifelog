@@ -452,6 +452,17 @@ test("メンバーとカテゴリの両方が正しくなければ、両方の�
   ]);
 });
 
+test("メンバーだけが正しくなければ、付いたままの非表示のカテゴリは理由にしない", async () => {
+  const trip = await createCategory({ name: "旅行", color: "sky" });
+  const created = await create({ categoryId: trip.id });
+  await setHidden(trip, true);
+
+  const res = await put(created, { memberId: "none" });
+  expect(res.status).toBe(400);
+  const { error } = await res.json<{ error: { fields: { path: string }[] } }>();
+  expect(error.fields.map(({ path }) => path)).toEqual(["memberId"]);
+});
+
 test("誤った項目をすべて返し、何も保存しない", async () => {
   const res = await post({ title: " ", endDate: "2027-01-09" });
 
