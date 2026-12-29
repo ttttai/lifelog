@@ -15,6 +15,7 @@ export type CreateInvitationResponse = z.infer<
 export const previewInvitationRequestSchema = z.object({ token: z.string() });
 
 export const previewInvitationResponseSchema = z.object({
+  groupId: z.string(),
   groupName: z.string(),
   inviterName: z.string(),
 });

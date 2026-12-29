@@ -291,7 +291,11 @@ describe("招待されたリンクを開く", () => {
   const PATH = `/invite/${TOKEN}`;
   const PREVIEW = "POST /api/invitations/preview";
   const ACCEPT = "POST /api/invitations/accept";
-  const found = { groupName: "ふたりの家", inviterName: "たろう" };
+  const found = {
+    groupId: "g1",
+    groupName: "ふたりの家",
+    inviterName: "たろう",
+  };
   const displayName = () => screen.getByLabelText("あなたの表示名");
 
   async function openInvitation() {
@@ -363,7 +367,8 @@ describe("招待されたリンクを開く", () => {
       const { session, routes, user } = await openInvitation();
       const me = routes["GET /api/me"] as NonNullable<(typeof routes)[string]>;
       routes[ACCEPT] = () => {
-        session.group = joinedGroup;
+        // 確認した後に名前が変わっていても、同じグループとわかる。
+        session.group = { ...joinedGroup, name: "新しい家" };
         if (meLost) routes["GET /api/me"] = offline;
         throw new TypeError("Failed to fetch");
       };
@@ -377,7 +382,7 @@ describe("招待されたリンクを開く", () => {
         await user.click(button("参加する"));
       }
 
-      expect(await heading("ふたりの家")).toBeVisible();
+      expect(await heading("新しい家")).toBeVisible();
       expect(window.location.pathname).toBe("/");
       expect(window.history.length).toBe(length);
     },
@@ -386,7 +391,7 @@ describe("招待されたリンクを開く", () => {
   test("別のグループに入っていたら、カレンダーに移さず理由を出す", async () => {
     const { session, routes, user } = await openInvitation();
     routes[ACCEPT] = () => {
-      session.group = { ...joinedGroup, name: "別の家" };
+      session.group = { ...joinedGroup, id: "g2" };
       return apiError("already_in_group", 409);
     };
     await user.type(displayName(), "はなこ");

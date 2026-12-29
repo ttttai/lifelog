@@ -10,6 +10,7 @@ export interface InvitationRepository {
   find(tokenHash: string): Promise<
     | (InvitationState & {
         groupName: string;
+        groupId: string;
         inviterName: string;
         memberCount: number;
       })
