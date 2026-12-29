@@ -1,13 +1,16 @@
 import type { Group, LocalDate, YearMonth } from "@lifelog/contract";
 import type { ReactNode } from "react";
 import { MemberSwitch } from "../../components/member-switch";
+import { MonthHeading } from "../../components/month-heading";
+import { MonthSummary, type MonthTotals } from "../../components/month-summary";
 import { cn } from "../../lib/cn";
+import {
+  type ChangeMonth,
+  useMonthNavigation,
+} from "../../lib/use-month-navigation";
 import type { CalendarItem } from "./calendar-item";
 import { type DayTotals, MonthCalendar } from "./month-calendar";
-import { MonthHeading } from "./month-heading";
-import { MonthSummary, type MonthTotals } from "./month-summary";
 import { useSwipe } from "./swipe";
-import { type ChangeMonth, useMonthNavigation } from "./use-month-navigation";
 import { type CalendarView, ViewSwitch } from "./view-switch";
 
 type Props = {

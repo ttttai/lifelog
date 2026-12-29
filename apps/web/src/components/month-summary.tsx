@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { cn } from "../../lib/cn";
-import { formatSignedYen, formatYen } from "../../lib/yen";
+import { cn } from "../lib/cn";
+import { formatSignedYen, formatYen } from "../lib/yen";
 
 export type MonthTotals = { expense: number; income: number; balance: number };
 

@@ -711,6 +711,8 @@ test.describe("Todo", () => {
       await page.goto(`/?month=${month}&day=${date}`);
       const rows = sheet(page).getByRole("listitem");
       await expect(rows).toHaveCount(5);
+      // 残りを読み終えて文が消えると、シートが低くなり、行が動く。
+      await expect(sheet(page).getByText("読み込み中…")).toBeHidden();
       await settled(page);
       const positions = () =>
         rows.evaluateAll((items) =>

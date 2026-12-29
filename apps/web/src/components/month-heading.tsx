@@ -1,6 +1,6 @@
 import type { YearMonth } from "@lifelog/contract";
-import { MonthArrow, monthButtonClass } from "../../components/month-arrow";
-import { monthLabel } from "../../lib/date-label";
+import { monthLabel } from "../lib/date-label";
+import { MonthArrow, monthButtonClass } from "./month-arrow";
 
 type Props = {
   month: YearMonth;
