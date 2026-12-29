@@ -1,9 +1,9 @@
 import type { Group } from "@lifelog/contract";
 import { CategoryPicker } from "../features/categories/category-picker";
-import type { CategoryPickerSlot } from "../features/events/event-form";
+import type { CategoryPickerSlot } from "../lib/category-choice";
 import { useFormSheet } from "./use-form-sheet";
 
-/** 予定のフォームで、カテゴリを選ぶ画面。その場で足すこともできる。 */
+/** フォームで、カテゴリを選ぶ画面。その場で足すこともできる。 */
 export function useCategoryPicker(group: Group): CategoryPickerSlot {
   const sheet = useFormSheet();
   const adding = sheet.name === "newCategory";
@@ -15,7 +15,6 @@ export function useCategoryPicker(group: Group): CategoryPickerSlot {
     render: (props) => (
       <CategoryPicker
         group={group}
-        kind="event"
         adding={adding}
         onAdd={() => sheet.open("newCategory")}
         onBack={sheet.back}

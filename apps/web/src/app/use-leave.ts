@@ -1,14 +1,18 @@
 import type { LocalDate } from "@lifelog/contract";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useRef } from "react";
+import type { CalendarView } from "../features/calendar/view-switch";
 import { useToday } from "../lib/use-today";
 import { calendarMonth } from "./calendar-search";
 
 /**
  * 開く前の画面に戻る。URLを直接開いていたら、homeに移る。
- * 日付を渡すと、そのときのカレンダーはその月になる。
+ * viewを渡すと、そのときのカレンダーはその内容になる。日付を渡すと、その月になる。
  */
-export function useLeave(home: "/" | "/todos" | "/settings/categories" = "/") {
+export function useLeave(
+  home: "/" | "/todos" | "/settings/categories" = "/",
+  view?: CalendarView,
+) {
   const router = useRouter();
   const navigate = useNavigate();
   const today = useToday();
@@ -26,7 +30,9 @@ export function useLeave(home: "/" | "/todos" | "/settings/categories" = "/") {
         ...current,
         // 追加の画面に最初に入れておいたものを、次の追加に引き継がない。
         event: undefined,
+        ...(home === "/" && { kind: undefined }),
         ...(home === "/todos" && { day: undefined }),
+        ...(view && { view }),
         ...(date && { month: calendarMonth(date, today) }),
       }),
       replace: true,

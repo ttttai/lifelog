@@ -11,6 +11,7 @@ import { AppShell } from "./app-shell";
 import {
   type CalendarSearch,
   validateAddSearch,
+  validateAddTransactionSearch,
   validateCalendarSearch,
   validateDaySearch,
 } from "./calendar-search";
@@ -31,6 +32,7 @@ import {
 import { AddTodo, EditTodo } from "./todo-routes";
 import { validateTodoSearch } from "./todo-search";
 import { Todos } from "./todos-page";
+import { AddTransaction, EditTransaction } from "./transaction-routes";
 
 const rootRoute = createRootRoute({
   // 表示中の月、メンバー、内容は、どの画面に移っても引き継ぐ。
@@ -91,6 +93,19 @@ const editTodoRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/todos/$todoId/edit",
   component: EditTodo,
+  staticData: subPage,
+});
+const addTransactionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/transactions/new",
+  validateSearch: validateAddTransactionSearch,
+  component: AddTransaction,
+  staticData: subPage,
+});
+const editTransactionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/transactions/$transactionId/edit",
+  component: EditTransaction,
   staticData: subPage,
 });
 const invitePartnerRoute = createRoute({
@@ -164,6 +179,8 @@ export function createAppRouter() {
       todosRoute,
       addTodoRoute,
       editTodoRoute,
+      addTransactionRoute,
+      editTransactionRoute,
       invitePartnerRoute,
       invitationRoute,
       settingsRoute.addChildren([
