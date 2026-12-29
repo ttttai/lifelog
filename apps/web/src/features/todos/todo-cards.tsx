@@ -59,7 +59,6 @@ export function TodoCards({
             >
               {todo.title}
             </p>
-            {/* 灰色の背景では、text-subだと読みにくい。 */}
             <p className="mt-0.5 text-[11px]/4 text-ink/70 wrap-anywhere">
               {details(todo).filter(Boolean).join("・")}
             </p>

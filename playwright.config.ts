@@ -35,6 +35,8 @@ const webkit = (
 const webkitCalendar = webkit("webkit", [
   "**/calendar.spec.ts",
   "**/day-sheet.spec.ts",
+  "**/calendar-keyboard.spec.ts",
+  "**/segmented-control.spec.ts",
 ]);
 const webkitSwitches = webkit("webkit-switches", SWITCHES, ["switches"]);
 

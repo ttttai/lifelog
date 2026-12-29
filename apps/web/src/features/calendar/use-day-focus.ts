@@ -4,20 +4,38 @@ import {
   toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
-import { type KeyboardEvent, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, useState } from "react";
 import { dateByKey } from "./date-by-key";
 
 // Tabで止まるマスが変わるときに、フォーカスも新しいマスへ移す。マスが表から消えるときも、
 // 消える前に確かめて、同じ描き直しの中で移すので、フォーカスはなくならない。
-function createStopRef() {
+function createStop() {
   let hadFocus = false;
-  return (button: HTMLButtonElement) => {
-    if (hadFocus) button.focus({ preventScroll: true });
-    return () => {
-      hadFocus = button === document.activeElement;
-    };
+  let moving = false;
+  return {
+    /** ここからフォーカスを移している間か。 */
+    isMoving: () => moving,
+    ref(button: HTMLButtonElement) {
+      if (hadFocus) {
+        moving = true;
+        button.focus({ preventScroll: true });
+        moving = false;
+      }
+      return () => {
+        hadFocus = button === document.activeElement;
+      };
+    },
   };
 }
+
+type Focus = {
+  /** 最後に選んだ日。 */
+  last?: LocalDate;
+  /** キーで移る先の日。その月が出るまでは、今のマスにフォーカスを置いたままにする。 */
+  next?: LocalDate;
+  /** 表の中にフォーカスがあるか。 */
+  inside: boolean;
+};
 
 type Props = {
   month: YearMonth;
@@ -33,21 +51,30 @@ export function useDayFocus({
   onMonthChange,
   onDayPress,
 }: Props) {
-  // nextは、移る先の日。その月が出るまでは、今のマスにフォーカスを置いたままにする。
-  const [{ last, next }, setFocus] = useState<{
-    last?: LocalDate;
-    next?: LocalDate;
-  }>({});
-  const [stopRef] = useState(createStopRef);
+  const [{ last, next, inside }, setFocus] = useState<Focus>({ inside: false });
+  const [stopHolder] = useState(createStop);
   const dates = monthGrid(month);
+  const inMonth = (date: LocalDate) => toYearMonth(date) === month;
+  // 前後の月の日で止まるのは、そこにフォーカスがある間だけにする。
+  const canStop = (date?: LocalDate) =>
+    date && (inside ? dates.includes(date) : inMonth(date));
   const stop =
-    [next, last, today].find((date) => date && dates.includes(date)) ??
-    `${month}-01`;
+    [next, last].find(canStop) ?? (inMonth(today) ? today : `${month}-01`);
 
   return {
     stop,
-    stopRef,
-    onDayFocus: (date: LocalDate) => setFocus({ last: date }),
+    stopRef: stopHolder.ref,
+    onDayFocus(date: LocalDate) {
+      // スワイプなどで月が変わって移った日は、利用者が選んだ日ではない。
+      const chosen = !stopHolder.isMoving() || date === next;
+      setFocus({ last: chosen ? date : last, inside: true });
+    },
+    onBlur({ currentTarget, relatedTarget }: FocusEvent) {
+      // ほかのウインドウに移っただけなら、フォーカスのある要素は変わらない。
+      const target = relatedTarget ?? document.activeElement;
+      if (currentTarget.contains(target)) return;
+      setFocus({ last, next, inside: false });
+    },
     onKeyDown(event: KeyboardEvent) {
       const { key, altKey, ctrlKey, metaKey, shiftKey } = event;
       // 「戻る」などの、ブラウザのショートカットを残す。
@@ -62,7 +89,7 @@ export function useDayFocus({
       const date = dateByKey(key, next ?? stop);
       if (!date) return;
       event.preventDefault();
-      setFocus({ last, next: date });
+      setFocus({ last, next: date, inside: true });
       if (key.startsWith("Page") || !dates.includes(date)) {
         onMonthChange(toYearMonth(date));
       }
