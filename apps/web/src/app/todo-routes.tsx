@@ -15,7 +15,7 @@ export const AddTodo = withGroup(function AddTodo({ group }) {
   const { day, event: eventId, member } = useSearch({ from: "/todos/new" });
   const today = useToday();
   const draft = useAddDraft(group, member);
-  const { ids, takeId } = useAddIds("todo");
+  const { ids, dropDraft } = useAddIds();
   const eventPicker = useEventPicker(group);
   const leave = useLeave("/todos");
   // 予定の画面から来たら、その予定に紐づける。
@@ -50,7 +50,8 @@ export const AddTodo = withGroup(function AddTodo({ group }) {
         <AddKindSwitch kind="todo" ids={ids} {...current} />
       )}
       eventPicker={eventPicker}
-      takeId={takeId}
+      recordId={ids.todo}
+      onCreated={dropDraft}
       onCancel={leave}
       onSaved={leave}
     />

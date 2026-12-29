@@ -303,6 +303,114 @@ test("切り替えて戻してから保存し、「進む」で開き直して�
   expect(sent()[1].id).not.toBe(sent()[0].id);
 });
 
+/** カレンダーから追加を開き、予定名を入れて、支出を経てTodoに切り替える。 */
+async function openAndSwitch(user: User) {
+  // 幅で出し分けるので、文書には2つある。
+  const [add] = await screen.findAllByRole("link", { name: "追加" });
+  if (!add) throw new Error("追加がありません");
+  await user.click(add);
+  await heading("追加");
+  await user.type(field("予定名"), "旅行");
+  await switchTo(user, "支出");
+  await switchTo(user, "Todo");
+  expect(field("タイトル")).toHaveValue("旅行");
+}
+const move = async (count: number) => {
+  await act(async () => window.history.go(count));
+};
+const leaveAndReturn = async (count: number) => {
+  await move(-count);
+  await left();
+  await move(count);
+};
+
+test("切り替えて保存に失敗した後、「戻る」「進む」で開き直しても、入力と同じidが残り、保存すると両方なくなる", async () => {
+  const { user, answerAll, recover, sent } = renderAt("/");
+  await openAndSwitch(user);
+  answerAll(offline);
+  await save(user);
+  await screen.findByRole("alert");
+
+  await leaveAndReturn(1);
+  await heading("追加");
+  expect(field("タイトル")).toHaveValue("旅行");
+  recover();
+  await save(user);
+  await left();
+  expect(sent()).toHaveLength(2);
+  expect(sent()[1].id).toBe(sent()[0].id);
+
+  await move(1);
+  await heading("追加");
+  expect(field("タイトル")).toHaveValue("");
+  await user.type(field("タイトル"), "別の用事");
+  await save(user);
+  await left();
+  expect(sent()).toHaveLength(3);
+  expect(sent()[2].id).not.toBe(sent()[0].id);
+});
+
+test("選ぶ画面を開いた履歴に戻っても、入力と同じidが残り、保存すると両方なくなる", async () => {
+  const { user, answerAll, recover, sent } = renderAt("/");
+  await openAndSwitch(user);
+  answerAll(offline);
+  await save(user);
+  await screen.findByRole("alert");
+  const sheet = () => screen.findByRole("dialog");
+  const closeSheet = async () => {
+    await sheet();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  };
+  await user.click(screen.getByRole("button", { name: /^紐づく予定: / }));
+  await sheet();
+
+  // フォームを通らずに、選ぶ画面を開いた履歴へ直接移る。
+  await leaveAndReturn(2);
+  await closeSheet();
+  expect(field("タイトル")).toHaveValue("旅行");
+  recover();
+  await save(user);
+  await left();
+  expect(sent()).toHaveLength(2);
+  expect(sent()[1].id).toBe(sent()[0].id);
+
+  await move(2);
+  await closeSheet();
+  expect(field("タイトル")).toHaveValue("");
+  await user.type(field("タイトル"), "別の用事");
+  await save(user);
+  await left();
+  expect(sent()[2].id).not.toBe(sent()[0].id);
+});
+
+test("保存の途中で「戻る」で離れても、保存できていれば、「進む」で前の入力とidは出ない", async () => {
+  const { user, answerAll, recover, works, sent } = renderAt("/");
+  await openAndSwitch(user);
+  let answer = () => {};
+  answerAll(
+    (body) =>
+      new Promise<Response>((resolve) => {
+        answer = () =>
+          resolve(works[`POST ${GROUP}/todos`]?.(body) ?? new Response());
+      }),
+  );
+  await save(user);
+  await waitFor(() => expect(sent()).toHaveLength(1));
+  await move(-1);
+  await left();
+  await act(async () => answer());
+  recover();
+
+  await move(1);
+  await heading("追加");
+  expect(field("タイトル")).toHaveValue("");
+  await user.type(field("タイトル"), "別の用事");
+  await save(user);
+  await left();
+  expect(sent()[1].id).not.toBe(sent()[0].id);
+});
+
 test("固定費の保存のやり直しで、読み込んだ一覧にもうあっても、2つは出ない", async () => {
   const { user, routes, works, recover } = renderAt(
     "/account-book?tab=fixed-costs",
