@@ -1,1 +1,21 @@
 @import "tailwindcss";
+
+@theme {
+  --color-ink: #1f2937;
+  --color-sub: #6b7280;
+  --color-faint: #9ca3af;
+  --color-line: #e5e7eb;
+  --color-surface: #f3f4f6;
+  --color-link: #2563eb;
+  --color-danger: #dc2626;
+  /* 外部のフォントは読み込まない。 */
+  --font-sans:
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    color: var(--color-ink);
+  }
+}

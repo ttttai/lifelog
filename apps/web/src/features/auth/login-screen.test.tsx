@@ -1,0 +1,75 @@
+import { focusManager } from "@tanstack/react-query";
+import { act, screen, waitFor } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { apiError, offline, stubSession } from "../../test-api";
+import { renderWithQuery } from "../../test-render";
+import { LoginScreen } from "./login-screen";
+
+const findLoginButton = () =>
+  screen.findByRole("button", { name: /user1@example\.com/ });
+
+test("仮ログインが使えないときは「ログインが必要です」と出る", async () => {
+  const { routes } = stubSession();
+  routes["GET /api/local-login/users"] = () => apiError("not_found", 404);
+  renderWithQuery(<LoginScreen />);
+  expect(await screen.findByText("ログインが必要です")).toBeVisible();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+test("利用者の一覧を読めないときは、もう一度試せる", async () => {
+  const { routes } = stubSession();
+  const users = routes["GET /api/local-login/users"] ?? offline;
+  routes["GET /api/local-login/users"] = offline;
+  const { user } = renderWithQuery(<LoginScreen />);
+  const retry = await screen.findByRole("button", { name: "もう一度試す" });
+
+  routes["GET /api/local-login/users"] = users;
+  await user.click(retry);
+
+  expect(await findLoginButton()).toBeVisible();
+});
+
+test("ログインに失敗したら伝えて、もう一度選べる", async () => {
+  const { routes } = stubSession();
+  routes["POST /api/local-login"] = offline;
+  const { user } = renderWithQuery(<LoginScreen />);
+
+  await user.click(await findLoginButton());
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "ログインできませんでした",
+  );
+  expect(await findLoginButton()).toBeEnabled();
+});
+
+test("ログインしている間はボタンを押せない", async () => {
+  const { routes } = stubSession();
+  routes["POST /api/local-login"] = () => new Promise(() => {});
+  const { user } = renderWithQuery(<LoginScreen />);
+
+  await user.click(await findLoginButton());
+
+  for (const button of screen.getAllByRole("button")) {
+    expect(button).toBeDisabled();
+  }
+});
+
+test("一覧の読み直しに失敗しても、表示中のボタンは消さない", async () => {
+  const { routes } = stubSession();
+  const { queryClient } = renderWithQuery(<LoginScreen />);
+  await findLoginButton();
+
+  routes["GET /api/local-login/users"] = offline;
+  await act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  await waitFor(() =>
+    expect(queryClient.getQueryState(["local-login-users"])?.status).toBe(
+      "error",
+    ),
+  );
+
+  expect(await findLoginButton()).toBeVisible();
+  focusManager.setFocused(undefined);
+});
