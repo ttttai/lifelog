@@ -82,6 +82,15 @@ const displayableMonth = (date: LocalDate): YearMonth =>
 export const monthWithDay = (month: YearMonth, day?: LocalDate): YearMonth =>
   !day || monthGrid(month).includes(day) ? month : displayableMonth(day);
 
+/** 表示中の月に追加するときに、最初に入れておく日。当月は、省略して今日にする。 */
+export const dayToAdd = (
+  month: YearMonth | undefined,
+  today: LocalDate,
+): LocalDate | undefined =>
+  month === undefined || month === toYearMonth(today)
+    ? undefined
+    : `${month}-01`;
+
 /** その日付の月を出す、URLの指定。当月は指定しない。 */
 export function calendarMonth(date: LocalDate, today: LocalDate) {
   const month = displayableMonth(date);

@@ -1,13 +1,21 @@
 import type { AnyRouter } from "@tanstack/react-router";
 import { focusHeading } from "../lib/focus-heading";
 
+// 家計簿の明細を絞り込んでいるカテゴリ。
+const categoryOf = ({ search }: { search: { category?: string } }) =>
+  search.category;
+
 export function focusHeadingOnNavigation(router: AnyRouter) {
   router.subscribe(
     "onRendered",
     ({ fromLocation, toLocation, pathChanged }) => {
       // 最初に開いたときは、移る前の場所がない。
-      if (!fromLocation || !pathChanged || toLocation.state.switchedKind)
-        return;
+      if (!fromLocation || toLocation.state.switchedKind) return;
+      // 家計簿のカテゴリを押すか、絞り込みを外すと、押したものが消える。
+      const lostFocus =
+        categoryOf(fromLocation) !== categoryOf(toLocation) &&
+        document.activeElement === document.body;
+      if (!pathChanged && !lostFocus) return;
       focusHeading();
     },
   );

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { createTransactions } from "./create-transactions";
 import { makeGroupOfTwo } from "./group-of-two";
 import { homeHeading } from "./home";
 
@@ -424,4 +425,171 @@ test("支出を追加すると詳細とマスと月の合計に出て、メン�
   await page.request.delete(`/api/groups/${group.id}/transactions/${id}`);
   const { id: fixedId } = await fixed.json();
   await page.request.delete(`${fixedCosts}/${fixedId}`);
+});
+
+// 家計簿の画面だけで使う年。
+const inScreenYear = (monthAndDay: string) =>
+  `${test.info().project.name.startsWith("mobile") ? 2095 : 2096}-${monthAndDay}`;
+const chosenTab = (page: Page, name: string) =>
+  expect(choice(page, "表示する内容", name)).toBeChecked();
+
+test("カテゴリ別から明細に進み、編集して戻ると、同じ位置と絞り込みに戻る", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  const remove = await createTransactions(page, [
+    ...Array.from({ length: 24 }, (_, index) => ({
+      date: inScreenYear(`06-${String(index + 1).padStart(2, "0")}`),
+      amount: 1000 + index,
+      note: `買い物${index + 1}`,
+    })),
+    {
+      date: inScreenYear("06-10"),
+      amount: 98_000,
+      note: "家賃",
+      category: "住居",
+    },
+    { kind: "income", date: inScreenYear("06-25"), amount: 260_000 },
+  ]);
+  await page.goto(`/?month=${inScreenYear("06")}`);
+  await page.getByRole("link", { name: "家計簿", exact: true }).click();
+  await expect(page).toHaveURL(`/account-book?month=${inScreenYear("06")}`);
+  await choice(page, "表示するメンバー", "たろう").check();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("listitem")).toHaveText([
+    /住居.*￥98,000/,
+    /食費.*￥24,276/,
+    /給与.*￥260,000/,
+  ]);
+  await expect(page.getByTestId("month-summary")).toHaveText(
+    "支出￥122,276収入￥260,000収支＋￥137,724",
+  );
+
+  await main.getByRole("link", { name: /食費/ }).click();
+  await chosenTab(page, "明細");
+  await expect(main.getByRole("listitem")).toHaveCount(24);
+  await expect(main.getByText("合計 ￥24,276")).toBeVisible();
+  await expect(main.getByRole("heading", { level: 2 }).first()).toHaveText(
+    /^6月24日/,
+  );
+
+  // 下の方の行から編集し、保存しても取り消しても、同じ位置に戻る。
+  const url = page.url();
+  const row = main.getByRole("link", { name: /買い物6/ });
+  await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  const position = await scrollY();
+  expect(position).toBeGreaterThan(300);
+  await row.click();
+  await expect(heading(page, "支出を編集")).toBeVisible();
+  expect(await scrollY()).toBe(0);
+  await button(page, "キャンセル").click();
+  await expect(row).toBeInViewport();
+  await expect(page).toHaveURL(url);
+  expect(await scrollY()).toBe(position);
+
+  await row.click();
+  await expect(field(page, "金額")).toHaveValue("1,005");
+  await field(page, "金額").fill("2005");
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "PUT",
+  );
+  await button(page, "保存").click();
+  expect((await saved).ok()).toBe(true);
+  await expect(row).toContainText("￥2,005");
+  await expect(row).toBeInViewport();
+  await expect(page).toHaveURL(url);
+  expect(await scrollY()).toBe(position);
+  await expect(main.getByText("合計 ￥25,276")).toBeAttached();
+
+  // 「戻る」で、カテゴリ別に戻る。
+  await page.goBack();
+  await chosenTab(page, "カテゴリ別");
+  await expect(main.getByRole("listitem")).toHaveCount(3);
+  await page.goForward();
+  await button(page, "食費の絞り込みを外す").click();
+  await expect(main.getByRole("listitem")).toHaveCount(26);
+  await expect(choice(page, "表示するメンバー", "たろう")).toBeChecked();
+
+  await remove();
+});
+
+test("記録のない月に、メニューの追加から支出を足すと、この画面に戻って出る", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  const path = `/account-book?month=${inScreenYear("08")}`;
+  await page.goto(path);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("status")).toHaveText("この月の記録はありません");
+  await expect(main.getByRole("link", { name: "＋ 支出を追加" })).toBeVisible();
+
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "追加" })
+    .click();
+  await expect(choice(page, "追加するもの", "支出")).toBeChecked();
+  await expect(field(page, "日付")).toHaveValue(inScreenYear("08-01"));
+  await field(page, "金額").fill("5000");
+  await pickCategory(page, "食費");
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST",
+  );
+  await button(page, "保存").click();
+  const { id } = await (await saved).json();
+  await expect(page).toHaveURL(path);
+  await expect(main.getByRole("link", { name: /食費.*￥5,000/ })).toBeVisible();
+
+  const { group } = await (await page.request.get("/api/me")).json();
+  await page.request.delete(`/api/groups/${group.id}/transactions/${id}`);
+});
+
+test("幅320pxでも、大きな金額と5つのメニューが収まる", async ({ page }) => {
+  await openAsTwo(page, ["あ".repeat(20), "W".repeat(20)]);
+  const remove = await createTransactions(page, [
+    { date: inScreenYear("10-01"), amount: 99_999_999, note: "W".repeat(60) },
+    { date: inScreenYear("10-02"), amount: 99_999_999, category: "住居" },
+    { date: inScreenYear("10-03"), amount: 1, category: "日用品" },
+    { kind: "income", date: inScreenYear("10-03"), amount: 99_999_999 },
+  ]);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/account-book?month=${inScreenYear("10")}`);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("listitem")).toHaveCount(4);
+  const measure = () =>
+    page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      // 画面の外に出た文と、枠に入りきらない文。
+      outside: [...document.querySelectorAll("main *, nav a")]
+        .filter((element) => {
+          const { left, right, width } = element.getBoundingClientRect();
+          return width > 0 && (left < 0 || right > innerWidth);
+        })
+        .map((element) => element.textContent),
+      menu: [...document.querySelectorAll<HTMLElement>("nav li")]
+        .filter((item) => item.offsetWidth > 0)
+        .map((item) => {
+          const text = document.createRange();
+          text.selectNodeContents(item);
+          const box = item.getBoundingClientRect();
+          const { left, right, height } = text.getBoundingClientRect();
+          return left >= box.left && right <= box.right && height <= 60;
+        }),
+      summary: (() => {
+        const row = document.querySelector("[data-testid=month-summary]");
+        return row && row.scrollWidth - row.clientWidth;
+      })(),
+    }));
+  const fits = {
+    width: 320,
+    outside: [],
+    menu: [true, true, true, true, true],
+    summary: 0,
+  };
+  await expect(async () => expect(await measure()).toEqual(fits)).toPass();
+
+  await choice(page, "表示する内容", "明細").check();
+  await expect(main.getByRole("heading", { level: 2 })).toHaveCount(3);
+  await expect(async () => expect(await measure()).toEqual(fits)).toPass();
+  await remove();
 });
