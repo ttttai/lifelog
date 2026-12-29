@@ -248,3 +248,48 @@ test("知らせが出ている間に1日の詳細を閉じても、ほかの知�
   await expectFits(page);
   await remove();
 });
+
+/** 名前や色を変えずに保存し、移った先の読み直しだけを失敗させる。 */
+async function saveAsIs(page: Page, reload: string) {
+  await hold(page);
+  await page.route(reload, (route) =>
+    route.request().method() === "GET" ? route.abort() : route.continue(),
+  );
+  await button(page, "保存").click();
+  await expect(card(page)).toHaveText("保存しました");
+}
+
+for (const { name, path, reload } of [
+  { name: "設定", path: "/settings/display-name", reload: "**/api/me" },
+  {
+    name: "メンバーと招待",
+    path: "/settings/group-name",
+    reload: "**/api/me",
+  },
+]) {
+  test(`${name}に戻って読み直せなくても、保存の知らせは隠れない`, async ({
+    page,
+  }) => {
+    await open(page, path);
+    await saveAsIs(page, reload);
+
+    const retry = button(page, /もう一度試す/);
+    await expect(retry).toBeVisible({ timeout: 15_000 });
+    await expectStacked(card(page), retry);
+    await expectFits(page);
+  });
+}
+
+test("カテゴリに戻って読み直せなくても、保存の知らせは隠れない", async ({
+  page,
+}) => {
+  await open(page, "/settings/categories?kind=expense");
+  await page.getByRole("link", { name: "食費", exact: true }).click();
+  await expect(page.getByLabel("名前")).toHaveValue("食費");
+  await saveAsIs(page, "**/categories?*");
+
+  const retry = button(page, /もう一度試す/);
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+  await expectStacked(card(page), retry);
+  await expectFits(page);
+});
