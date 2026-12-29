@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { createTransactions } from "./create-transactions";
 import { makeGroupOfTwo } from "./group-of-two";
 import { homeHeading } from "./home";
+import { expectPressableSwitches } from "./pressable-areas";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -79,6 +80,10 @@ test("3つの分け方の支出を保存し、編集画面で同じ内容にな�
   ).toBe(4);
   await pickCategory(page, "食費");
   await expect(share(page, "たろう")).toHaveText("￥5,001");
+  // 二人のグループにだけ出る切り替え。
+  await expectPressableSwitches(
+    page.getByRole("group", { name: "負担の分け方", exact: true }),
+  );
   await field(page, "メモ").fill("記念日");
 
   // 続けて押しても、1件だけ作る。
