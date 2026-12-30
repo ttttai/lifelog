@@ -75,6 +75,7 @@ lifelog/
     │   │   ├── transactions.ts   支出と収入、月の家計簿
     │   │   ├── fixed-costs.ts    固定費
     │   │   ├── categories.ts     カテゴリの追加
+    │   │   ├── date-range.ts     期間の入力
     │   │   └── tool-result.ts    結果とエラーを、AIに返す形にする
     │   ├── records/              追加、編集、削除に共通の決まり
     │   │   ├── add-records.ts    入力の確認、了承の確認、二重登録の確認、保存
@@ -85,6 +86,7 @@ lifelog/
     │       ├── api.ts            APIの呼び出し。応答とエラーを読み取る
     │       ├── access-login.ts   cloudflaredでのログイン（本番）
     │       ├── local-login.ts    開発用のログイン（localhostだけ）
+    │       ├── errors.ts         ログイン切れや、APIが断ったことを表すエラー
     │       └── config.ts         URLの確認
     └── test/                     自動テスト。srcと同じ分け方にする
         ├── fake-api.ts           テスト用の偽のAPI
@@ -111,7 +113,7 @@ flowchart LR
 
 | 場所 | 役割 | 読み込めないもの |
 | --- | --- | --- |
-| `tools/` | 道具の名前、説明、入力を決め、結果を返す | ほかの機能の道具（`tool-result.ts` は除く） |
+| `tools/` | 道具の名前、説明、入力を決め、結果を返す | ほかの機能の道具（`tool-result.ts` と `date-range.ts` は除く） |
 | `records/` | 保存の決まりを守る。MCPの形式を知らない | `tools/`、MCPのSDK |
 | `lifelog/` | ログインとHTTPの通信をする | `tools/`、`records/`、MCPのSDK |
 | `mcp/` 全体 | | `apps/*`、`@lifelog/domain` |
@@ -135,7 +137,7 @@ APIの3層（`presentation`、`application`、`infrastructure`）に当たるも
 
 1. LifeLogのURLを聞く
 2. コードを1つのファイルにまとめ、`~/.lifelog-mcp/server.mjs` に置く
-3. Claude Codeに `lifelog` という名前で登録する。URLはClaude Codeの設定に入り、リポジトリには書かない
+3. URLを `~/.lifelog-mcp/config.json` に保存し、Claude Codeに `lifelog` という名前で登録する。URLはリポジトリに書かない
 4. ブラウザを開き、Googleログインを待つ
 
 リポジトリの外に置くので、ブランチを切り替えてもMCPは動き続けます。コードを新しくしたときは、同じコマンドをもう一度動かします。

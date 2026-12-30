@@ -28,7 +28,12 @@ apps/api            API
 apps/backup         週1回、D1のデータをR2にコピーするWorker
 packages/domain     業務ルール
 packages/contract   画面とAPIで共有する型と入力の検証ルール
+mcp                 AIエージェントから使うためのMCPサーバー
 ```
+
+## AIエージェントから使う
+
+Claude Codeから、予定、Todo、家計簿を見られます。登録の手順は[mcp/README.md](mcp/README.md)にあります。
 
 ## ローカルで動かす
 

@@ -54,7 +54,7 @@ function biomeDiagnostics(dir) {
 }
 
 const workspaceFiles = (base) =>
-  ["apps", "packages"].flatMap((dir) => sourceFiles(base, dir));
+  ["apps", "packages", "mcp"].flatMap((dir) => sourceFiles(base, dir));
 
 const violationsIn = (base) =>
   workspaceFiles(base).flatMap((file) => findLayerViolations(base, file));

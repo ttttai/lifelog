@@ -1,0 +1,106 @@
+// MCPを1つのファイルにまとめてホームフォルダに置き、Claude Codeに登録し、ログインする。
+// もう一度動かすと、ファイルだけを新しくする。
+import { spawnSync } from "node:child_process";
+import {
+  accessSync,
+  chmodSync,
+  constants,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { fileURLToPath } from "node:url";
+import { build } from "vite";
+import { parseLifelogUrl } from "../src/lifelog/config.ts";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const FOLDER = join(homedir(), ".lifelog-mcp");
+const SERVER = join(FOLDER, "server.mjs");
+const CONFIG = join(FOLDER, "config.json");
+
+function findCommand(name) {
+  for (const folder of (process.env.PATH ?? "").split(delimiter)) {
+    // pnpmが用意したものは、作業フォルダと一緒に消えることがある。
+    if (folder.includes("node_modules") || folder.includes("/pnpm/")) continue;
+    const file = join(folder, name);
+    try {
+      accessSync(file, constants.X_OK);
+      return file;
+    } catch {
+      // 次のフォルダを探す。
+    }
+  }
+  throw new Error(
+    `${name} が見つかりません。入れてから、もう一度動かしてください`,
+  );
+}
+
+function findNode() {
+  const node = findCommand("node");
+  const { stdout } = spawnSync(node, ["--version"], { encoding: "utf8" });
+  if (Number(/^v(\d+)/.exec(stdout)?.[1]) >= 22) return node;
+  throw new Error("Node.js 22以上を入れてから、もう一度動かしてください");
+}
+
+async function askUrl() {
+  if (process.env.LIFELOG_URL) return process.env.LIFELOG_URL;
+  if (existsSync(CONFIG)) return JSON.parse(readFileSync(CONFIG, "utf8")).url;
+  const terminal = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+  const answer = await terminal.question("LifeLogのURL: ");
+  terminal.close();
+  return answer;
+}
+
+async function install() {
+  const claude = findCommand("claude");
+  const cloudflared = findCommand("cloudflared");
+  const node = findNode();
+  const { origin } = parseLifelogUrl(await askUrl());
+
+  await build({ root: ROOT, logLevel: "error" });
+  mkdirSync(FOLDER, { recursive: true, mode: 0o700 });
+  copyFileSync(join(ROOT, "dist/server.mjs"), SERVER);
+  writeFileSync(CONFIG, JSON.stringify({ url: origin, cloudflared }), {
+    mode: 0o600,
+  });
+  chmodSync(CONFIG, 0o600);
+  console.log(`${SERVER} に置きました`);
+
+  if (spawnSync(claude, ["mcp", "get", "lifelog"]).status !== 0) {
+    const args = ["mcp", "add", "--scope", "user", "lifelog", "--"];
+    const { status } = spawnSync(claude, [...args, node, SERVER], {
+      stdio: "inherit",
+    });
+    if (status !== 0) throw new Error("Claude Codeに登録できませんでした");
+  }
+
+  // 証明は画面に出さない。
+  const token = spawnSync(cloudflared, ["access", "token", `--app=${origin}`], {
+    encoding: "utf8",
+  });
+  if (token.status !== 0 || token.stdout.trim() === "") {
+    console.log("ブラウザでLifeLogにログインしてください");
+    const { status } = spawnSync(
+      cloudflared,
+      ["access", "login", "--quiet", "--auto-close", origin],
+      { stdio: ["inherit", "ignore", "inherit"] },
+    );
+    if (status !== 0) throw new Error("ログインできませんでした");
+  }
+  console.log("使えるようになりました。Claude Codeを開き直してください");
+}
+
+try {
+  await install();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+}

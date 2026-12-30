@@ -35,7 +35,7 @@ export function findLayerViolations(root, file) {
   // すべての読み込みを通る。typeOnlyは実行時に何も読み込まないもの。
   const load = (node, source, { typeOnly = false, namedOnly = true } = {}) => {
     if (typeof source !== "string") return;
-    const rule = boundaryRule(file, source);
+    const rule = boundaryRule(file, source) ?? mcpRule(file, source);
     if (rule) report(node, rule);
     const isReact = source === "react" || REACT_INTERNAL.test(source);
     if (isWeb && isReact && !typeOnly) {
@@ -175,9 +175,42 @@ function boundaryRule(file, source) {
   }
 }
 
+// パッケージ名での読み込みも、ここでまとめて調べる。
+function mcpRule(file, source) {
+  const target = source
+    .replace(/^@lifelog\/(api|web|backup)(?=\/|$)/, "apps/$1")
+    .replace(/^@lifelog\/domain(?=\/|$)/, DOMAIN)
+    .replace(/^@lifelog\/mcp(?=\/|$)/, "mcp");
+  const path = resolveSource(file, source) ?? target;
+  if (!isInside(file, "mcp")) {
+    return isInside(path, "mcp") ? "imports-mcp" : undefined;
+  }
+
+  if (isInside(path, "apps") || isInside(path, DOMAIN)) return "mcp-imports";
+  const [, layer] = /^mcp\/src\/(tools|records|lifelog)\//.exec(file) ?? [];
+  if (!layer) return;
+  if (layer !== "tools" && source.startsWith("@modelcontextprotocol/")) {
+    return "mcp-sdk";
+  }
+  if (!isInside(path, "mcp/src")) return;
+  if (!MCP_CAN_LOAD[layer].some((folder) => isInside(path, folder))) {
+    return "mcp-direction";
+  }
+  if (isInside(path, "mcp/src/tools") && !MCP_SHARED_TOOL.test(path)) {
+    return "mcp-tool-boundary";
+  }
+}
+
 const DOMAIN = "packages/domain";
+const MCP_CAN_LOAD = {
+  tools: ["mcp/src/tools", "mcp/src/records", "mcp/src/lifelog"],
+  records: ["mcp/src/records", "mcp/src/lifelog"],
+  lifelog: ["mcp/src/lifelog"],
+};
+// 機能ごとの道具から、共通に使うもの。
+const MCP_SHARED_TOOL = /^mcp\/src\/tools\/(tool-result|date-range)$/;
 const WEB_SHARED = /^apps\/web\/src\/(components|lib)\//;
-const LAYERED = /^(packages\/domain|apps\/api\/src)\//;
+const LAYERED = /^(packages\/domain|apps\/api\/src|mcp\/src)\//;
 const API_APPLICATION = /^apps\/api\/src\/(.*\/)?application\//;
 // 機能と共通コードは、層のフォルダに置く。
 const API_GROUPED = /^apps\/api\/src\/(modules|shared)\//;

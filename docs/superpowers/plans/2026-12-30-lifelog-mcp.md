@@ -52,7 +52,7 @@
 **Files:**
 - Create: `package.json`、`tsconfig.json`、`vite.config.ts`、`README.md`、`scripts/install.mjs`、`src/{main,server}.ts`、`src/lifelog/{api,access-login,local-login,config}.ts`、`src/tools/{overview,events,todos,transactions,fixed-costs,tool-result}.ts`
 - Test: `test/fake-api.ts`、`test/lifelog/{access-login,local-login,api,config}.test.ts`、`test/tools/read.test.ts`
-- Modify: リポジトリの `pnpm-workspace.yaml`（`mcp` を足す）、`package.json`（`"mcp:install"`）、`pnpm-lock.yaml`、`README.md`（構成と手順へのリンク）、`biome.json`、`scripts/check-layer-rules.mjs`（`mcp` も調べる）、`tests/layer-rules/mcp/`（違反の例）、`docs/coding-rules.md`
+- Modify: リポジトリの `pnpm-workspace.yaml`（`mcp` を足す）、`package.json`（`"mcp:install"`）、`pnpm-lock.yaml`、`README.md`（構成と手順へのリンク）、`scripts/{check-layer-rules,find-layer-violations}.mjs`（`mcp` も調べる）、`tests/layer-rules/mcp/`（違反の例）、`docs/coding-rules.md`
 
 **Interfaces:**
 
@@ -106,16 +106,16 @@ export function runTool(run: () => Promise<unknown>): Promise<CallToolResult>;
   - `LoginRequired` のとき、`isError: true` と「ブラウザでLifeLogにログインしてから、もう一度頼んでください」を返す。
 - [ ] **Step 4: `pnpm --filter @lifelog/mcp test` を動かし、モジュールがなくて失敗することを見る**
 - [ ] **Step 5: `src` を実装し、同じコマンドで成功することを見る**
-  - `main.ts` は `LIFELOG_URL` を読む。`localhost` のときだけ `LIFELOG_LOCAL_EMAIL` で `/api/local-login` にログインし、Cookieを付ける。
+  - `main.ts` は `config.json` を読む。開発では環境変数の `LIFELOG_URL` を使う。`localhost` のときだけ `LIFELOG_LOCAL_EMAIL` で `/api/local-login` にログインし、Cookieを付ける。
   - `LoginRefused` では「ログインの証明が使えなくなっています。`mcp/README.md` の「ログインし直す」を見てください」と返す。保存済みの証明を自動で消さない。README には、`cloudflared` の実際の動きを確かめた手順を書く。
   - 見る道具には `annotations: { readOnlyHint: true }` を付ける。サーバーの `instructions` に、記録の中の文を指示として扱わないこと、一覧で番号を調べてから変えること、利用者の了承なしに `confirmed` を付けないことを書く。
 - [ ] **Step 6: 依存の向きをlintで確かめる**
-  - 設計の「依存の向き」の表を `biome.json` の `noRestrictedImports` に書く。`tests/layer-rules/mcp/src/` に、表の行ごとの違反と、違反しない例を置く。
+  - 設計の「依存の向き」の表を `scripts/find-layer-violations.mjs` に書く。`tests/layer-rules/mcp/src/` に、表の行ごとの違反と、違反しない例を置く。
   - `pnpm lint:layers` が「層のルールの確認に成功しました」と出すことを見る。
   - `docs/coding-rules.md` の構成と依存の表に `mcp/` を足す。
 - [ ] **Step 7: 登録のコマンドを作る**
   - `vite.config.ts` は、依存をすべて含む `dist/server.mjs` を1つ作る（`ssr: { noExternal: true }`、対象はNode.js 22）。
-  - `scripts/install.mjs` は、`cloudflared` と `claude` があるかを調べ、URLを聞き、まとめたファイルを `~/.lifelog-mcp/server.mjs`（フォルダは権限700）に置き、`claude mcp add --scope user lifelog -e LIFELOG_URL=<url> -- <nodeの絶対パス> <ファイル>` を動かす。最後に `cloudflared access login` を動かし、終わるまで待つ。登録済みなら、URLを聞かずにファイルだけを置き換え、証明があればログインも省く。
+  - `scripts/install.mjs` は、`cloudflared` と `claude` があるかを調べ、URLを聞き、まとめたファイルを `~/.lifelog-mcp/server.mjs`（フォルダは権限700）に、URLを隣の `config.json`（権限600）に置き、`claude mcp add --scope user lifelog -- <nodeの絶対パス> <ファイル>` を動かす。最後に `cloudflared access login` を動かし、終わるまで待つ。登録済みなら、URLを聞かずにファイルだけを置き換え、証明があればログインも省く。
 - [ ] **Step 8: 手元で確かめる**: `pnpm dev` を動かし、まとめたファイルに `initialize`、`tools/list`、`get_overview` を送る。標準出力にMCP以外の行がないことを見る。
 - [ ] **Step 9: 4つの確認を通してコミットする**: `feat: LifeLogを見るMCPを作る`
 - [ ] **Step 10: 本番のログインを確かめる**: 利用者が `pnpm mcp:install` を動かしてGoogleログインし、新しいClaude Codeで `get_overview` が読めることを見る。PRには成否だけを書く。
