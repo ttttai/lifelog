@@ -64,7 +64,7 @@ export function CategoryChart({
         y={112}
         textAnchor="middle"
         // 桁が多いときは、輪の内側に収まる幅に縮める。
-        textLength={formatYen(total).length > 11 ? 118 : undefined}
+        textLength={formatYen(total).length > 10 ? 118 : undefined}
         lengthAdjust="spacingAndGlyphs"
         className="fill-ink text-[18px] font-bold tabular-nums"
       >

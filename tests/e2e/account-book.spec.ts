@@ -620,7 +620,7 @@ test("文字を200%にしても、横にはみ出さず、絞り込みの名前�
     page.addStyleTag({ content: "html { font-size: 200% }" });
   const overflow = () =>
     page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  for (const width of [320, 375]) {
+  for (const width of [320, 375, 768, 1280]) {
     await page.setViewportSize({ width, height: 812 });
     await page.goto(`/account-book?month=${month}`);
     await enlarge();
