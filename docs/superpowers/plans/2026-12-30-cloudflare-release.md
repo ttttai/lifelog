@@ -4,9 +4,9 @@
 
 **Goal:** LifeLogを `workers.dev` に公開し、許可した3つのGoogleアカウントだけが使え、`main` へのマージで自動的に更新される状態にする。
 
-**Architecture:** 画面とAPIを1つのWorkerで配信し、その前にCloudflare Accessを置く。APIもAccessの署名を検証する。公開は今のCIの最後に足すジョブで行う。
+**Architecture:** 画面とAPIを1つのWorkerで配信し、その前にCloudflare Accessを置く。APIもAccessの署名を検証する。公開は今のCIの最後に足すジョブで行う。D1、R2、AccessはTerraformで定義し、利用者のMacから適用する。
 
-**Tech Stack:** 今の構成に `@hono/cloudflare-access` 0.4.2を足す。バックアップにはCloudflare WorkflowsとR2を使う。
+**Tech Stack:** 今の構成に `@hono/cloudflare-access` 0.4.2を足す。バックアップにはCloudflare WorkflowsとR2を使う。Terraformと `cloudflare/cloudflare` プロバイダー5系を足す。
 
 **Spec:** `docs/superpowers/specs/2026-12-30-cloudflare-release-design.md`、親issue #9
 
@@ -15,6 +15,8 @@
 - Cloudflareの設定、リソースの作成、公開は、利用者が「進めてよい」と言うまで行わない。
 - パスワード、トークン、シークレットは、利用者が入力する。Claudeは値を聞かず、表示もしない。
 - 氏名、メールアドレス、アカウントID、公開したURL、チーム名、AUDを、コード、文書、issue、PR、CIのログに書かない。例には `user1@example.com` と `<チーム名>` を使う。
+- TerraformとWranglerで同じものを管理しない。分担は仕様書の「Cloudflareの設定の管理」に従う。
+- `terraform plan` と `apply` は利用者のMacだけで行う。表示をPR、issue、チャット、CIのログに出さず、`plan` をファイルに保存しない。
 - `application` はHonoに依存させない。Accessの検証は `presentation` に置く。
 - コードのコメント、issue、PRは日本語で書く。
 - 画面のファイルとAPIの応答を端末に保存しない。Service Workerは入れない。
@@ -29,19 +31,21 @@
 | 1 | APIでAccessの署名を検証する | なし |
 | 2 | 画面をAccessのログインに対応させる | なし |
 | 3 | 公開用の設定とヘッダーを足す | なし |
-| 4 | 自動の公開と手順書を作る | なし |
-| 5 | 最初の公開とAccessの設定 | あり |
-| 6 | 週1回のバックアップ | あり |
+| 4 | TerraformでD1、R2、Accessを定義する | なし |
+| 5 | 自動の公開と手順書を作る | なし |
+| 6 | 最初の公開とAccessの設定 | あり |
+| 7 | 週1回のバックアップ | あり |
 
-タスク4をマージしても、`DEPLOY_ENABLED` を登録するまでは何も公開されない。#112（iPhoneの実機）はタスク5の後に行う。
+タスク5をマージしても、`DEPLOY_ENABLED` を登録するまでは何も公開されない。#112（iPhoneの実機）はタスク6の後に行う。
 
 ## Review Focus
 
 - AUDのシークレットを空のまま登録した: APIは開かず、すべて401になる。（タスク1）
-- 招待リンクをログイン前に開いた: ログインの後に、同じ招待の画面が出る。（タスク5の確認）
+- 招待リンクをログイン前に開いた: ログインの後に、同じ招待の画面が出る。（タスク6の確認）
 - ログインが切れたまま、同じ画面を何度も押した: ログインのタブが必要以上に開かず、入力も消えない。（タスク2）
-- 続けて2つのPRをマージし、先のCIが後から終わった: 古いバージョンが公開されない。（タスク4）
-- マイグレーションだけが成功し、公開に失敗した: 前のバージョンが動き続け、ジョブのやり直しで直る。（タスク4の決まり、タスク5の確認）
+- `terraform plan` に、D1やR2を消す、作り直すという差分が出た: `prevent_destroy` が止め、データは消えない。（タスク4）
+- 続けて2つのPRをマージし、先のCIが後から終わった: 古いバージョンが公開されない。（タスク5）
+- マイグレーションだけが成功し、公開に失敗した: 前のバージョンが動き続け、ジョブのやり直しで直る。（タスク5の決まり、タスク6の確認）
 
 ---
 
@@ -206,7 +210,54 @@ X-Content-Type-Options: nosniff
 - [ ] **Step 4: 設定とヘッダーを足し、E2Eをすべて通す。** CSPで動かなくなった画面があれば、許可を広げる前に、要る理由をPRに書く。
 - [ ] **Step 5: 確認のコマンドをすべて実行し、コミットする。** `feat: 公開用の設定とセキュリティのヘッダーを足す`
 
-### Task 4: 自動の公開と手順書を作る
+### Task 4: TerraformでD1、R2、Accessを定義する
+
+**Files:**
+- Create: `infra/storage/{main,variables,outputs,versions}.tf`、`infra/access/{main,variables,outputs,versions}.tf`、両方の `.terraform.lock.hcl`
+- Create: `scripts/terraform.sh`
+- Modify: `.github/workflows/ci.yml`（lintのジョブ）、`.gitignore`、`docs/coding-rules.md`
+- Test: `infra/storage/storage.tftest.hcl`、`infra/access/access.tftest.hcl`
+
+**Interfaces:**
+- Produces: `scripts/terraform.sh <storage|access> <init|plan|apply|output|import> [引数...]`
+- Produces: `storage` の出力 `database_id`。`access` の出力 `access_aud`（`sensitive = true`）
+- 変数: `account_id`（両方）。`access` は `team_name`、`allowed_emails`、`google_client_id`、`google_client_secret` も使い、4つとも `sensitive = true` にする。`allowed_emails` は、3つのアドレスをコンマで区切った文字列
+
+バージョンは、Terraformを `>= 1.11`、`cloudflare/cloudflare` を `~> 5.30` にする。ロックファイルには `darwin_arm64` と `linux_amd64` を入れる。
+
+リソースと値:
+
+| フォルダ | リソース | 値 |
+| --- | --- | --- |
+| storage | `cloudflare_d1_database` | `name = "lifelog"`、`primary_location_hint = "apac"`、`prevent_destroy` |
+| storage | `cloudflare_r2_bucket` | `name = "lifelog-backup"`、`location = "apac"`、`prevent_destroy` |
+| storage | `cloudflare_r2_bucket_lifecycle` | すべてのファイルを、90日（`max_age = 7776000`）で消す |
+| access | `data "cloudflare_worker"` | `worker_id = "lifelog"`。`immutable_id` を使う |
+| access | `cloudflare_zero_trust_organization` | `session_duration = "720h"`。`auth_domain` は今の値と同じにする。`prevent_destroy` |
+| access | `cloudflare_zero_trust_access_identity_provider` | `type = "google"` |
+| access | `cloudflare_zero_trust_access_policy` | `decision = "allow"`。`include` に3つの `email` |
+| access | `cloudflare_zero_trust_access_application` | `type = "self_hosted"`、`destinations` は `type = "worker"` の1つだけ、`allowed_idps` はGoogleだけ、`auto_redirect_to_identity = false`、`session_duration = "720h"`、`http_only_cookie_attribute = true`、`same_site_cookie_attribute = "lax"`、`prevent_destroy`。ポリシーは `id` で参照する |
+
+状態ファイルの保存先は、[Cloudflareの資料](https://developers.cloudflare.com/terraform/advanced-topics/remote-backend/)のとおり `backend "s3"` で書く。`bucket = "lifelog-tfstate"`、`use_lockfile = true`、`key` は `storage/terraform.tfstate` と `access/terraform.tfstate`。接続先のURLにはアカウントIDが入るので、ファイルには書かず、`AWS_ENDPOINT_URL_S3` で渡す。
+
+`scripts/terraform.sh` は、Keychainのサービス名 `lifelog-terraform` から次の値を読む。
+
+| Keychainの名前 | 渡す環境変数 |
+| --- | --- |
+| `api-token` | `CLOUDFLARE_API_TOKEN` |
+| `state-key-id`、`state-key-secret` | `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` |
+| `account-id` | `TF_VAR_account_id` と、`AWS_ENDPOINT_URL_S3` のURL |
+| `team-name`、`allowed-emails`、`google-client-id`、`google-client-secret` | 同じ名前の `TF_VAR_*`（`access` のときだけ） |
+
+- [ ] **Step 1: 失敗するテストを書く。** `mock_provider "cloudflare"` と `command = plan` を使い、Cloudflareにはつながない。アドレスは `user1@example.com` の形の仮の値にする。確かめるのは次の点: D1とR2の名前、90日の決まり、守る対象がWorker「lifelog」だけ、許可が `allow` の1つで中身が3つのアドレスだけ、ログイン方法がGoogleだけ、セッションが `720h`。アドレスが2つ、4つ、`@` がない値のときは、変数の検証で断る。
+- [ ] **Step 2: 2つのフォルダを実装し、テストを通す。** `terraform -chdir=infra/access init -backend=false`、`terraform -chdir=infra/access test`。`storage` も同じ。
+- [ ] **Step 3: `scripts/terraform.sh` を書く。** 値が1つでもなければ、足りない名前だけを表示して止める。値は表示しない。`-out` が付いた `plan` と、`CI` が設定された環境での `plan`、`apply` は断る。`apply` は、`main` と同じコミットで、変更がないときだけ動かす。
+- [ ] **Step 4: `.gitignore` に `.terraform/`、`*.tfstate*`、`*.tfvars`、`*.tfplan` を足す。**
+- [ ] **Step 5: CIのlintのジョブに、`terraform fmt -check -recursive infra` と、フォルダごとの `init -backend=false`、`validate`、`test` を足す。** シークレットは渡さない。
+- [ ] **Step 6: `docs/coding-rules.md` に、仕様書の「分担」と、`plan` の表示を外に貼らない決まりを書く。**
+- [ ] **Step 7: 確認のコマンドをすべて実行し、コミットする。** `feat: D1、R2、AccessをTerraformで定義する`
+
+### Task 5: 自動の公開と手順書を作る
 
 **Files:**
 - Create: `docs/deploy.md`
@@ -245,21 +296,21 @@ deploy:
 - [ ] **Step 1: ジョブを足す。** ほかのジョブと同じく、アクションはコミットのSHAで指定する。Cloudflareのトークンは手順4から6にだけ渡す。
 - [ ] **Step 2: 公開せずに確かめる。** `actionlint` で構文を確かめる。`wrangler deploy --dry-run` で、画面のファイルとD1の設定が入ることを確かめる。PRのCIと、`DEPLOY_ENABLED` のない `main` で、このジョブが飛ばされることを見る。
 - [ ] **Step 3: `docs/coding-rules.md` に、マイグレーションの決まりを足す。** 仕様書の「失敗したとき」の2項目を書く。
-- [ ] **Step 4: `docs/deploy.md` を書く。** 仕様書の「利用者が行うこと」を、開く画面、押すボタン、入力する値の順に書く。続けて、次の操作を書く: Workerを前のバージョンに戻す、D1を戻す（消える記録の説明と、戻す前のブックマークの控えも）、許可するアカウントを変える、スマホをなくしたときにログインを切る、公開用のトークンを作り直す。
+- [ ] **Step 4: `docs/deploy.md` を書く。** 仕様書の「利用者が行うこと」を、開く画面、押すボタン、入力する値の順に書く。続けて、次の操作を書く: Workerを前のバージョンに戻す、D1を戻す（消える記録の説明と、戻す前のブックマークの控えも）、許可するアカウントを変える（Keychainの値を直して `infra/access` を適用する）、状態ファイルを失ったときに取り込み直す、スマホをなくしたときにログインを切る、公開用のトークンを作り直す。
 - [ ] **Step 5: READMEに、公開の仕組みと `docs/deploy.md` へのリンクを足す。URLは書かない。**
 - [ ] **Step 6: 確認のコマンドをすべて実行し、コミットする。** `feat: mainへのマージで自動的に公開する`
 
-### Task 5: 最初の公開とAccessの設定
+### Task 6: 最初の公開とAccessの設定
 
 **始める条件:** 利用者が、この計画を見て「進めてよい」と言っていること。
 
 **Files:**
-- Modify: `apps/api/wrangler.jsonc`（`database_id`）、`docs/deploy.md`（実際の画面と違った所）、仕様書（確かめた結果）
+- Modify: `apps/api/wrangler.jsonc`（`database_id`）、`infra/`（適用して違った所）、`docs/deploy.md`（実際の画面と違った所）、仕様書（確かめた結果）
 
-- [ ] **Step 1: 利用者が、仕様書の「利用者が行うこと」の1から6を行う。** `DEPLOY_ENABLED` は最後に登録する。GitHubの登録は、名前だけを `gh secret list --env production` と `gh variable list` で確かめる。
-- [ ] **Step 2: `database_id` を差し替えるPRを出し、利用者がマージする。** このマージが最初の公開になる。
+- [ ] **Step 1: 利用者が、仕様書の「利用者が行うこと」の1から9を行う。** Keychainへの登録には、値を画面に出さずに聞く `security add-generic-password -U -s lifelog-terraform -a <名前> -w` を使う。`-w` は最後に置き、値を続けて書かない。`infra/storage` の `plan` は、D1、R2のバケット、90日の決まりの3つを足すだけであることを、利用者が確かめてから適用する。`DEPLOY_ENABLED` は最後に登録する。GitHubの登録は、名前だけを `gh secret list --env production` と `gh variable list` で確かめる。
+- [ ] **Step 2: `database_id` を差し替えるPRを出し、利用者がマージする。** 値は `scripts/terraform.sh storage output -raw database_id` で調べる。このマージが最初の公開になる。
 - [ ] **Step 3: 公開のジョブを確かめる。** `apps/api/migrations` のすべてのマイグレーションが成功し、ログにURL、アカウントID、メールアドレスが出ていない。APIはすべて401を返す。
-- [ ] **Step 4: 利用者が、7から9を行う。**
+- [ ] **Step 4: 利用者が、11と12を行う。** 先にZero Trustの組織を `import` で取り込む。`plan` で、組織の変更がセッションの長さだけであることと、ほかに足すのが3つ（ログイン方法、ポリシー、アプリ）であることを確かめてから適用する。AUDは `scripts/terraform.sh access output -raw access_aud` の結果を、表示せずに `wrangler secret put ACCESS_AUD` へ渡す。終わったら `storage` と `access` の `plan` をもう一度動かし、差分がないことを確かめる。
 - [ ] **Step 5: ログインせずに確かめる。** 次のすべてが、記録も画面も返さない: `/`、`/api/me`、`/api/health`、`/manifest.webmanifest`、でたらめな `Cf-Access-Jwt-Assertion` を付けた `/api/me`、`lifelog_local_user` のCookieを付けた `/api/me`。`X-Requested-With: XMLHttpRequest` を付けた `/api/me` は401を返す。
 - [ ] **Step 6: 利用者と一緒に、ログインして確かめる。** テスト用のアカウントを使う。許可した3つで開ける。許可していないアカウントでは開けない。招待リンクをログイン前に開くと、ログインの後に招待の画面が出る。ログアウトすると、ログインの画面に戻る。
 - [ ] **Step 7: 期限切れを確かめる。** 予定の入力の途中で、利用者が管理画面の「Revoke existing tokens」を押す。保存すると期限切れの画面が出て、新しいタブでログインすると、入力が残ったまま保存できる。
@@ -268,9 +319,9 @@ deploy:
 - [ ] **Step 10: 戻し方を試す。** 動きの変わらないバージョンを公開し、Rollbackで前のバージョンに戻してから、もう一度公開する。
 - [ ] **Step 11: 結果を仕様書の受け入れ条件に書き、#9と#112を更新する。**
 
-### Task 6: 週1回のバックアップ
+### Task 7: 週1回のバックアップ
 
-**始める条件:** タスク5が終わり、本番のアプリが動いていること。
+**始める条件:** タスク6が終わり、本番のアプリが動いていること。
 
 **Files:**
 - Create: `apps/backup/package.json`、`tsconfig.json`、`wrangler.jsonc`、`vitest.config.ts`、`src/index.ts`、`src/export-database.ts`、`src/export-database.test.ts`
@@ -287,12 +338,12 @@ deploy:
 | Workerの名前 | `lifelog-backup` |
 | `workers_dev`、`preview_urls` | どちらも `false` |
 | Workflowsの `schedules` | `["0 19 * * SAT"]`（日本時間の日曜午前4時。Cloudflareの曜日の番号はほかと違うので、名前で書く） |
-| R2のバケット | `lifelog-backup`。公開しない。90日で消す決まりを付ける |
+| R2のバケット | `lifelog-backup`（タスク6で作成済み）。Wranglerではつなぐだけにする |
 | シークレット | `D1_EXPORT_TOKEN`（権限はD1だけ）、`ACCOUNT_ID` |
 
 - [ ] **Step 1: 失敗するテストを書く。** `startExport` は `output_format: "polling"` を送り、`at_bookmark` を返す。応答にブックマークがなければ例外を投げる。`findExport` は `signed_url` がまだなければ例外を投げる（Workflowsがやり直す）。例外の文に、トークンと `signed_url` を含めない。
 - [ ] **Step 2: 実装し、テストを通す。** 取り出した内容は、変数にためずにR2へ流す。`fetch` のハンドラーは404だけを返す。
-- [ ] **Step 3: 利用者が、R2への登録、バケットの作成、トークンの作成と登録を行う。**
+- [ ] **Step 3: 利用者が、書き出し用のトークンを作り、Workerのシークレットに登録する。**
 - [ ] **Step 4: 公開し、管理画面から1回動かす。** R2にファイルができることを確かめる。
 - [ ] **Step 5: 復元を試す。** 別のD1「lifelog-restore-test」に取り込み、表ごとの件数が本番と同じことを確かめる。ファイルの中身は表示しない。終わったら、利用者の了承を得て、試したD1を消す。
 - [ ] **Step 6: `docs/deploy.md` に、復元の手順と、月に1回、最後のコピーの日付を見る手順を書く。**

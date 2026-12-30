@@ -25,7 +25,8 @@ Cloudflare、Google、GitHubの仕様は、2026-12-30に公式資料で確かめ
 | 許可するアカウントの置き場所 | Accessのポリシー | 提案。計画の確認のときに確定する |
 | ログインし直す間隔 | 1か月 | 決定 |
 | バックアップ | D1の復元機能と、R2への週1回のコピー | 決定 |
-| Cloudflareの設定の管理 | Wranglerと手順書。Terraformは使わない | 提案。計画の確認のときに確定する |
+| Cloudflareの設定の管理 | D1、R2、AccessはTerraform。Workerの公開とテーブルの形はWrangler | 決定 |
+| Terraformの状態ファイル | 非公開のR2バケットに置き、利用者のMacから適用する | 提案。計画の確認のときに確定する |
 | iPhoneの実機での確認（#112） | 公開の直後に、テスト用アカウントで行う | 決定 |
 
 Cloudflareのアカウントとテスト用のGoogleアカウントは、どちらもすでにあります。
@@ -34,36 +35,9 @@ Cloudflareのアカウントとテスト用のGoogleアカウントは、どち�
 
 ### 使うサービスとつながり
 
-```mermaid
-flowchart TB
-    phone["二人のスマホ<br/>ブラウザ、ホーム画面のアプリ"]
-    google["Google<br/>本人確認"]
+![スマホからAccessを通ってWorkerとD1に届き、D1の内容を週1回R2に残す構成図。D1、R2、AccessはTerraform、Workerとテーブルの形はWranglerで管理する](images/cloudflare-architecture.svg)
 
-    subgraph cf["Cloudflare（無料プラン）"]
-        access["Access<br/>許可した3アカウントだけ通す"]
-        subgraph app["Worker「lifelog」（workers.devのURL）"]
-            assets["静的アセット<br/>Reactの画面"]
-            api["Hono<br/>/api の処理"]
-        end
-        db[("D1「lifelog」<br/>予定、Todo、家計簿")]
-        backup["Worker「lifelog-backup」<br/>Workflows、週1回、URLなし"]
-        r2[("R2<br/>コピーを90日保存")]
-    end
-
-    subgraph gh["GitHub"]
-        actions["GitHub Actions<br/>テストと公開"]
-    end
-
-    phone -->|HTTPS| access
-    google <-->|ログイン| access
-    access -->|画面| assets
-    access -->|"API（署名付き）"| api
-    api -->|読み書き| db
-    backup -->|書き出し| db
-    backup -->|保存| r2
-    actions -->|"1. マイグレーション"| db
-    actions -->|"2. 公開"| app
-```
+図のAccess、D1、R2のアイコンは、[Cloudflare Docsのリポジトリ](https://github.com/cloudflare/cloudflare-docs)のもの（© Cloudflare, Inc.、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を、色と大きさを変えて使っています。Cloudflareの雲のロゴとWorkersのロゴは、[書面の許可なしには使えない](https://www.cloudflare.com/trademark/)ので、文字で表しています。Google、GitHub、Terraformも文字で表しています。
 
 ### 開いてから記録が返るまで
 
@@ -105,53 +79,89 @@ flowchart TB
 
 ## Cloudflareの設定の管理
 
-TerraformのようなIaC（設定をコードで管理する方法）は、最初の公開では使いません。これは提案で、計画の確認のときに確定します。
+設定は、TerraformとWranglerに分けてコードで管理します。同じものを両方で管理しません。
 
-| 対象 | 管理の方法 |
-| --- | --- |
-| Workerの設定、D1とR2とのつながり、週1回の予定 | `wrangler.jsonc`（リポジトリ） |
-| テーブルの形 | Drizzleのマイグレーション（リポジトリ） |
-| 公開の手順 | GitHub Actionsのワークフロー（リポジトリ） |
-| D1とR2の作成、Access、Googleのログインの設定、トークン | 管理画面。手順と設定値は `docs/deploy.md` に書く。メールアドレスなどの値は書かない |
+### 分担
+
+| 対象 | 管理するもの | 置き場所 |
+| --- | --- | --- |
+| D1「lifelog」の作成 | Terraform | `infra/storage` |
+| R2「lifelog-backup」の作成と、90日で消す決まり | Terraform | `infra/storage` |
+| Googleでのログイン、許可する人、守るWorker、セッションの長さ | Terraform | `infra/access` |
+| Workerの作成と公開、Workerの設定、D1とR2へのつなぎ、週1回の予定 | Wrangler | `wrangler.jsonc` |
+| D1のテーブルの形 | Wrangler | `apps/api/migrations` |
+| 登録、トークンの作成、Workerのシークレット | 手作業 | 手順を `docs/deploy.md` に書く |
+
+- 2つのフォルダに分けるのは、ログインの設定を変えるときに、データの入ったD1とR2に触れないようにするためです。
+- Accessが守るWorkerは、Wranglerが作ったものをTerraformが名前で探します。そのため `infra/access` は、最初の公開の後に適用します。
+- D1、R2、Accessのアプリには `prevent_destroy` を付けます。[D1は、作り直すとデータがすべて消えます](https://github.com/cloudflare/terraform-provider-cloudflare/blob/main/docs/resources/d1_database.md)。Accessのアプリを消すと、画面が誰でも開けるようになります。
+- Terraformで管理する設定は、管理画面では変えません。変えると、次の適用で元に戻ります。
+
+### 状態ファイルの保存先
+
+Terraformは、作ったものの一覧を状態ファイルに記録します。ここには、許可するメールアドレスとGoogleのシークレットが、読める形で入ります。
 
 | 案 | 長所 | 短所 |
 | --- | --- | --- |
-| Wranglerと手順書（採用） | 仕組みを増やさずに済む。よく変わるものは、すべてリポジトリで管理できる | Accessの設定の変更がGitに残らない。作り直すときは手作業になる |
-| D1、R2、AccessだけをTerraformにする | 設定の差分をレビューでき、同じ環境を作り直せる | 状態ファイルに、許可するメールアドレスとGoogleのシークレットが入るので、非公開の保存先が要る。Accessを変えられる強いトークンも要る |
-| WorkerもTerraformにする | すべてを1か所で管理できる | [ビルドはWranglerなどで別に行い、設定をTerraformにも写す必要がある](https://developers.cloudflare.com/workers/platform/infrastructure-as-code/) |
+| 非公開のR2バケット（採用） | 新しいサービスの登録が要らない。[保存のときに暗号化され、同時の適用も防げる](https://developers.cloudflare.com/terraform/advanced-topics/remote-backend/)。無料枠に収まる | 前の版が残らない。バケットは手で作る |
+| HCP Terraform | [500リソースまで無料](https://developer.hashicorp.com/terraform/cloud-docs/overview)。前の版が残る | アカウントとトークンが1つ増え、メールアドレスとシークレットを別の会社にも預けることになる |
+| Macの中のファイル | 準備が要らない | Macが壊れると失う。暗号化や同時の適用への備えを自分で用意する |
+| Gitのリポジトリ | - | 公開リポジトリなので使えない |
 
-環境が1つで、管理画面で作るものは数個だけです。一度作ればほとんど変わらないので、Terraformの準備と保守の手間に見合いません。検証用の環境を足すときや、Accessの設定をよく変えるようになったときに、2つ目の案を検討します。[Terraformのプロバイダーは、Worker単位のAccessに対応しています](https://github.com/cloudflare/terraform-provider-cloudflare/blob/main/docs/resources/zero_trust_access_application.md)。今ある設定は、後から取り込めます。
+バケット「lifelog-tfstate」は、公開の設定をせず、専用のキーでだけ読み書きします。状態ファイルを失っても、CloudflareにあるD1やAccessは消えません。どのリソースも[取り込み（import）](https://developer.hashicorp.com/terraform/language/import)ができるので、状態を作り直せます。
+
+### 適用する場所
+
+| 案 | 長所 | 短所 |
+| --- | --- | --- |
+| 利用者のMac（採用） | 強いトークンとメールアドレスをGitHubに置かない。適用の前に、差分を自分の目で見られる | マージした後に、手で適用する |
+| GitHub Actions | マージで自動的に適用できる | Accessを変えられるトークンをGitHubに置く。公開リポジトリなので、差分のログを誰でも読める |
+
+Terraformの `sensitive` だけでは、ログから値を隠しきれません。2026-12-30に仮の値で試したところ、入力した値は `(sensitive value)` と出ましたが、適用の後に読み直した値は、次の `plan` にそのまま出ました。保存した `plan` のファイルにも、値が読める形で入っていました。
+
+そこで、次のようにします。
+
+- `plan` と `apply` はMacだけで行います。表示された内容は、PR、issue、チャットに貼りません。
+- `plan` をファイルに保存しません。
+- CIでは、書式、構文、仮の値を使ったテストだけを行います。トークンも状態ファイルも使いません。
+- 変えるときは、PRをマージしてから、Macで `main` を適用します。
+
+### 値の置き場所
+
+トークン、メールアドレス、Googleのシークレットは、MacのKeychainに入れます。`scripts/terraform.sh` が読み出し、環境変数でTerraformに渡します。作業フォルダにはファイルを作らないので、誤ってコミットすることがありません。
 
 ## ログイン
 
 ### 許可するアカウント
 
-許可する3つのメールアドレスはAccessのポリシーに置きます。リポジトリ、issue、PR、GitHubの設定には書きません。
+許可する3つのメールアドレスはAccessのポリシーに置き、Terraformで登録します。値はMacのKeychainから渡し、リポジトリ、issue、PR、GitHubの設定には書きません。
 
 | 案 | 長所 | 短所 |
 | --- | --- | --- |
-| Accessのポリシー（採用） | アプリが動く前に止まる。画面の操作だけで変えられる。自前の確認処理が要らない | Cloudflareの管理画面に入れる人には見える |
+| Accessのポリシー（採用） | アプリが動く前に止まる。自前の確認処理が要らない | Cloudflareの管理画面に入れる人と、Terraformの状態ファイルを読める人には見える |
 | Workersのシークレット、Secrets Store | 保存した値を後から表示できない | Accessとは別に、許可を確かめる処理を自分で書く。Accessの一覧も必要なので、2か所を直すことになる |
 
 APIはAccessの署名で確かめたメールアドレスを利用者の識別に使います。許可の一覧はAPIには持ちません。
 
 ### Accessの設定
 
+次の値を `infra/access` に書きます。
+
 | 設定 | 値 | 理由 |
 | --- | --- | --- |
-| 守る範囲 | Worker「lifelog」の「All traffic」 | [本番の `workers.dev`、プレビュー、後から足すドメインのすべてを守れる](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) |
+| 守る範囲 | Worker「lifelog」のすべての通信（`type = "worker"`） | [本番の `workers.dev`、プレビュー、後から足すドメインのすべてを守れる](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) |
 | ポリシー | Allow。Includeの「Emails」に3つのアドレス | 個人のアドレスを1つずつ許可する |
 | ログイン方法 | Googleだけ | 標準で入っているCloudflareアカウントでのログインを使わない |
 | Apply instant authentication | 切る | ログアウトした直後に、自動でログインし直さないようにする |
-| セッションの長さ | アプリとグローバルの両方を1か月 | [1か月が最長](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/)。なくしたスマホは管理画面から切れる |
+| セッションの長さ | アプリとグローバルの両方を30日（`720h`） | [1か月が最長](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/)。なくしたスマホは管理画面から切れる |
 | CookieのHttpOnly | 入れる | 画面のスクリプトからCookieを読めないようにする |
 | CookieのSameSite | Lax | ほかのサイトからの書き込みにCookieを付けない |
 
-Workerの画面からAccessを有効にするとき、選べるのは「Cloudflareアカウントのメンバー」か「メールのドメイン」だけです。いったん前者で有効にし、続けてZero Trustの画面で3つのアドレスに置き換えます。
+Zero Trustの組織は、登録したときに作られます。Terraformでは、それを取り込んでからセッションの長さだけを変えます。
 
 ### Googleの準備
 
-Google CloudでOAuthクライアントを1つ作り、クライアントIDとシークレットをAccessに登録します。Google Workspaceの契約は要りません。手順は[Cloudflareの資料](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/)のとおりです。
+Google CloudでOAuthクライアントを1つ作り、クライアントIDとシークレットをKeychainに入れます。Accessへの登録はTerraformが行います。Google Workspaceの契約は要りません。手順は[Cloudflareの資料](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/)のとおりです。
 
 同意画面の公開状態は「テスト」のままで構いません。Googleは、名前、メールアドレス、プロフィールだけを使うアプリを、[テストユーザーの登録と7日間の期限の対象から外しています](https://support.google.com/cloud/answer/15549945)。
 
@@ -262,6 +272,17 @@ Accessの期限が切れると、APIのリクエストは標準ではログイ�
 | `ACCESS_TEAM_NAME`、`ACCESS_AUD` | Worker「lifelog」のシークレット | 公開し直しても残る |
 | D1の `database_id` | `wrangler.jsonc` | これだけでは読み書きできない値なので、リポジトリに書く |
 
+次の値は、GitHubには置きません。
+
+| 名前 | 置き場所 | 内容 |
+| --- | --- | --- |
+| Terraform用のAPIトークン | MacのKeychain | 権限は「D1: Edit」「Workers R2 Storage: Edit」「Access: Apps and Policies: Edit」「Access: Organizations, Identity Providers, and Groups: Edit」「Workers Scripts: Read」。期限は90日。切れたら、次に使うときに作り直す |
+| 状態ファイル用のR2のキー | MacのKeychain | 「lifelog-tfstate」だけの「Object Read & Write」 |
+| 書き出し用のトークン | Worker「lifelog-backup」のシークレット | 権限はD1だけ |
+| 許可するメールアドレス、GoogleのクライアントIDとシークレット、アカウントID、チーム名 | MacのKeychain | Terraformに渡す |
+
+Terraform用のトークンはログインの許可を変えられるので、公開用のトークンと分けます。
+
 Environmentは `main` からだけ使えるようにします。PRのCIからはシークレットを読めません。トークンにAccessの権限を付けないので、GitHubから漏れてもログインの許可は変えられません。
 
 リポジトリとCIのログは誰でも読めます。公開のジョブでは、URLとホスト名が伏せられることを確かめます。
@@ -312,20 +333,31 @@ GitHub Actionsの定期実行は使いません。公開リポジトリでは、
 
 パスワード、トークン、シークレットの入力は、利用者が行います。クリックする場所まで書いた手順書を `docs/deploy.md` に作ります。
 
+**最初に1回だけ、手作業で行うもの**
+
 1. 今あるCloudflareのアカウントで、2段階認証が有効かを確かめる。
 2. `workers.dev` のサブドメインを決める。URLに入るので、氏名やメールアドレスとわかる名前は避ける。
-3. Zero Trustの無料プランに登録し、チーム名を決める。
-4. D1のデータベース「lifelog」を作り、`database_id` を伝える。
-5. 公開用のトークンを作る。
-6. GitHubに、Environment「production」、3つのシークレット、変数 `DEPLOY_ENABLED` を登録する。
-7. 最初の公開が終わったら、Google CloudでOAuthクライアントを作り、Accessに登録する。
-8. WorkerのAccessを有効にし、3つのメールアドレスを登録する。
-9. チーム名とAUDを、Workerのシークレットに登録する。
-10. 3つのアカウントと、許可していないアカウントで試す。
-11. iPhoneで確かめる（#112）。
-12. R2に登録し、バケットと書き出し用のトークンを作る。
+3. Zero Trustの無料プランに登録し、チーム名を決める。支払い方法の入力が要る。
+4. R2に登録し、状態ファイル用のバケット「lifelog-tfstate」と、そのキーを作る。
+5. Terraform用と公開用のトークンを作る。
+6. Google CloudでOAuthクライアントを作る。
+7. Terraformに渡す値を、MacのKeychainに入れる。
 
-7から9が済むまで、画面の外枠は誰でも開けますが、APIはすべて断ります。画面のコードはもともと公開されているので、見えて困るものはありません。
+**手順どおりにコマンドを動かすもの**
+
+8. `infra/storage` を適用する。D1とバックアップ用のR2バケットができる。`database_id` を伝える。
+9. GitHubに、Environment「production」、3つのシークレット、変数 `DEPLOY_ENABLED` を登録する。
+10. `database_id` を入れるPRをマージする。これが最初の公開になる。
+11. `infra/access` を適用する。Googleでのログインと、3つのアカウントの許可が入る。
+12. チーム名とAUDを、Workerのシークレットに登録する。
+
+**確かめるもの**
+
+13. 3つのアカウントと、許可していないアカウントで試す。
+14. iPhoneで確かめる（#112）。
+15. 書き出し用のトークンを作って登録し、バックアップを確かめる。
+
+10から12が済むまで、画面の外枠は誰でも開けますが、APIはすべて断ります。画面のコードはもともと公開されているので、見えて困るものはありません。
 
 ## 受け入れ条件
 
@@ -341,6 +373,8 @@ GitHub Actionsの定期実行は使いません。公開リポジトリでは、
 - [ ] テストが失敗した変更は公開されない
 - [ ] 公開のログに、URL、アカウントID、メールアドレスが出ない
 - [ ] 書き出したコピーから、別のD1に復元できる
+- [ ] 適用の後に `plan` をもう一度動かすと、差分がない
+- [ ] リポジトリ、PR、CIのログに、状態ファイルの中身、メールアドレス、シークレットがない
 
 ## 公開した環境で確かめること
 
@@ -348,5 +382,6 @@ GitHub Actionsの定期実行は使いません。公開リポジトリでは、
 - 静的アセットのあるWorkerに、`Cf-Access-Jwt-Assertion` が届くこと
 - iPhoneのホーム画面から開いたアプリで、ログインとログインのやり直しができること
 - 許可した人のリクエストで、CPUの時間が10ミリ秒に収まること
-- 公開用のトークンの2つの権限で足りること
+- 公開用のトークンの2つの権限と、Terraform用のトークンの5つの権限で足りること
+- Zero Trustの組織を取り込んで適用しても、セッションの長さのほかは変わらないこと
 - それまでに作ったすべてのマイグレーションが、本番のD1ですべて成功すること
