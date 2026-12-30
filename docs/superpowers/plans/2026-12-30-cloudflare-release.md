@@ -25,17 +25,22 @@
 
 ## 進める順番
 
-1タスクを1つのsub-issueと1つのPRにする。家計簿までのPRと、「払った人」をなくす変更が `main` に入ってから始める。列を消すマイグレーションを、本番に記録が入る前に済ませるためである。
+1タスクを1つのsub-issueと1つのPRにする。PRは2つの列に分けて積む。
+
+- **`main` から始まる列:** タスク4 → 5 → 7。家計簿のPRを待たずにマージできる。
+- **家計簿のスタックの上に積む列:** タスク1 → 2 → 3。APIと画面のファイルが家計簿のPRと重なるので、その後に積む。
+
+タスク6は、2つの列と、「払った人」をなくす変更が `main` に入ってから始める。列を消すマイグレーションを、本番に記録が入る前に済ませるためである。
 
 | タスク | 内容 | 利用者の操作 |
 | --- | --- | --- |
 | 1 | APIでAccessの署名を検証する | なし |
 | 2 | 画面をAccessのログインに対応させる | なし |
-| 3 | 公開用の設定とヘッダーを足す | なし |
+| 3 | セキュリティのヘッダーを足す | なし |
 | 4 | TerraformでD1、R2、Workerの入れ物、Accessを定義する | なし |
-| 5 | 自動の公開と手順書を作る | なし |
+| 5 | 公開用の設定、自動の公開、手順書を作る | なし |
 | 6 | Terraformの適用と最初の公開 | あり |
-| 7 | 週1回のバックアップ | あり |
+| 7 | 週1回のバックアップ | あり（コードとテストは、なし） |
 
 タスク5をマージすると `production` ブランチができるが、Workers Buildsをつなぐまでは何も公開されない。#112（iPhoneの実機）はタスク6の後に行う。
 
@@ -176,25 +181,11 @@ test("入力の途中でAccessの期限が切れても、ログインし直す�
   ほかのサイトへの転送（302）でも同じ画面になるテストも加える。
 - [ ] **Step 8: 画面のキャプチャとGIFを取り、確認のコマンドをすべて実行し、コミットする。** `feat: Cloudflare Accessのログインに画面を対応させる`
 
-### Task 3: 公開用の設定とヘッダーを足す
+### Task 3: セキュリティのヘッダーを足す
 
 **Files:**
-- Create: `apps/web/public/_headers`、`scripts/check-deploy-config.mjs`
-- Modify: `apps/api/wrangler.jsonc`、`package.json`（`check:deploy`）
-- Test: `tests/e2e/security-headers.spec.ts`、`scripts/check-deploy-config.test.mjs`（`node --test`。CIのlintのジョブで動かす）
-
-**Interfaces:**
-- Produces: `pnpm check:deploy`。`checkDeployConfig(config: object): string[]` が問題の一覧を返し、1つでもあれば終了コード1。
-
-`wrangler.jsonc` に次の値を足す。
-
-```jsonc
-"workers_dev": true,
-// バージョンごとのURLは使わない。
-"preview_urls": false,
-// リクエストのヘッダーにはメールアドレスが入るので、エラーだけを残す。
-"observability": { "enabled": true, "logs": { "invocation_logs": false } }
-```
+- Create: `apps/web/public/_headers`
+- Test: `tests/e2e/security-headers.spec.ts`
 
 `_headers` には、すべて `/*` にかける形で次の値を書く。
 
@@ -206,11 +197,9 @@ X-Content-Type-Options: nosniff
 
 `style-src` の `'unsafe-inline'` は、Radix UIが `<style>` を足すために要る。
 
-- [ ] **Step 1: `checkDeployConfig` の失敗するテストを書く。** 次のそれぞれを問題として返す: `vars` に `LOCAL_LOGIN` がある、`keep_vars` が `true`、`preview_urls` が `false` でない、`database_id` が `00000000-0000-0000-0000-000000000000`。正しい設定では空の一覧を返す。
-- [ ] **Step 2: 実装し、テストを通す。** 今の `wrangler.jsonc` に対する `pnpm check:deploy` は、`database_id` の1件だけで失敗する。
-- [ ] **Step 3: ヘッダーの失敗するE2Eを書く。** `/` と `/settings` の応答に3つのヘッダーが上の値で付く。カレンダー、シート、ダイアログ、日付の欄を開いても、`securitypolicyviolation` が1件も起きない。
-- [ ] **Step 4: 設定とヘッダーを足し、E2Eをすべて通す。** CSPで動かなくなった画面があれば、許可を広げる前に、要る理由をPRに書く。
-- [ ] **Step 5: 確認のコマンドをすべて実行し、コミットする。** `feat: 公開用の設定とセキュリティのヘッダーを足す`
+- [ ] **Step 1: ヘッダーの失敗するE2Eを書く。** `/` と `/settings` の応答に3つのヘッダーが上の値で付く。カレンダー、シート、ダイアログ、日付の欄を開いても、`securitypolicyviolation` が1件も起きない。
+- [ ] **Step 2: ヘッダーを足し、E2Eをすべて通す。** CSPで動かなくなった画面があれば、許可を広げる前に、要る理由をPRに書く。
+- [ ] **Step 3: 確認のコマンドをすべて実行し、コミットする。** `feat: 画面にセキュリティのヘッダーを足す`
 
 ### Task 4: TerraformでD1、R2、Workerの入れ物、Accessを定義する
 
@@ -259,16 +248,27 @@ X-Content-Type-Options: nosniff
 - [ ] **Step 6: `docs/coding-rules.md` に、仕様書の「分担」、Wranglerが書き込む5つの設定を `wrangler.jsonc` だけに書く決まり、`plan` の表示を外に貼らない決まりを書く。**
 - [ ] **Step 7: 確認のコマンドをすべて実行し、コミットする。** `feat: D1、R2、Workerの入れ物、AccessをTerraformで定義する`
 
-### Task 5: 自動の公開と手順書を作る
+### Task 5: 公開用の設定、自動の公開、手順書を作る
 
 **Files:**
-- Create: `docs/deploy.md`、`scripts/deploy-production.sh`
-- Modify: `.github/workflows/ci.yml`、`docs/coding-rules.md`、`README.md`、`package.json`（`deploy:production`）、`apps/api/package.json`（`db:migrate:remote`、`deploy`）
+- Create: `docs/deploy.md`、`scripts/deploy-production.sh`、`scripts/check-deploy-config.mjs`
+- Test: `scripts/check-deploy-config.test.mjs`、`scripts/deploy-production.test.mjs`（`node --test`。CIのlintのジョブで動かす）
+- Modify: `apps/api/wrangler.jsonc`、`.github/workflows/ci.yml`、`docs/coding-rules.md`、`README.md`、`package.json`（`deploy:production`）、`apps/api/package.json`（`db:migrate:remote`、`deploy`）
 
 **Interfaces:**
-- Consumes: `pnpm check:deploy`（タスク3）
+- Produces: `pnpm check:deploy`。`checkDeployConfig(config: object): string[]` が問題の一覧を返し、1つでもあれば終了コード1。
 - Produces: `production` ブランチ。`main` でCIがすべて成功したコミットだけを指す
 - Produces: `pnpm deploy:production`。Workers Buildsの公開コマンドにする
+
+`wrangler.jsonc` に次の値を足す。
+
+```jsonc
+"workers_dev": true,
+// バージョンごとのURLは使わない。
+"preview_urls": false,
+// リクエストのヘッダーにはメールアドレスが入るので、エラーだけを残す。
+"observability": { "enabled": true, "logs": { "invocation_logs": false } }
+```
 
 `ci.yml` に足すジョブの骨組みは次のとおり。`permissions` は、このジョブだけ `contents: write` にする。
 
@@ -314,12 +314,14 @@ Workers Buildsに設定する値（`docs/deploy.md` に書く）:
 | トークン | 仕様書の「トークンと設定の置き場所」の5つの権限で、利用者が作ったもの |
 | ビルド用の変数 | `APP_URL`（シークレット） |
 
-- [ ] **Step 1: `publish` ジョブとスクリプトを書く。** `actionlint` と `shellcheck` で確かめる。
-- [ ] **Step 2: 公開せずに確かめる。** 偽の `wrangler` を `PATH` の先頭に置き、マイグレーションが失敗すると `wrangler deploy` が呼ばれないこと、`production` 以外のブランチでは何も呼ばれないことを確かめる。`wrangler deploy --dry-run` で、画面のファイルとD1の設定が入ることを確かめる。PRのCIで `publish` が飛ばされ、マージの後に `production` が `main` と同じコミットになることを見る。
-- [ ] **Step 3: `docs/coding-rules.md` に、マイグレーションの決まりを足す。** 仕様書の「失敗したとき」の2項目を書く。
-- [ ] **Step 4: `docs/deploy.md` を書く。** 仕様書の「利用者が行うこと」を、開く画面、押すボタン、入力する値の順に書く。続けて、次の操作を書く: Workerを前のバージョンに戻す、D1を戻す（消える記録の説明と、戻す前のブックマークの控えも）、許可するアカウントを変える（Keychainの値を直して Terraformを適用する）、状態ファイルを失ったときに取り込み直す、スマホをなくしたときにログインを切る、公開用のトークンを作り直す。
-- [ ] **Step 5: READMEに、公開の仕組みと `docs/deploy.md` へのリンクを足す。URLは書かない。**
-- [ ] **Step 6: 確認のコマンドをすべて実行し、コミットする。** `feat: mainへのマージで自動的に公開する`
+- [ ] **Step 1: `checkDeployConfig` の失敗するテストを書く。** 次のそれぞれを問題として返す: `vars` に `LOCAL_LOGIN` がある、`keep_vars` が `true`、`preview_urls` が `false` でない、`database_id` が `00000000-0000-0000-0000-000000000000`。正しい設定では空の一覧を返す。
+- [ ] **Step 2: 実装し、テストを通す。** 今の `wrangler.jsonc` に対する `pnpm check:deploy` は、`database_id` の1件だけで失敗する。
+- [ ] **Step 3: `publish` ジョブとスクリプトを書く。** `actionlint` と `shellcheck` で確かめる。
+- [ ] **Step 4: 公開せずに確かめる。** 偽の `wrangler` を `PATH` の先頭に置き、マイグレーションが失敗すると `wrangler deploy` が呼ばれないこと、`production` 以外のブランチでは何も呼ばれないことを確かめる。`wrangler deploy --dry-run` で、画面のファイルとD1の設定が入ることを確かめる。PRのCIで `publish` が飛ばされ、マージの後に `production` が `main` と同じコミットになることを見る。
+- [ ] **Step 5: `docs/coding-rules.md` に、マイグレーションの決まりを足す。** 仕様書の「失敗したとき」の2項目を書く。
+- [ ] **Step 6: `docs/deploy.md` を書く。** 仕様書の「利用者が行うこと」を、開く画面、押すボタン、入力する値の順に書く。続けて、次の操作を書く: Workerを前のバージョンに戻す、D1を戻す（消える記録の説明と、戻す前のブックマークの控えも）、許可するアカウントを変える（Keychainの値を直して Terraformを適用する）、状態ファイルを失ったときに取り込み直す、スマホをなくしたときにログインを切る、公開用のトークンを作り直す。
+- [ ] **Step 7: READMEに、公開の仕組みと `docs/deploy.md` へのリンクを足す。URLは書かない。**
+- [ ] **Step 8: 確認のコマンドをすべて実行し、コミットする。** `feat: mainへのマージで自動的に公開する`
 
 ### Task 6: Terraformの適用と最初の公開
 
@@ -342,7 +344,7 @@ Workers Buildsに設定する値（`docs/deploy.md` に書く）:
 
 ### Task 7: 週1回のバックアップ
 
-**始める条件:** タスク6が終わり、本番のアプリが動いていること。
+**始める条件:** コードとテスト（ステップ1と2、手順書）は、タスク5の後に始めてよい。ステップ3から5は、タスク6が終わり、本番のアプリが動いてから行う。
 
 **Files:**
 - Create: `apps/backup/package.json`、`tsconfig.json`、`wrangler.jsonc`、`vitest.config.ts`、`src/index.ts`、`src/export-database.ts`、`src/export-database.test.ts`

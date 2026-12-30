@@ -23,12 +23,12 @@ Cloudflare、Google、GitHubの仕様は、2026-12-30に公式資料で確かめ
 | 公開のきっかけ | `main` へのマージで自動的に公開する | 決定 |
 | 公開を動かす場所 | CloudflareのWorkers Builds。GitHubにはトークンを置かない | 決定 |
 | ログイン | Cloudflare AccessとGoogle認証。3アカウントだけを許可する | 決定 |
-| 許可するアカウントの置き場所 | Accessのポリシー | 提案。計画の確認のときに確定する |
+| 許可するアカウントの置き場所 | Accessのポリシー | 決定 |
 | ログインし直す間隔 | 1か月 | 決定 |
 | バックアップ | D1の復元機能と、R2への週1回のコピー | 決定 |
 | Cloudflareの設定の管理 | D1、R2、AccessはTerraform。Workerの公開とテーブルの形はWrangler | 決定 |
 | Workerの入れ物 | Terraformで作り、コードの公開はWranglerに任せる | 決定 |
-| Terraformの状態ファイル | 非公開のR2バケットに置き、利用者のMacから適用する | 提案。計画の確認のときに確定する |
+| Terraformの状態ファイル | 非公開のR2バケットに置き、利用者のMacから適用する | 決定 |
 | iPhoneの実機での確認（#112） | 公開の直後に、テスト用アカウントで行う | 決定 |
 
 Cloudflareのアカウントとテスト用のGoogleアカウントは、どちらもすでにあります。
