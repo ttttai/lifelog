@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 「わが家計」の支出、収入、固定費を、合計と負担額を変えずに、公開済みのLifeLogへ1回だけ移す。
+**Goal:** 「わが家計」の支出、収入、支出の固定費を、合計と負担額を変えずに、公開済みのLifeLogへ1回だけ移す。
 
 **Architecture:** 「わが家計」のPostgreSQLから1つのJSONを読み取り専用で書き出し、MacでLifeLogの行に変換する。本番のD1の書き出しを読み込んだ手元のSQLiteで試し、合計が合ったときだけSQLのファイルを作る。本番にはWranglerでそのファイルを入れ、もう一度書き出して同じ比較をする。
 
@@ -38,7 +38,7 @@
 
 - 割り勘の余りの1円を、グループを作った人でないほうが負担している: 分け方は割り勘になり、負担額は「わが家計」のまま残る。（Task 1）
 - 「わが家計」で消したカテゴリと同じ名前のカテゴリが、LifeLogで表示中: 1つにまとまり、LifeLogのカテゴリは表示のまま変わらない。（Task 1）
-- 取り込む月の固定の収入の日付が、取り込む日より後: その月の分は入らず、二人が後で入力しても重複しない。（Task 1）
+- 「わが家計」に固定の収入がある: LifeLogには1件も入らず、合計の比較は一致し、移さないものとして一覧に出る。（Task 1、2）
 - メモに `'` や改行、絵文字がある: 本番でも同じ文字で残る。（Task 1）
 - LifeLogに、二人が先に入力した同じ支出や固定費がある: 重複の候補として一覧に出て、前からある記録は変わらない。（Task 2）
 
@@ -76,7 +76,7 @@ export type OldExport = {
   categories: { id: string; group_id: string; type: "expense" | "income"; name: string; color: string; sort_order: number; archived_at: string | null }[];
   transactions: { id: string; group_id: string; type: "expense" | "income"; amount_minor: number; transaction_date: string; category_id: string; recipient_member_id: string | null; memo: string | null; created_at: string }[];
   transaction_allocations: { transaction_id: string; member_id: string; amount_minor: number }[];
-  recurring_transactions: { id: string; group_id: string; type: "expense" | "income"; name: string; amount_minor: number; day_of_month: number; start_month: string; end_month: string | null; category_id: string; recipient_member_id: string | null; memo: string | null; created_at: string }[];
+  recurring_transactions: { id: string; group_id: string; type: "expense" | "income"; name: string; amount_minor: number; day_of_month: number; start_month: string; end_month: string | null; category_id: string; memo: string | null; created_at: string }[];
   recurring_transaction_allocations: { recurring_transaction_id: string; member_id: string; amount_minor: number }[];
 };
 
@@ -128,13 +128,13 @@ export function differences(expected: Totals, actual: Totals): string[]; // 違�
 - 色の置き換えは、仕様書の表のとおり。
 - 分け方は、0円を除いた負担が1人なら `single`、2人で差が1円以内なら `half`、ほかは `custom`。負担額は、2人分を0円も含めて入れる。
 - `created_at` は `new Date(value).toISOString()` にする。月は先頭の7文字。
-- 固定費の変更の履歴の番号と、固定の収入から作る収入の番号は、`元の番号:revision` と `元の番号:YYYY-MM` のSHA-256の先頭16バイトから作るUUID（バージョン8）にし、作り直しても同じにする。
-- 固定の収入は、始まる月から、最後の月と取り込む日の早いほうまで。取り込む日は、`exported_at` を `todayInJapan` で日本の日付にしたもの。
+- 固定費の変更の履歴の番号は、`元の番号:revision` のSHA-256の先頭16バイトから作るUUID（バージョン8）にし、作り直しても同じにする。
+- `recurring_transactions` の `type` が `income` の行は変換しない。`oldTotals` にも数えない。
 - 確認には `checkTransaction`、`checkFixedCost`、`checkCategory`、`CATEGORY_MAX_COUNT` を使う。`checkFixedCost` が見ない最後の月は `checkFixedCostEnd` で確かめる。最初の1件で止めず、すべての理由を返す。
 - SQLは1行に1つの `INSERT` にし、カテゴリ、支出と収入、負担額、固定費、変更の履歴、負担額の順に並べる。文字は `'` を `''` にする。`BEGIN` と `COMMIT` は入れない（D1の決まり）。
 - `openLifeLog` は、外部キーを無効にしたメモリの中のSQLiteで `apps/api/migrations/*.sql` を順に動かし、データを入れてから `PRAGMA foreign_keys = ON` にする。Wranglerの書き出しは、参照する表より先に行が出ることがあるため。
 - `oldTotals` は `convert` の行を使わず、`OldExport` から直接計算する。`lifeLogTotals` は、`old` から来た番号の記録だけをDBから読み、`fixedCostEntries` と `amountFor` で計算する。同じ間違いを両方に入れないためである。
-- 比べる期間は、最も古い記録か固定費の月から、取り込む月まで。支出の固定費は、取り込む月の分をどちらも数える。
+- 比べる期間は、最も古い記録か固定費の月から、取り込む月まで。取り込む月は、`exported_at` を `todayInJapan` で日本の日付にした月。支出の固定費は、取り込む月の分をどちらも数える。
 
 - [ ] **Step 1: 作ったデータで、変換のテストを書く**
 
@@ -150,9 +150,7 @@ test("光熱費は水道光熱に、同じ名前のカテゴリは今あるカ�
 test("消したカテゴリは非表示で足し、LifeLogに同じ名前があればそちらに入れて変えない", …)
 test("settings.jsonで、カテゴリを別の名前に移せる", …)
 test("支出の固定費は、始まる月からの1つの履歴になる", …)
-test("固定の収入は、取り込む日までの月だけ収入になる", …)
-  // 開始2026-10、25日、取り込む日2026-12-30 → 3件。24日に取り込むと2件
-  // 終わりが2026-11なら2件。noteは「給与」、メモがあれば「給与\nメモ」
+test("固定の収入は、固定費にも収入にもならない", …)
 test("消した記録と、ほかのグループの記録は入らない", …)
 test("すでにLifeLogにある番号の記録は除く", …)
 test("1億円、2100年の日付、21文字のカテゴリ、対応のないメンバーを、すべて理由に出す", …)
@@ -169,7 +167,7 @@ Expected: `convert` がないため失敗する。
 
 ```ts
 test("作ったSQLを入れると、月、種類、カテゴリ、メンバーごとの件数と合計が一致する", …)
-  // differences(oldTotals(…), lifeLogTotals(…)) が []
+  // 固定の収入が1件あるデータで、differences(oldTotals(…), lifeLogTotals(…)) が []
 test("前からある記録とカテゴリは、入れた後も変わらない", …)
 test("同じSQLを2回入れると失敗し、記録は増えない", …)
   // BEGINで囲んで入れ、2回目は例外。ROLLBACKの後の件数が同じ
@@ -208,7 +206,7 @@ git commit -m "feat: 「わが家計」の記録をLifeLogの形に変換する"
 
 決めておくこと:
 
-- `export-old.sql` は `BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` で始め、`to_jsonb` と `jsonb_agg` で1つのJSONを出す。`OldExport` の項目のほかに、予算の2つの表と、資産の3つの表を同じ名前で入れる。表示名は `profiles` から取る。`auth.users`、招待、LINEの表、`app_private` は読まない。`deleted_at` のある記録は出さない。
+- `export-old.sql` は `BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` で始め、`to_jsonb` と `jsonb_agg` で1つのJSONを出す。`OldExport` の項目だけを入れる。表示名は `profiles` から取る。`auth.users`、招待、予算、資産、LINEの表、`app_private` は読まない。`deleted_at` のある記録は出さない。
 - `export-old.sh` は、接続文字列をコマンドの引数と画面に出さず、Dockerには `-e PROD_DB_URL` と名前だけを渡す。`psql` は `--no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1` で動かす。`--quiet` がないと、`BEGIN` などの表示がJSONに混ざる。一時的な名前に書き、成功したときだけ `old.json` にする。`umask 077` にする。
 - `settings.json` がなければ、`prepare` は、両方のグループとメンバーの表示名と番号を並べたひな形を `settings.json` に書き、`needs_settings` を返す。`members` の値は空にする。
 - `prepare` は、変換 → 手元のSQLiteに入れる → 合計を比べる、の順に行う。1つでも合わなければ `report.md` に理由を書き、前に作った `import.sql` があれば消して `stopped` を返す。
@@ -224,7 +222,7 @@ test("合計が合うと、import.sqlとreport.mdができる", …)
 test("変換できない記録があると、import.sqlを残さず、理由をreport.mdに書く", …)
 test("画面には、金額、名前、メモを出さない", …)
 test("先にLifeLogに入力した同じ支出と、同じ名前の固定費を、候補に出す", …)
-test("メモが入らない固定費と、カテゴリの移す先を一覧に出す", …)
+test("メモが入らない固定費、移さない固定の収入、カテゴリの移す先を一覧に出す", …)
 test("verifyは、前からある記録が変わっていれば失敗する", …)
 test("リポジトリの中と、CIでは動かない", …)
 test("export-old.shは、失敗するとold.jsonを作らず、接続文字列を出さない", …) // 偽のdockerをPATHに置く
@@ -258,7 +256,7 @@ pnpm --filter @lifelog/api exec wrangler d1 export lifelog --remote --no-schema 
 ```
 
 - [ ] **Step 3: `prepare` を動かし、`settings.json` を埋めて、もう一度動かす。** Expected: 件数と「一致しました」が出る。
-- [ ] **Step 4: 利用者が `report.md` を見る。** 月ごとの合計を「わが家計」の画面と2か月分くらべ、カテゴリの移す先を決める。違っていれば `settings.json` を直してStep 3に戻る。重複の候補が同じ記録なら、LifeLogに入力したほうを利用者がアプリで消し、Step 2に戻る。
+- [ ] **Step 4: 利用者が `report.md` を見る。** 月ごとの合計を「わが家計」の画面と2か月分くらべ（収入は、一覧に出た固定の収入の分だけ少ない）、カテゴリの移す先を決める。違っていれば `settings.json` を直してStep 3に戻る。重複の候補が同じ記録なら、LifeLogに入力したほうを利用者がアプリで消し、Step 2に戻る。
 - [ ] **Step 5: 切り替える日に、二人とも両方のアプリの入力を止め、Step 1から3をもう一度行う。** 残っている重複の候補が、別々の記録であることを利用者が確かめる。
 - [ ] **Step 6: 利用者から、本番に入れる了承をもらう。** 件数と、戻し方を伝える。
 - [ ] **Step 7: 今の位置を控え、入れる。** `lifelog-before.txt` の位置は、戻すときに使う。
@@ -283,4 +281,4 @@ pnpm --filter @lifelog/api exec wrangler d1 execute lifelog --remote --file ~/li
 
 - [ ] **Step 1: 取り込みから7日たつか、利用者が問題ないと言うまで待つ。** D1を戻せるのは7日以内。
 - [ ] **Step 2: 道具を消し、仕様書を直すPRを作る。** `git commit -m "chore: 終わった「わが家計」の取り込みの道具を消す"`
-- [ ] **Step 3: 利用者に確かめてから、`~/lifelog-import` のファイルを消す。** `old.json` を残すかは利用者が決める。
+- [ ] **Step 3: 利用者に確かめてから、`~/lifelog-import` のファイルを消す。**
