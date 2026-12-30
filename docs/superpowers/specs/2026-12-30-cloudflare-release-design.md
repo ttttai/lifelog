@@ -25,21 +25,102 @@ Cloudflare、Google、GitHubの仕様は、2026-12-30に公式資料で確かめ
 | 許可するアカウントの置き場所 | Accessのポリシー | 提案。計画の確認のときに確定する |
 | ログインし直す間隔 | 1か月 | 決定 |
 | バックアップ | D1の復元機能と、R2への週1回のコピー | 決定 |
+| Cloudflareの設定の管理 | Wranglerと手順書。Terraformは使わない | 提案。計画の確認のときに確定する |
 | iPhoneの実機での確認（#112） | 公開の直後に、テスト用アカウントで行う | 決定 |
 
 Cloudflareのアカウントとテスト用のGoogleアカウントは、どちらもすでにあります。
 
 ## 全体の構成
 
-```text
-スマホ ──> Cloudflare Access ──> Worker「lifelog」 ──> D1「lifelog」
-            Googleで本人確認        画面とAPI
-            3アカウントだけ通す      APIで署名をもう一度確かめる
+### 使うサービスとつながり
 
-GitHub（mainへのマージ）──> CI ──> マイグレーション ──> Workerを公開
+```mermaid
+flowchart LR
+    phone["二人のスマホ<br/>ブラウザ、ホーム画面のアプリ"]
+    google["Google<br/>本人確認"]
 
-Worker「lifelog-backup」 ──（週1回）──> D1を書き出し、R2に保存
+    subgraph cf["Cloudflare（無料プラン）"]
+        access["Access<br/>許可した3アカウントだけ通す"]
+        subgraph app["Worker「lifelog」（workers.devのURL）"]
+            assets["静的アセット<br/>Reactの画面"]
+            api["Hono<br/>/api の処理"]
+        end
+        db[("D1「lifelog」<br/>予定、Todo、家計簿")]
+        backup["Worker「lifelog-backup」<br/>Workflows、週1回、URLなし"]
+        r2[("R2<br/>コピーを90日保存")]
+    end
+
+    subgraph gh["GitHub"]
+        actions["GitHub Actions<br/>テストと公開"]
+    end
+
+    phone -->|HTTPS| access
+    access <-->|ログイン| google
+    access -->|画面| assets
+    access -->|"API（署名付き）"| api
+    api -->|読み書き| db
+    backup -->|書き出し| db
+    backup -->|保存| r2
+    actions -->|"1. マイグレーション"| db
+    actions -->|"2. 公開"| app
 ```
+
+### 開いてから記録が返るまで
+
+```mermaid
+sequenceDiagram
+    actor user as スマホ
+    participant access as Cloudflare Access
+    participant google as Google
+    participant worker as Worker「lifelog」
+    participant db as D1
+
+    user->>access: アプリを開く
+    alt ログインしていない（1か月ごと）
+        access->>google: 本人確認を頼む
+        google-->>access: メールアドレス
+        Note over access: 許可した3アカウントでなければ、ここで断る
+    end
+    access->>worker: 画面を読む
+    worker-->>user: Reactの画面
+    user->>access: /api を呼ぶ
+    access->>worker: 署名を付けて渡す
+    Note over worker: 署名、発行元、期限、AUDを確かめる
+    worker->>db: 自分が見られる記録を読む
+    db-->>worker: 記録
+    worker-->>user: 記録
+```
+
+### mainへのマージから公開まで
+
+```mermaid
+flowchart LR
+    merge["mainへマージ"] --> test["lint、単体テスト、E2E"]
+    test -->|成功| mark["D1の今の位置を記録"]
+    test -->|失敗| stop["公開しない"]
+    mark --> migrate["D1のマイグレーション"]
+    migrate --> deploy["Workerを公開"]
+    deploy --> check["ログインなしで断られるか確認"]
+```
+
+## Cloudflareの設定の管理
+
+TerraformのようなIaC（設定をコードで管理する方法）は、最初の公開では使いません。これは提案で、計画の確認のときに確定します。
+
+| 対象 | 管理の方法 |
+| --- | --- |
+| Workerの設定、D1とR2とのつながり、週1回の予定 | `wrangler.jsonc`（リポジトリ） |
+| テーブルの形 | Drizzleのマイグレーション（リポジトリ） |
+| 公開の手順 | GitHub Actionsのワークフロー（リポジトリ） |
+| D1とR2の作成、Access、Googleのログインの設定、トークン | 管理画面。手順と設定値は `docs/deploy.md` に書く。メールアドレスなどの値は書かない |
+
+| 案 | 長所 | 短所 |
+| --- | --- | --- |
+| Wranglerと手順書（採用） | 仕組みを増やさずに済む。よく変わるものは、すべてリポジトリで管理できる | Accessの設定の変更がGitに残らない。作り直すときは手作業になる |
+| D1、R2、AccessだけをTerraformにする | 設定の差分をレビューでき、同じ環境を作り直せる | 状態ファイルに、許可するメールアドレスとGoogleのシークレットが入るので、非公開の保存先が要る。Accessを変えられる強いトークンも要る |
+| WorkerもTerraformにする | すべてを1か所で管理できる | [ビルドはWranglerなどで別に行い、設定をTerraformにも写す必要がある](https://developers.cloudflare.com/workers/platform/infrastructure-as-code/) |
+
+環境が1つで、管理画面で作るものは数個だけです。一度作ればほとんど変わらないので、Terraformの準備と保守の手間に見合いません。検証用の環境を足すときや、Accessの設定をよく変えるようになったときに、2つ目の案を検討します。[Terraformのプロバイダーは、Worker単位のAccessに対応しています](https://github.com/cloudflare/terraform-provider-cloudflare/blob/main/docs/resources/zero_trust_access_application.md)。今ある設定は、後から取り込めます。
 
 ## ログイン
 
