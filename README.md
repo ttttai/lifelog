@@ -84,6 +84,14 @@ E2Eテストは別の場所（`apps/api/.wrangler/e2e`）のデータベース�
 
 テーブルを変えるときは `apps/api/src/shared/infrastructure/schema.ts` を直し、`pnpm db:generate` でマイグレーションを作ります。
 
+## 公開する
+
+`main` にマージしてCIが成功すると、CIが `production` ブランチを進め、CloudflareのWorkers Buildsがテーブルの変更とWorkerの公開を行います。Workers Buildsをつなぐまでは、マージしても公開されません。
+
+D1、R2、Accessは `infra` のTerraformで管理し、Macから適用します。
+
+準備、元に戻す方法、困ったときの対応は [docs/deploy.md](docs/deploy.md) に書いています。
+
 ## 確認する
 
 ```sh
@@ -91,6 +99,7 @@ pnpm lint         # Biome
 pnpm lint:layers  # 層のルール
 pnpm typecheck    # 型検査
 pnpm test         # 単体テスト
+pnpm test:scripts # 公開とTerraformのスクリプトのテスト
 ```
 
 E2Eテストはビルドした画面に対して実行します。ポート8787を使うので、`pnpm dev` や `pnpm preview` は止めておきます。ブラウザの取得は初回と、Playwrightを更新したときに必要です。

@@ -170,3 +170,46 @@ jobs:
           name: e2e-results-${{ matrix.part }}
           path: test-results/
           retention-days: 7
+
+  # Workers Buildsはproductionブランチだけを公開する。設定はdocs/deploy.md。
+  publish:
+    name: productionブランチを進める
+    needs: [same-tree, lint, test, e2e]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && (needs.same-tree.outputs.passed == 'true'
+      || (needs.lint.result == 'success' && needs.test.result == 'success' && needs.e2e.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: publish
+      # 続けてマージしても、待っている実行を取り消さずに、1つずつ動かす。
+      queue: max
+    permissions:
+      contents: write
+    steps:
+      # 書き込めるトークンを持つので、リポジトリのコードは取り出さず、動かさない。
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          if ! error=$(gh api "$repo/git/ref/heads/production" 2>&1 >/dev/null); then
+            case "$error" in
+              *"HTTP 404"*) ;;
+              *) echo "$error" >&2; exit 1 ;;
+            esac
+            gh api -X POST "$repo/git/refs" -f ref=refs/heads/production -f sha="$GITHUB_SHA" --silent
+            echo "productionを作りました: $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          status=$(gh api "$repo/compare/production...$GITHUB_SHA" --jq .status)
+          case "$status" in
+            identical | behind)
+              echo "同じか新しいコミットが公開済みなので、何もしません。" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0 ;;
+            ahead) ;;
+            *) echo "productionとmainの履歴が分かれています: $status" >&2; exit 1 ;;
+          esac
+          # force=falseなので、古いコミットには戻らない。
+          gh api -X PATCH "$repo/git/refs/heads/production" -f sha="$GITHUB_SHA" -F force=false --silent
+          echo "productionを進めました: $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
