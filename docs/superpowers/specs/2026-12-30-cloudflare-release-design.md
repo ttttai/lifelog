@@ -35,7 +35,7 @@ Cloudflareのアカウントとテスト用のGoogleアカウントは、どち�
 ### 使うサービスとつながり
 
 ```mermaid
-flowchart LR
+flowchart TB
     phone["二人のスマホ<br/>ブラウザ、ホーム画面のアプリ"]
     google["Google<br/>本人確認"]
 
@@ -94,7 +94,7 @@ sequenceDiagram
 ### mainへのマージから公開まで
 
 ```mermaid
-flowchart LR
+flowchart TB
     merge["mainへマージ"] --> test["lint、単体テスト、E2E"]
     test -->|成功| mark["D1の今の位置を記録"]
     test -->|失敗| stop["公開しない"]
