@@ -3,6 +3,7 @@ import {
   categoryOrderSchema,
   categoryVisibilitySchema,
   createCategoryRequestSchema,
+  deleteCategoryQuerySchema,
   updateCategoryRequestSchema,
 } from "@lifelog/contract";
 import { Hono } from "hono";
@@ -13,6 +14,8 @@ import {
 } from "../../../shared/presentation/validate-json";
 import {
   createCategory,
+  deleteCategory,
+  getCategoryUsage,
   listCategories,
   reorderCategories,
   setCategoryHidden,
@@ -69,6 +72,21 @@ export function categoryRoutes(deps: { categories: CategoryRepository }) {
           return c.json(
             await setCategoryHidden(deps, c.var.access, categoryId, hidden),
           );
+        },
+      )
+      .get("/:groupId/categories/:categoryId/usage", async (c) =>
+        c.json(
+          await getCategoryUsage(deps, c.var.access, c.req.param("categoryId")),
+        ),
+      )
+      .delete(
+        "/:groupId/categories/:categoryId",
+        validateQuery(deleteCategoryQuerySchema),
+        async (c) => {
+          const categoryId = c.req.param("categoryId");
+          const { moveTo } = c.req.valid("query");
+          await deleteCategory(deps, c.var.access, categoryId, moveTo);
+          return c.body(null, 204);
         },
       )
   );

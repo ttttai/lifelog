@@ -3,8 +3,11 @@ import {
   type Category,
   type CategoryDraft,
   type CategoryKind,
+  type CategoryUsage,
   categoryProblemMessage,
+  MOVE_TO_NONE,
 } from "@lifelog/contract";
+import { canMoveRecords } from "@lifelog/domain";
 import { AppError } from "../../../shared/application/app-error";
 import type { GroupAccess } from "../../../shared/application/group-access";
 import type { CategoryRepository } from "./category-repository";
@@ -62,4 +65,41 @@ export async function reorderCategories(
   const categories = await deps.categories.reorder(access, kind, categoryIds);
   if (!categories) throw new AppError("version_conflict");
   return { categories };
+}
+
+export async function getCategoryUsage(
+  deps: { categories: CategoryRepository },
+  access: GroupAccess,
+  categoryId: string,
+): Promise<CategoryUsage> {
+  const usage = await deps.categories.countUses(access, categoryId);
+  if (!usage) throw new AppError("not_found");
+  return usage;
+}
+
+export async function deleteCategory(
+  deps: { categories: CategoryRepository },
+  access: GroupAccess,
+  categoryId: string,
+  moveTo: string | undefined,
+): Promise<void> {
+  if (moveTo !== undefined) {
+    const from = await deps.categories.find(access, categoryId);
+    if (!from) throw new AppError("not_found");
+    const to =
+      moveTo === MOVE_TO_NONE
+        ? null
+        : await deps.categories.find(access, moveTo);
+    if (to === undefined || !canMoveRecords(from, to)) {
+      throw new AppError("version_conflict");
+    }
+  }
+  const result = await deps.categories.delete(
+    access,
+    categoryId,
+    moveTo === MOVE_TO_NONE ? null : moveTo,
+  );
+  if (result === "not_found") throw new AppError("not_found");
+  // 確かめた後に記録が増えたか、移す先を選べなくなった。
+  if (result === "in_use") throw new AppError("version_conflict");
 }

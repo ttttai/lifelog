@@ -1,10 +1,27 @@
 import { CATEGORY_MAX_COUNT, type CategoryKind } from "@lifelog/domain";
-import { and, asc, eq, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  countDistinct,
+  eq,
+  exists,
+  isNull,
+  ne,
+  notExists,
+  sql,
+} from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { alias } from "drizzle-orm/sqlite-core";
 import type { Clock } from "../../../shared/application/clock";
 import type { IdGenerator } from "../../../shared/application/id-generator";
 import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
-import { categories } from "../../../shared/infrastructure/schema";
+import {
+  categories,
+  events,
+  fixedCostRevisions,
+  transactions,
+} from "../../../shared/infrastructure/schema";
 import type { CategoryRepository } from "../application/category-repository";
 
 const FAILED = "カテゴリの読み書きに失敗しました";
@@ -33,9 +50,47 @@ export function createD1CategoryRepository(
       .where(ofKind(groupId, kind))
       .orderBy(asc(categories.sortOrder), asc(categories.id));
 
+  // カテゴリを使っている行。
+  const usedIn = (
+    table: typeof events | typeof transactions | typeof fixedCostRevisions,
+    groupId: string,
+    categoryId: string,
+  ) => and(eq(table.groupId, groupId), eq(table.categoryId, categoryId));
+  // 移せるかはdomainのcanMoveRecordsで確かめてある。その後に変わっていたら移さない。
+  const source = alias(categories, "source");
+  const canMoveTo = (groupId: string, categoryId: string, moveTo: string) =>
+    exists(
+      orm
+        .select({ id: categories.id })
+        .from(categories)
+        .innerJoin(
+          source,
+          and(
+            eq(source.groupId, categories.groupId),
+            eq(source.kind, categories.kind),
+          ),
+        )
+        .where(
+          and(
+            byId(groupId, moveTo),
+            isNull(categories.hiddenAt),
+            eq(source.id, categoryId),
+            ne(source.id, categories.id),
+          ),
+        ),
+    );
+
   return {
     list: (access, kind) =>
       withDbErrorLog(FAILED, () => selectInOrder(access.groupId, kind)),
+    find: (access, categoryId) =>
+      withDbErrorLog(FAILED, () =>
+        orm
+          .select(columns)
+          .from(categories)
+          .where(byId(access.groupId, categoryId))
+          .get(),
+      ),
     create: (access, { kind, name, color }) =>
       withDbErrorLog(FAILED, () =>
         // 件数の確認、並び順の計算、追加を1つの文にして、間に変わらないようにする。
@@ -112,6 +167,84 @@ export function createD1CategoryRepository(
           current.length === categoryIds.length
           ? current
           : undefined;
+      }),
+    countUses: ({ groupId }, categoryId) =>
+      withDbErrorLog(FAILED, async () => {
+        const [found, [event], [transaction], [fixedCost]] = await orm.batch([
+          orm
+            .select({ id: categories.id })
+            .from(categories)
+            .where(byId(groupId, categoryId)),
+          orm
+            .select({ count: count() })
+            .from(events)
+            .where(usedIn(events, groupId, categoryId)),
+          orm
+            .select({ count: count() })
+            .from(transactions)
+            .where(usedIn(transactions, groupId, categoryId)),
+          orm
+            .select({ count: countDistinct(fixedCostRevisions.fixedCostId) })
+            .from(fixedCostRevisions)
+            .where(usedIn(fixedCostRevisions, groupId, categoryId)),
+        ]);
+        if (found.length === 0) return undefined;
+        return {
+          // カテゴリの種類は1つなので、どちらかは0になる。
+          records: (event?.count ?? 0) + (transaction?.count ?? 0),
+          fixedCosts: fixedCost?.count ?? 0,
+        };
+      }),
+    delete: ({ groupId }, categoryId, moveTo) =>
+      withDbErrorLog(FAILED, async () => {
+        // 編集中の記録は、保存するときに付いているカテゴリを確かめるので、versionは増やさない。
+        const moves =
+          moveTo === undefined
+            ? []
+            : moveTo === null
+              ? [
+                  orm
+                    .update(events)
+                    .set({ categoryId: null })
+                    .where(usedIn(events, groupId, categoryId)),
+                ]
+              : [events, transactions, fixedCostRevisions].map((table) =>
+                  orm
+                    .update(table)
+                    .set({ categoryId: moveTo })
+                    .where(
+                      and(
+                        usedIn(table, groupId, categoryId),
+                        canMoveTo(groupId, categoryId, moveTo),
+                      ),
+                    ),
+                );
+        const unused = [events, transactions, fixedCostRevisions].map((table) =>
+          notExists(
+            orm
+              .select({ id: table.id })
+              .from(table)
+              .where(usedIn(table, groupId, categoryId)),
+          ),
+        );
+        // 移してから消すまでを1回にまとめ、片方だけ終わったり、間に記録が増えたりしないようにする。
+        const remove = [
+          orm
+            .delete(categories)
+            .where(and(byId(groupId, categoryId), ...unused))
+            .returning({ id: categories.id }),
+          orm
+            .select({ id: categories.id })
+            .from(categories)
+            .where(byId(groupId, categoryId)),
+        ] as const;
+        const [first, ...rest] = moves;
+        const results = first
+          ? (await orm.batch([first, ...rest, ...remove])).slice(-2)
+          : await orm.batch(remove);
+        const [deleted = [], left = []] = results as { id: string }[][];
+        if (deleted.length > 0) return "deleted";
+        return left.length > 0 ? "in_use" : "not_found";
       }),
   };
 }

@@ -9,6 +9,7 @@ import { hasFailed } from "../../lib/query-client";
 import { useEditing } from "../../lib/use-editing";
 import { CategoryForm } from "./category-form";
 import { categoriesQuery } from "./category-queries";
+import { DeleteCategory, type MoveSheet } from "./delete-category";
 import { MissingCategory } from "./missing-category";
 import { useUpdateCategory } from "./use-category-mutations";
 
@@ -18,8 +19,10 @@ type Props = {
   categoryId: string;
   /** カテゴリの名前や色を出しているものを読み直すために、変わったかもしれないときに呼ぶ。 */
   onChange: () => void;
+  moveSheet: MoveSheet;
   onCancel: () => void;
   onSaved: () => void;
+  onDeleted: () => void;
 };
 
 export function EditCategoryScreen({
@@ -27,8 +30,10 @@ export function EditCategoryScreen({
   kind,
   categoryId,
   onChange,
+  moveSheet,
   onCancel,
   onSaved,
+  onDeleted,
 }: Props) {
   const formId = useId();
   const query = useQuery({
@@ -37,11 +42,11 @@ export function EditCategoryScreen({
       categories.find(({ id }) => id === categoryId) ?? null,
   });
   const update = useUpdateCategory(group.id, kind, categoryId, onChange);
-  const { opened, handleSaveError } = useEditing(query);
+  const { opened, showDeleted, handleSaveError } = useEditing(query);
 
   // 中身が入れ替わっても見出しは残す。作り直すと、見出しに移したフォーカスが外れる。
   return (
-    <Screen className="px-5 pt-1">
+    <Screen className="px-5 pt-1 pb-4">
       <SubHeader
         title="カテゴリを編集"
         leading={
@@ -72,17 +77,27 @@ export function EditCategoryScreen({
         <MissingCategory group={group} kind={kind} categoryId={categoryId} />
       )}
       {opened && (
-        <CategoryForm
-          id={formId}
-          kind={kind}
-          initialValues={{ name: opened.name, color: opened.color }}
-          onSave={(draft, onError) =>
-            update.mutate(draft, {
-              onSuccess: () => onSaved(),
-              onError: (error) => handleSaveError(error, onError),
-            })
-          }
-        />
+        <>
+          <CategoryForm
+            id={formId}
+            kind={kind}
+            initialValues={{ name: opened.name, color: opened.color }}
+            onSave={(draft, onError) =>
+              update.mutate(draft, {
+                onSuccess: () => onSaved(),
+                onError: (error) => handleSaveError(error, onError),
+              })
+            }
+          />
+          <DeleteCategory
+            group={group}
+            category={opened}
+            sheet={moveSheet}
+            onChange={onChange}
+            onDeleted={onDeleted}
+            onMissing={showDeleted}
+          />
+        </>
       )}
     </Screen>
   );
