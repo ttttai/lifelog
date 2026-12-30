@@ -281,6 +281,6 @@ pnpm --filter @lifelog/api exec wrangler d1 execute lifelog --remote --file ~/li
 - Delete: `tools/account-book-import/`
 - Modify: `pnpm-workspace.yaml`、`pnpm-lock.yaml`、`docs/superpowers/specs/2026-12-29-lifelog-mvp-design.md`（「わが家計」の取り込みを終えたことを書く）
 
-- [ ] **Step 1: 取り込みから7日たつか、利用者が問題ないと言うまで待つ。** D1を戻せるのは7日以内。
+- [ ] **Step 1: 取り込みから7日たつか、利用者が問題ないと言うまで待つ。** D1を戻せるのは7日以内。 [TimeTreeとNotionの取り込み](../specs/2026-12-30-timetree-notion-import-design.md)で道具を使うなら、それが終わるまで消さない。
 - [ ] **Step 2: 道具を消し、仕様書を直すPRを作る。** `git commit -m "chore: 終わった「わが家計」の取り込みの道具を消す"`
 - [ ] **Step 3: 利用者に確かめてから、`~/lifelog-import` のファイルを消す。** `old.json` を残すかは利用者が決める。
