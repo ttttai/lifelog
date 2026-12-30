@@ -40,23 +40,17 @@ afterEach(() => {
   rmSync(bin, { recursive: true });
 });
 
-/** 偽のghを使う。statusesは、compareを呼ぶたびに前から1つずつ返す。 */
-function run({ ref = "exists", statuses = ["ahead"], updateFails = 0 } = {}) {
+/** 偽のghを使う。 */
+function run({ ref = "exists", status = "ahead", updateFails = false } = {}) {
   const log = join(bin, "log");
-  writeFileSync(join(bin, "statuses"), `${statuses.join("\n")}\n`);
-  writeFileSync(join(bin, "fails"), String(updateFails));
   writeFileSync(
     join(bin, "gh"),
     `#!/bin/bash
 echo "$*" >> '${log}'
-update() {
-  fails=$(cat '${bin}/fails')
-  if [ "$fails" -gt 0 ]; then echo $((fails - 1)) > '${bin}/fails'; echo "gh: Update is not a fast forward (HTTP 422)" >&2; exit 1; fi
-}
 case "$*" in
-*"-X POST"*) update ;;
-*"-X PATCH"*) update ;;
-*compare/production...new-sha*) head -1 '${bin}/statuses'; sed -i.bak 1d '${bin}/statuses' ;;
+*"-X POST"* | *"-X PATCH"*)
+  if ${updateFails}; then echo "gh: Update is not a fast forward (HTTP 422)" >&2; exit 1; fi ;;
+*compare/production...new-sha*) echo "${status}" ;;
 *git/ref/heads/production*)
   case "${ref}" in
   missing) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
@@ -77,7 +71,6 @@ esac
         GITHUB_REPOSITORY: "owner/repo",
         GITHUB_SHA: "new-sha",
         GITHUB_STEP_SUMMARY: join(bin, "summary"),
-        RETRY_SECONDS: "0",
       },
     },
   );
@@ -116,14 +109,14 @@ test("productionがなければ作る", () => {
 
 for (const status of ["identical", "behind"]) {
   test(`先に新しいコミットが進んでいれば、戻さずに成功で終わる: ${status}`, () => {
-    const result = run({ statuses: [status] });
+    const result = run({ status });
     assert.equal(result.status, 0, result.output);
     assert.deepEqual(result.writes, []);
   });
 }
 
 test("履歴が分かれていたら、何も書き換えずに失敗する", () => {
-  const result = run({ statuses: ["diverged"] });
+  const result = run({ status: "diverged" });
   assert.notEqual(result.status, 0);
   assert.deepEqual(result.writes, []);
 });
@@ -134,19 +127,20 @@ test("productionがあるか調べられなければ、何も書き換えずに�
   assert.deepEqual(result.writes, []);
 });
 
-test("調べた後にほかの実行が進めたら、調べ直して成功で終わる", () => {
-  const result = run({ statuses: ["ahead", "behind"], updateFails: 1 });
-  assert.equal(result.status, 0, result.output);
-  assert.equal(result.writes.length, 1);
-});
-
-test("進められないままなら、失敗で終わる", () => {
-  const result = run({
-    statuses: ["ahead", "ahead", "ahead", "ahead"],
-    updateFails: 9,
+for (const ref of ["exists", "missing"]) {
+  test(`書き換えられなければ、やり直さずに失敗で終わる: ${ref}`, () => {
+    const result = run({ ref, updateFails: true });
+    assert.notEqual(result.status, 0);
+    assert.equal(result.writes.length, 1);
   });
-  assert.notEqual(result.status, 0);
-  assert.equal(result.writes.length, 3);
+}
+
+test("続けてマージしても、取り消さずに1つずつ順番に動かす", () => {
+  const job = workflow.slice(workflow.indexOf("\n  publish:\n"));
+  assert.match(
+    job,
+    /\n {4}concurrency:\n {6}group: publish\n(?: +#.*\n)* {6}queue: max\n/,
+  );
 });
 
 test("publishのジョブは、mainへのpushで、ほかのジョブがすべて成功したときだけ動く", () => {
