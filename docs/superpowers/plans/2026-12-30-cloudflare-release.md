@@ -22,7 +22,7 @@
 
 ## 進める順番
 
-1タスクを1つのsub-issueと1つのPRにする。家計簿までのPRが `main` に入ってから始める。
+1タスクを1つのsub-issueと1つのPRにする。家計簿までのPRと、「払った人」をなくす変更が `main` に入ってから始める。列を消すマイグレーションを、本番に記録が入る前に済ませるためである。
 
 | タスク | 内容 | 利用者の操作 |
 | --- | --- | --- |
@@ -31,7 +31,7 @@
 | 3 | 公開用の設定とヘッダーを足す | なし |
 | 4 | 自動の公開と手順書を作る | なし |
 | 5 | 最初の公開とAccessの設定 | あり |
-| 6 | 週1回のバックアップ | あり（採用する場合） |
+| 6 | 週1回のバックアップ | あり |
 
 タスク4をマージしても、`DEPLOY_ENABLED` を登録するまでは何も公開されない。#112（iPhoneの実機）はタスク5の後に行う。
 
@@ -258,7 +258,7 @@ deploy:
 
 - [ ] **Step 1: 利用者が、仕様書の「利用者が行うこと」の1から6を行う。** `DEPLOY_ENABLED` は最後に登録する。GitHubの登録は、名前だけを `gh secret list --env production` と `gh variable list` で確かめる。
 - [ ] **Step 2: `database_id` を差し替えるPRを出し、利用者がマージする。** このマージが最初の公開になる。
-- [ ] **Step 3: 公開のジョブを確かめる。** 8つのマイグレーションが成功し、ログにURL、アカウントID、メールアドレスが出ていない。APIはすべて401を返す。
+- [ ] **Step 3: 公開のジョブを確かめる。** `apps/api/migrations` のすべてのマイグレーションが成功し、ログにURL、アカウントID、メールアドレスが出ていない。APIはすべて401を返す。
 - [ ] **Step 4: 利用者が、7から9を行う。**
 - [ ] **Step 5: ログインせずに確かめる。** 次のすべてが、記録も画面も返さない: `/`、`/api/me`、`/api/health`、`/manifest.webmanifest`、でたらめな `Cf-Access-Jwt-Assertion` を付けた `/api/me`、`lifelog_local_user` のCookieを付けた `/api/me`。`X-Requested-With: XMLHttpRequest` を付けた `/api/me` は401を返す。
 - [ ] **Step 6: 利用者と一緒に、ログインして確かめる。** テスト用のアカウントを使う。許可した3つで開ける。許可していないアカウントでは開けない。招待リンクをログイン前に開くと、ログインの後に招待の画面が出る。ログアウトすると、ログインの画面に戻る。
@@ -270,7 +270,7 @@ deploy:
 
 ### Task 6: 週1回のバックアップ
 
-**始める条件:** 利用者が、R2へのコピーを選んでいること。
+**始める条件:** タスク5が終わり、本番のアプリが動いていること。
 
 **Files:**
 - Create: `apps/backup/package.json`、`tsconfig.json`、`wrangler.jsonc`、`vitest.config.ts`、`src/index.ts`、`src/export-database.ts`、`src/export-database.test.ts`
