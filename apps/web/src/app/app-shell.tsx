@@ -81,7 +81,7 @@ export function AppShell() {
                     to={to}
                     // 1日の詳細を開いてURLにdayが付いても、選んだままにする。
                     activeOptions={{ exact, includeSearch: false }}
-                    className="flex h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-faint aria-[current=page]:text-ink md:h-[42px] md:flex-row md:justify-start md:gap-2.5 md:rounded-[10px] md:px-3 md:text-sm md:text-sub md:aria-[current=page]:bg-surface md:aria-[current=page]:font-bold md:aria-[current=page]:text-ink"
+                    className="flex h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-sub aria-[current=page]:text-ink md:h-[42px] md:flex-row md:justify-start md:gap-2.5 md:rounded-[10px] md:px-3 md:text-sm md:aria-[current=page]:bg-surface md:aria-[current=page]:font-bold md:aria-[current=page]:text-ink"
                   >
                     <svg
                       aria-hidden="true"

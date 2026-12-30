@@ -184,7 +184,7 @@ function ShareInput({
           size={Math.max(value.length, 1)}
           value={value}
           readOnly={readOnly}
-          className="field-sizing-content h-8 max-w-32 min-w-4 bg-transparent text-right outline-none placeholder:text-faint"
+          className="field-sizing-content h-8 max-w-32 min-w-4 bg-transparent text-right outline-none placeholder:text-sub"
           {...invalidProps(id, error)}
           {...useYenInput(onChange)}
         />

@@ -3,7 +3,10 @@ import { type ReactNode, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import { observeHeight } from "../../lib/observe-height";
 import { usePausedDialog } from "../../lib/paused";
-import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
+import {
+  ignoreOpeningTap,
+  ignoreRepeatedTap,
+} from "../../lib/use-repeated-tap";
 import { useZoomed } from "../../lib/use-zoomed";
 import { observeOverflow } from "./observe-overflow";
 import { usePullDown } from "./use-pull-down";
@@ -70,6 +73,7 @@ export function Sheet({
     <Dialog.Root open onOpenChange={close}>
       <Dialog.Portal>
         <Dialog.Overlay
+          ref={ignoreOpeningTap}
           inert={paused}
           // Radixは、開いた直後の外側のタップでは閉じないことがある。閉じずに次のタップを
           // 無視しないように、ここでも閉じる。

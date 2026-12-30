@@ -43,7 +43,7 @@ export function FormRow({ label, htmlFor, wraps, children, errors }: Props) {
       >
         <Label
           {...(htmlFor && { htmlFor })}
-          className="shrink-0 text-sm text-sub"
+          className={cn("shrink-0 text-sm text-sub", wraps && "max-w-full")}
         >
           {label}
         </Label>

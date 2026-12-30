@@ -6,16 +6,20 @@ const DISTANCE_PX = 24;
 
 type Tap = { x: number; y: number; at: number };
 
-// キーボードで押したときは、detailが0になる。
+// キーボードで押したときは、detailが0になる。pointerdownは、指やマウスでも0になる。
 const tapOf = ({
+  type,
   detail,
   clientX,
   clientY,
   timeStamp,
-}: Pick<globalThis.MouseEvent, "detail" | "clientX" | "clientY" | "timeStamp">):
-  | Tap
-  | undefined =>
-  detail > 0 ? { x: clientX, y: clientY, at: timeStamp } : undefined;
+}: Pick<
+  globalThis.MouseEvent,
+  "type" | "detail" | "clientX" | "clientY" | "timeStamp"
+>): Tap | undefined =>
+  detail > 0 || type === "pointerdown"
+    ? { x: clientX, y: clientY, at: timeStamp }
+    : undefined;
 
 const isSamePlace = (tap: Tap | undefined, before: Tap | undefined) =>
   tap !== undefined &&
@@ -30,21 +34,65 @@ const isSamePlace = (tap: Tap | undefined, before: Tap | undefined) =>
  * 入力欄や選択欄はそこで開くので、それも止める。
  */
 export function ignoreRepeatedTap(event: MouseEvent) {
-  let before = tapOf(event);
-  if (!before) return;
+  ignoreAfter(tapOf(event), ["mousedown", "click"]);
+}
+
+function ignoreAfter(
+  first: Tap | undefined,
+  types: ("pointerdown" | "mousedown" | "click")[],
+) {
+  let before = first;
+  /** 重ねて出したものが先に消えたときに、待たずにやめる。 */
+  const stop = () => {
+    for (const type of types) window.removeEventListener(type, ignore, true);
+  };
   const ignore = (next: globalThis.MouseEvent) => {
     const tap = tapOf(next);
     if (isSamePlace(tap, before)) {
       before = tap;
-      next.preventDefault();
+      // pointerdownで止めると、mousedownが届かず、フォーカスが移るのを止められない。
+      if (next.type !== "pointerdown") next.preventDefault();
       next.stopPropagation();
       return;
     }
-    window.removeEventListener("mousedown", ignore, true);
-    window.removeEventListener("click", ignore, true);
+    stop();
   };
-  window.addEventListener("mousedown", ignore, true);
-  window.addEventListener("click", ignore, true);
+  if (!first) return;
+  for (const type of types) window.addEventListener(type, ignore, true);
+  return stop;
+}
+
+// 画面を重ねて出すのは、押した後のことが多い（履歴に積む、読み込みを待つ）。
+// 出たときには押した場所がわからないので、いつも最後の1回を覚えておく。
+let lastTap: Tap | undefined;
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "click",
+    (event) => {
+      lastTap = tapOf(event);
+    },
+    true,
+  );
+  // ブラウザの「戻る」と「進む」で出たものは、押して開いたのではない。
+  // 画面の中の「戻る」は、押した直後に移る。
+  window.addEventListener("popstate", ({ timeStamp }) => {
+    if (lastTap && timeStamp - lastTap.at >= INTERVAL_MS) lastTap = undefined;
+  });
+}
+
+/**
+ * 重ねて出すものや、押したボタンと入れ替わるもののrefに渡す。開いたダブルタップの2回目を、指の下に出たものに届けない。
+ * Radixはpointerdownで外側と判断して閉じるので、それも止める。
+ */
+export function ignoreOpeningTap(element: HTMLElement | null) {
+  if (!element) return;
+  // 端末が遅いと、待たされた2回目は、出た直後に押したことになる。出たものを見てから
+  // 押すには短すぎる間も、2回目とみなす。
+  const seen = performance.now() - INTERVAL_MS / 2;
+  return ignoreAfter(
+    lastTap && { ...lastTap, at: Math.max(lastTap.at, seen) },
+    ["pointerdown", "mousedown", "click"],
+  );
 }
 
 /**
