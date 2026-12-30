@@ -192,7 +192,7 @@ done
    | 項目 | 値 |
    | --- | --- |
    | Build command | 空にする |
-   | API token | `lifelog` で使っているトークンを選ぶ |
+   | API token | **Create new token** を選ぶ。`lifelog` のトークンは選べなかったので、別に作る |
    | Deploy command | `pnpm --filter @lifelog/backup exec wrangler deploy` |
    | Build watch paths | `apps/backup/*` と `pnpm-lock.yaml` |
 
@@ -309,8 +309,10 @@ scripts/terraform.sh apply
 
 トークンが使えなくなると、公開だけが止まります。アプリは動き続けます。
 
-1. **Workers & Pages > lifelog > Settings > Build** の **API token** で、**Create new token** を選びます。`lifelog-backup` では、できたトークンを選びます。
-2. できたトークンの権限を、[6. Workers Builds](#6-workers-builds)の4のとおりに直します。
+`lifelog` と `lifelog-backup` は、別のトークンを使います。使えなくなった方だけを作り直します。
+
+1. **Workers & Pages** で対象のWorkerを開き、**Settings > Build** の **API token** で **Create new token** を選びます。
+2. `lifelog` では、できたトークンの権限を、[6. Workers Builds](#6-workers-builds)の4のとおりに直します。
 3. 失敗したビルドをやり直し、成功したら、古いトークンを **My Profile > API Tokens** で消します。
 
 ## 困ったとき
