@@ -25,15 +25,31 @@ test("支出の下に、「+」を付けた収入を出し、0円のものは出
   expect(amounts(1).map((line) => line.textContent)).toEqual(["1"]);
 });
 
-test("文字数が増えるごとに、3段階で字を小さくする", () => {
-  const income = (amount: number) => size(0, amount);
-  const steps = [size(98_000), size(142_000), income(142_000)];
+test("収入は、支出と同じ大きさと太さで出す", () => {
+  const [expense, income] = amounts(2380, 2380);
+  const look = (line?: HTMLElement) =>
+    [...(line?.classList ?? [])].filter((name) => /font-|--cap/.test(name));
 
-  expect(new Set(steps).size).toBe(3);
+  expect(look(income)).toContain("font-bold");
+  expect(look(income)).toEqual(look(expense));
+  expect(size(0, 2380)).toBe(size(2380));
+});
+
+test("文字数が増えるごとに、段階を分けて字を小さくする", () => {
+  const income = (amount: number) => size(0, amount);
+  const steps = [
+    size(98_000),
+    size(142_000),
+    income(142_000),
+    income(288_880_000),
+    income(1_288_880_000),
+  ];
+
+  expect(new Set(steps).size).toBe(5);
   expect(size(980)).toBe(steps[0]);
   expect(size(88_880_000)).toBe(steps[0]);
   expect(size(288_880_000)).toBe(steps[1]);
-  expect(income(288_880_000)).toBe(steps[2]);
+  expect(size(1_288_880_000)).toBe(steps[3]);
 });
 
 test("収入だけの日は、2行入らない高さでも収入を出す", () => {

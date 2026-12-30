@@ -837,19 +837,20 @@ test.describe("家計簿", () => {
     return `${year}-${monthAndDay}`;
   };
   const NOW = "2026-12-29T03:00:00Z";
+  // largeは、1日の収入が1億円以上になる月の、一番小さい字の大きさ。
   const sizes = [
-    { width: 320, height: 568, font: 8.3, gap: 1.5 },
-    { width: 375, height: 667, font: 9, gap: 3.9 },
-    { width: 375, height: 812, font: 9, gap: 3.9 },
+    { width: 320, height: 568, font: 8, large: 7.1 },
+    { width: 375, height: 667, font: 9, large: 8.5 },
+    { width: 375, height: 812, font: 9, large: 8.5 },
     // Safariのバーが出ているiPhone SE。日付の下の2行を詰める。
-    { width: 375, height: 553, font: 9, gap: 3.9 },
+    { width: 375, height: 553, font: 9, large: 8.5 },
     // 2行入らないので、支出を優先して1行だけ出す。
-    { width: 320, height: 460, font: 8.3, gap: 1.5, single: true },
-    { width: 768, height: 1024, font: 9, gap: 3.9 },
-    { width: 1280, height: 800, font: 9, gap: 3.9 },
+    { width: 320, height: 460, font: 8, large: 8.3, single: true },
+    { width: 768, height: 1024, font: 9, large: 9 },
+    { width: 1280, height: 800, font: 14, large: 14 },
     // 横向きのスマホでは、日付の右に出す。
-    { width: 667, height: 375, font: 6.9, gap: 3.9 },
-    { width: 844, height: 390, font: 8.3, gap: 3.9 },
+    { width: 667, height: 375, font: 6.7, large: 6.3 },
+    { width: 844, height: 390, font: 8.3, large: 7.6 },
   ];
   const summary = (page: Page) => page.getByTestId("month-summary");
   const wholeLayout = async (page: Page) => ({
@@ -943,7 +944,7 @@ test.describe("家計簿", () => {
     page,
   }) => {
     test.slow();
-    const months = ["02", "05", "08"].map(inYear);
+    const months = ["02", "05", "08", "11"].map(inYear);
     const path = (month: string) => `/?month=${month}&view=account-book`;
     await openCalendar(page, NOW);
     const measure = async () => {
@@ -980,11 +981,15 @@ test.describe("家計簿", () => {
       // 1段階小さくして入る33文字になる月。
       ...both(day(months[2], 14), 90_000_000, 142_000),
       ...both(day(months[2], 15), 9_999_999, 9_857_999),
+      // 省略せずに出す中で、最も幅の広い収入が隣り合う月。
+      { date: day(months[3], 14), amount: 888_888, kind: "income" },
+      { date: day(months[3], 15), amount: 888_888, kind: "income" },
     ]);
     const expected = [
       ["支出￥223,456,789", "収入￥499,999,995", "収支＋￥276,543,206"],
       ["支出￥999,999", "収入￥1,099,998", "収支＋￥99,999"],
       ["支出￥99,999,999", "収入￥9,999,999", "収支−￥90,000,000"],
+      ["支出￥0", "収入￥1,777,776", "収支＋￥1,777,776"],
     ];
     for (const [index, month] of months.entries()) {
       await page.goto(path(month));
@@ -995,11 +1000,19 @@ test.describe("家計簿", () => {
         }
         await expect(async () => {
           const { problems, count, font, gap } = await amounts(page);
-          const [single, all] = index === 0 ? [4, 7] : [2, 4];
+          const [single, all] =
+            [
+              [4, 7],
+              [2, 4],
+              [2, 4],
+              [2, 2],
+            ][index] ?? [];
           expect(problems).toEqual([]);
           expect(count).toBe(size.single ? single : all);
-          expect(font).toBeGreaterThanOrEqual(size.font);
-          expect(gap).toBeGreaterThanOrEqual(size.gap);
+          expect(font).toBeGreaterThanOrEqual(
+            index === 0 ? size.large : size.font,
+          );
+          expect(gap).toBeGreaterThanOrEqual(size.width === 320 ? 2 : 3.9);
           expect(await overflow(page)).toEqual({ x: 0, y: 0 });
           expect(await wholeLayout(page)).toEqual(
             before[index * sizes.length + at],
