@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "lifelog-backup",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "send_metrics": false,
+  // 外から呼ばないので、URLを作らない。
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // 日本時間の日曜の午前4時。Cloudflareの曜日の番号はほかのcronと違うので、名前で書く。
+  // Workflowsのschedulesは有料プランだけなので使わない。
+  "triggers": { "crons": ["0 19 * * SAT"] },
+  "workflows": [
+    {
+      "name": "lifelog-backup",
+      "binding": "BACKUP_WORKFLOW",
+      "class_name": "BackupWorkflow"
+    }
+  ],
+  // 90日で消す決まりと一緒に、infraのTerraformで作る。
+  "r2_buckets": [
+    { "binding": "BACKUP_BUCKET", "bucket_name": "lifelog-backup" }
+  ],
+  "vars": {
+    // apps/api/wrangler.jsoncのdatabase_idと同じ値にする。違うとテストが失敗する。
+    "DATABASE_ID": "00000000-0000-0000-0000-000000000000"
+  }
+}

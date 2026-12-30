@@ -17,7 +17,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const FIXTURES = join(ROOT, "tests/layer-rules");
 const SOURCE = /\.[cm]?[jt]sx?$/;
 // wrangler typesが生成する型の定義は調べない。
-const GENERATED = "apps/api/worker-configuration.d.ts";
+const GENERATED = /^apps\/[^/]+\/worker-configuration\.d\.ts$/;
 
 function sourceFiles(base, dir) {
   return readdirSync(join(base, dir), { withFileTypes: true }).flatMap(
@@ -28,7 +28,7 @@ function sourceFiles(base, dir) {
           ? []
           : sourceFiles(base, path);
       }
-      return SOURCE.test(path) && path !== GENERATED ? [path] : [];
+      return SOURCE.test(path) && !GENERATED.test(path) ? [path] : [];
     },
   );
 }

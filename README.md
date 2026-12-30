@@ -45,6 +45,7 @@
 ```text
 apps/web            画面
 apps/api            API
+apps/backup         週1回、D1のデータをR2にコピーするWorker
 packages/domain     業務ルール
 packages/contract   画面とAPIで共有する型と入力の検証ルール
 ```

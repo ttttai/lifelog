@@ -162,7 +162,7 @@ security add-generic-password -U -s lifelog-terraform -a <名前> -w
 
 ### 8. 最初の公開
 
-`apps/api/wrangler.jsonc` の `database_id` を、6で調べた値に差し替えるPRをマージします。CIが成功すると、最初の公開が始まります。
+`apps/api/wrangler.jsonc` の `database_id` を、6で調べた値に差し替えるPRをマージします。`apps/backup/wrangler.jsonc` の `DATABASE_ID` も同じ値にします。CIが成功すると、最初の公開が始まります。
 
 公開が終わったら、ログインしていないブラウザでアプリのURLを開き、Googleでのログインに進むことを確かめます。画面が開いてしまったら、すぐに[ログインしなくても開けるとき](#ログインしなくても開けるとき)を行います。
 
@@ -187,6 +187,71 @@ security add-generic-password -U -s lifelog-terraform -a <名前> -w
    ```
 
 3. `scripts/terraform.sh plan` をもう一度動かし、差分がないことを確かめます。
+
+### 10. バックアップ
+
+アプリが動いてから行います。毎週日曜の午前4時に、D1の内容をR2の `lifelog-backup` にコピーします。90日たったコピーは消えます。
+
+1. **My Profile > API Tokens** で、書き出し用のトークンを作ります。権限は **Account > D1: Edit** だけ、対象は自分のアカウントだけにします。書き出しにもEditの権限が要ります。
+2. **Workers & Pages > lifelog-backup > Settings > Builds > Connect** で、GitHubとつなぎます。違うのは次の値だけで、ほかは[7. Workers Builds](#7-workers-builds)と同じです。`APP_URL` は要りません。
+
+   | 項目 | 値 |
+   | --- | --- |
+   | Build command | 空にする |
+   | Deploy command | `pnpm --filter @lifelog/backup exec wrangler deploy` |
+   | Build watch paths | `apps/backup/*` と `pnpm-lock.yaml` |
+
+3. つないだだけでは動かないので、**View build history** から1回ビルドします。
+4. シークレットを2つ登録します。`D1_EXPORT_TOKEN` は、聞かれたら1のトークンを貼り付けます。
+
+   ```sh
+   pnpm --filter @lifelog/backup exec wrangler secret put D1_EXPORT_TOKEN
+   ```
+
+   ```sh
+   security find-generic-password -s lifelog-terraform -a account-id -w | pnpm --filter @lifelog/backup exec wrangler secret put ACCOUNT_ID
+   ```
+
+5. 日曜を待たずに1回動かします。
+
+   ```sh
+   pnpm --filter @lifelog/backup exec wrangler workflows trigger lifelog-backup
+   ```
+
+6. **R2 object storage > lifelog-backup** の `d1/` に、ファイルができたことを確かめます。
+
+書き出している間は、アプリからD1を使えません。データが少ないうちは、すぐに終わります。
+
+## バックアップを確かめる
+
+失敗しても通知は届きません。月に1回、**R2 object storage > lifelog-backup** の `d1/` を開き、最後のファイルが7日以内のもので、大きさが0でないことを見ます。
+
+新しいファイルがなければ、**Workers & Pages** の **Workflows > lifelog-backup** でエラーを見ます。HTTP 403なら、書き出し用のトークンを作り直します。
+
+## バックアップから復元する
+
+7日以内なら、先に[データを戻す](#データを戻す)を検討します。それより前に戻すときだけ、コピーを使います。
+
+本番のD1には直接取り込まず、新しいD1に取り込んで中身を確かめます。
+
+1. **R2 object storage > lifelog-backup** から、使うファイルをダウンロードします。二人の記録がすべて読める形で入っているので、リポジトリの外に置き、終わったら消します。
+2. 新しいD1を作り、取り込みます。
+
+   ```sh
+   pnpm --filter @lifelog/backup exec wrangler d1 create lifelog-restore
+   ```
+
+   ```sh
+   pnpm --filter @lifelog/backup exec wrangler d1 execute lifelog-restore --remote --file=<ファイルの場所>
+   ```
+
+3. 表ごとの件数を、本番と比べます。次のコマンドを、`lifelog` と `lifelog-restore` の両方に、表の名前を変えて動かします。
+
+   ```sh
+   pnpm --filter @lifelog/backup exec wrangler d1 execute lifelog-restore --remote --command="SELECT count(*) FROM events"
+   ```
+
+4. 本番をこのD1に切り替えるかは、利用者が決めます。切り替えるときは、`apps/api/wrangler.jsonc` と `apps/backup/wrangler.jsonc` のIDと、`infra` のD1の定義を合わせて変えます。今のD1は、切り替えた後もしばらく消しません。
 
 ## Terraformを適用する
 
