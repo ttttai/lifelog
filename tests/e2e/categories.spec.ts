@@ -59,7 +59,7 @@ async function openList(page: Page, names: string[]) {
   const { categories } = await (
     await page.request.get(`${path}?kind=event`)
   ).json();
-  // カテゴリは消せないので、前のテストの分は非表示にする。
+  // 前のテストの分は、使っている予定があっても片付くように、非表示にする。
   for (const { id } of categories) {
     await page.request.put(`${path}/${id}/visibility`, {
       data: { hidden: true },
@@ -176,10 +176,13 @@ test("支出と収入は最初から入っていて、切り替えて足して�
   await page.reload();
   await expect(kind("支出")).toBeChecked();
   await expect(shown(page)).toHaveText([...expenses, eatingOut]);
-  // カテゴリは消せないので、次の幅のために非表示にする。
-  const hidden = page.waitForResponse(/\/visibility$/);
-  await button(page, `${eatingOut}を非表示にする`).click();
-  await hidden;
+  // 次の幅のために片付ける。
+  await page.getByRole("link", { name: eatingOut }).click();
+  await button(page, "カテゴリを削除").click();
+  await page
+    .getByRole("alertdialog", { name: `「${eatingOut}」を削除しますか？` })
+    .getByRole("button", { name: "削除する" })
+    .click();
   await expect(shown(page)).toHaveText(expenses);
 
   await kind("予定").check();
@@ -187,6 +190,64 @@ test("支出と収入は最初から入っていて、切り替えて足して�
   // 切り替えは履歴に残らず、設定に戻る。
   await page.goBack();
   await expect(heading(page, "設定")).toBeVisible();
+});
+
+test("使っているカテゴリを削除すると、選んだカテゴリに予定が移り、読み込み直しても残る", async ({
+  page,
+}) => {
+  const [trip, outing] = [own("移す元"), own("移す先")];
+  await openList(page, [trip, outing]);
+  const { group } = await (await page.request.get("/api/me")).json();
+  const api = `/api/groups/${group.id}`;
+  const { categories } = await (
+    await page.request.get(`${api}/categories?kind=event`)
+  ).json();
+  const created = await page.request.post(`${api}/events`, {
+    data: {
+      id: crypto.randomUUID(),
+      title: "温泉",
+      memberId: null,
+      categoryId: categories.findLast(
+        ({ name }: { name: string }) => name === trip,
+      ).id,
+      startDate: "2085-03-11",
+      endDate: "2085-03-11",
+      startTime: null,
+      endTime: null,
+      location: null,
+      note: null,
+      recurrence: "none",
+      recurrenceUntil: null,
+    },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = await created.json();
+
+  await page.getByRole("link", { name: trip }).click();
+  await button(page, "カテゴリを削除").click();
+  const sheet = page.getByRole("dialog", { name: "移す先のカテゴリ" });
+  await expect(sheet).toContainText(`「${trip}」の予定1件を移します`);
+  await expect(sheet.getByRole("listitem")).toHaveText(["なし", outing]);
+  // ブラウザの「戻る」では、選ぶ画面だけが閉じる。
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(button(page, "カテゴリを削除")).toBeFocused();
+
+  await button(page, "カテゴリを削除").click();
+  await sheet.getByRole("button", { name: outing }).click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toContainText(
+    `予定1件を「${outing}」に移してから削除します。`,
+  );
+  await expect(button(page, "キャンセル")).toBeFocused();
+  await button(page, "移して削除").click();
+  await expect(shown(page)).toHaveText([outing]);
+  await page.reload();
+  await expect(shown(page)).toHaveText([outing]);
+
+  await page.goto(`/events/${id}`);
+  await expect(page.getByText(outing)).toBeVisible();
+  await page.request.delete(`${api}/events/${id}`);
 });
 
 test("動かしている間のEscapeで元に戻る", async ({ page }) => {

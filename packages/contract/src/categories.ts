@@ -52,6 +52,23 @@ export const categoryVisibilitySchema = z.object({
   hidden: z.boolean({ error: "非表示かどうかを指定してください" }),
 });
 
+/** 記録を移さずに、カテゴリだけを外す。予定のカテゴリでだけ使える。 */
+export const MOVE_TO_NONE = "none";
+
+export const deleteCategoryQuerySchema = z.object({
+  // 使っている記録を移す先のカテゴリ。使っている記録がなければ省く。
+  moveTo: z.string().optional(),
+});
+
+export const categoryUsageSchema = z.object({
+  /** 予定のカテゴリでは予定、支出と収入のカテゴリでは家計簿の記録の件数。 */
+  records: z.number(),
+  /** 過去の月の内容だけで使っている固定費も数える。 */
+  fixedCosts: z.number(),
+});
+
+export type CategoryUsage = z.infer<typeof categoryUsageSchema>;
+
 const orderError = "並び順を正しく指定してください";
 
 export const categoryOrderSchema = z.object({

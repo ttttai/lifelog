@@ -108,13 +108,17 @@ export {
 export {
   type CategoriesResponse,
   type Category,
+  type CategoryUsage,
   categoriesQuerySchema,
   categoriesResponseSchema,
   categoryOrderSchema,
   categoryProblemMessage,
   categorySchema,
+  categoryUsageSchema,
   categoryVisibilitySchema,
   createCategoryRequestSchema,
+  deleteCategoryQuerySchema,
+  MOVE_TO_NONE,
   updateCategoryRequestSchema,
 } from "./categories";
 export { dateRangeQuerySchema } from "./date-range";

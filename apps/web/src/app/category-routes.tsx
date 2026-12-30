@@ -6,6 +6,7 @@ import { categorySearch } from "../features/categories/category-kinds";
 import { CategoryListScreen } from "../features/categories/category-list-screen";
 import { EditCategoryScreen } from "../features/categories/edit-category-screen";
 import { useReloadEvents } from "../features/events/use-event-mutations";
+import { useFormSheet } from "./use-form-sheet";
 import { useLeave } from "./use-leave";
 import { withGroup } from "./with-group";
 
@@ -16,6 +17,7 @@ function useClose() {
   const showSavedNotice = useShowSavedNotice();
   return {
     onCancel: () => leave(),
+    onDeleted: () => leave(),
     onSaved: () => {
       showSavedNotice(LIST);
       leave();
@@ -41,7 +43,15 @@ export const Categories = withGroup(function Categories({ group }) {
 });
 
 export const AddCategory = withGroup(function AddCategory({ group }) {
-  return <AddCategoryScreen group={group} kind={useKind()} {...useClose()} />;
+  const { onCancel, onSaved } = useClose();
+  return (
+    <AddCategoryScreen
+      group={group}
+      kind={useKind()}
+      onCancel={onCancel}
+      onSaved={onSaved}
+    />
+  );
 });
 
 export const EditCategory = withGroup(function EditCategory({ group }) {
@@ -51,6 +61,7 @@ export const EditCategory = withGroup(function EditCategory({ group }) {
   const kind = useKind();
   const reloadEvents = useReloadEvents(group.id);
   const reloadAccountBook = useReloadAccountBook(group.id);
+  const sheet = useFormSheet(group);
   return (
     <EditCategoryScreen
       // 種類の違うURLで開いたときは、種類を直したURLで読み直す。
@@ -59,6 +70,11 @@ export const EditCategory = withGroup(function EditCategory({ group }) {
       kind={kind}
       categoryId={categoryId}
       onChange={kind === "event" ? reloadEvents : reloadAccountBook}
+      moveSheet={{
+        isOpen: sheet.name === "moveTo",
+        open: () => sheet.open("moveTo"),
+        close: sheet.close,
+      }}
       {...useClose()}
     />
   );

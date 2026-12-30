@@ -11,11 +11,14 @@ type KindText = {
   colorNote: string;
   /** 非表示にしたときに残るもの。 */
   keeps: string;
+  /** カテゴリを付けるもの。 */
+  record: string;
 };
 
 const RECORDS = {
   colorNote: "選んだ色は、カテゴリ別の集計と一覧に使います。",
   keeps: "過去の記録は残ります",
+  record: "記録",
 };
 
 export const kindTexts: Record<CategoryKind, KindText> = {
@@ -24,6 +27,7 @@ export const kindTexts: Record<CategoryKind, KindText> = {
     empty: "予定に付けるカテゴリを作ると、カレンダーを色で見分けられます",
     colorNote: "選んだ色は、カレンダーの予定に使います。",
     keeps: "付けてある予定は残ります",
+    record: "予定",
   },
   expense: {
     label: "支出",

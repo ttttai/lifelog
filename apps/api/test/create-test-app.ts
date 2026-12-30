@@ -48,6 +48,8 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
       update: unused,
       setHidden: unused,
       reorder: unused,
+      countUses: unused,
+      delete: unused,
     },
     transactions: {
       list: unused,

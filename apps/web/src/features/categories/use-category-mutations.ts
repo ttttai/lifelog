@@ -2,8 +2,11 @@ import {
   type CategoryDraft,
   type CategoryKind,
   categorySchema,
+  categoryUsageSchema,
+  MOVE_TO_NONE,
 } from "@lifelog/contract";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
 import { isNotFound, requestJson } from "../../lib/api-client";
 import { checkGroup } from "../../lib/query-client";
 import {
@@ -19,6 +22,9 @@ import {
 export const categoryScope = (groupId: string, kind: CategoryKind) => ({
   id: `categories:${groupId}:${kind}`,
 });
+
+const categoryPath = (groupId: string, categoryId: string) =>
+  `${categoriesPath(groupId)}/${encodeURIComponent(categoryId)}`;
 
 export function useCreateCategory(groupId: string, kind: CategoryKind) {
   const client = useQueryClient();
@@ -53,15 +59,66 @@ export function useUpdateCategory(
   return useMutation({
     scope: categoryScope(groupId, kind),
     mutationFn: (draft: CategoryDraft) =>
-      requestJson(
-        `${categoriesPath(groupId)}/${encodeURIComponent(categoryId)}`,
-        { method: "PUT", body: draft, schema: categorySchema },
-      ),
+      requestJson(categoryPath(groupId, categoryId), {
+        method: "PUT",
+        body: draft,
+        schema: categorySchema,
+      }),
     onSuccess: (updated) =>
       updateCategories(client, groupId, kind, (current) =>
         current.map((category) =>
           category.id === categoryId ? updated : category,
         ),
+      ),
+    onError: (error) => {
+      if (isNotFound(error)) checkGroup(client);
+    },
+    onSettled: () => {
+      reloadCategories(client, groupId, kind);
+      onChange();
+    },
+  });
+}
+
+/** 使っている記録を数える。前に数えたものは使わず、削除のボタンを押すたびに確かめる。 */
+export function useCheckCategoryUsage(groupId: string, categoryId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      requestJson(`${categoryPath(groupId, categoryId)}/usage`, {
+        schema: categoryUsageSchema,
+      }),
+    onError: (error) => {
+      if (isNotFound(error)) checkGroup(client);
+    },
+  });
+}
+
+/** onChangeは、記録を読み直すために、変わったかもしれないときに呼ぶ。 */
+export function useDeleteCategory(
+  groupId: string,
+  kind: CategoryKind,
+  categoryId: string,
+  onChange: () => void,
+) {
+  const client = useQueryClient();
+  return useMutation({
+    scope: categoryScope(groupId, kind),
+    /** 移す先の番号。nullは「なし」、undefinedは移す記録がないとき。 */
+    mutationFn: (moveTo: string | null | undefined) => {
+      const path = categoryPath(groupId, categoryId);
+      const query =
+        moveTo === undefined
+          ? ""
+          : `?${new URLSearchParams({ moveTo: moveTo ?? MOVE_TO_NONE })}`;
+      return requestJson(path + query, {
+        method: "DELETE",
+        schema: z.undefined(),
+      });
+    },
+    onSuccess: () =>
+      updateCategories(client, groupId, kind, (current) =>
+        current.filter(({ id }) => id !== categoryId),
       ),
     onError: (error) => {
       if (isNotFound(error)) checkGroup(client);

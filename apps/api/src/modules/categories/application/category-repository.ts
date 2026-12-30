@@ -1,4 +1,9 @@
-import type { Category, CategoryDraft, CategoryKind } from "@lifelog/contract";
+import type {
+  Category,
+  CategoryDraft,
+  CategoryKind,
+  CategoryUsage,
+} from "@lifelog/contract";
 import type { GroupAccess } from "../../../shared/application/group-access";
 
 export interface CategoryRepository {
@@ -26,4 +31,15 @@ export interface CategoryRepository {
     kind: CategoryKind,
     categoryIds: string[],
   ): Promise<Category[] | undefined>;
+  countUses(
+    access: GroupAccess,
+    categoryId: string,
+  ): Promise<CategoryUsage | undefined>;
+  // 使っている記録をmoveToに移してから消す。nullはカテゴリなしで、予定だけが移せる。
+  // 使っている記録が残るなら、何も変えずにin_useを返す。
+  delete(
+    access: GroupAccess,
+    categoryId: string,
+    moveTo: string | null | undefined,
+  ): Promise<"deleted" | "in_use" | "not_found">;
 }
