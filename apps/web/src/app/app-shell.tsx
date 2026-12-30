@@ -81,12 +81,17 @@ export function AppShell() {
                     search={{ view: undefined }}
                     // 1日の詳細を開いてURLにdayが付いても、選んだままにする。
                     activeOptions={{ exact, includeSearch: false }}
-                    className="flex h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-sub aria-[current=page]:text-ink md:h-[42px] md:flex-row md:justify-start md:gap-2.5 md:rounded-[10px] md:px-3 md:text-sm md:aria-[current=page]:bg-surface md:aria-[current=page]:font-bold md:aria-[current=page]:text-ink"
+                    className={cn(
+                      "group flex h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-medium text-sub aria-[current=page]:font-bold aria-[current=page]:text-ink",
+                      // 押せる範囲は列の幅いっぱいのまま、選んでいる項目を、少し内側で囲む。
+                      "max-md:relative max-md:isolate max-md:aria-[current=page]:before:absolute max-md:aria-[current=page]:before:inset-[3px] max-md:aria-[current=page]:before:-z-10 max-md:aria-[current=page]:before:rounded-[14px] max-md:aria-[current=page]:before:bg-line",
+                      "md:h-[42px] md:flex-row md:justify-start md:gap-2.5 md:rounded-[10px] md:px-3 md:text-sm md:aria-[current=page]:bg-surface",
+                    )}
                   >
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 22 22"
-                      className="size-[22px] fill-none stroke-current stroke-[1.8] [stroke-linecap:round] [stroke-linejoin:round]"
+                      className="size-[22px] fill-none stroke-current stroke-[1.8] [stroke-linecap:round] [stroke-linejoin:round] max-md:group-aria-[current=page]:stroke-[2.4]"
                     >
                       <path d={icon} />
                     </svg>
