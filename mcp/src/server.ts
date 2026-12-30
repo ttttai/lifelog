@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import type { Api } from "./lifelog/api";
+import { registerCategoryTools } from "./tools/categories";
 import { registerEventTools } from "./tools/events";
 import { registerFixedCostTools } from "./tools/fixed-costs";
 import { registerOverviewTools } from "./tools/overview";
@@ -24,5 +25,6 @@ export function createServer(api: Api): McpServer {
   registerTodoTools(server, api);
   registerTransactionTools(server, api);
   registerFixedCostTools(server, api);
+  registerCategoryTools(server, api);
   return server;
 }

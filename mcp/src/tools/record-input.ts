@@ -29,3 +29,18 @@ export const deleteInput = z.strictObject({
 export const adding = { readOnlyHint: false, destructiveHint: false };
 export const updating = { readOnlyHint: false, destructiveHint: false };
 export const deleting = { readOnlyHint: false, destructiveHint: true };
+
+const memberId = z.string().describe("get_overviewのメンバーの番号");
+
+export const splitField = z
+  .discriminatedUnion("method", [
+    z.strictObject({ method: z.literal("single"), memberId }),
+    z.strictObject({ method: z.literal("half") }),
+    z.strictObject({
+      method: z.literal("custom"),
+      shares: z.array(z.strictObject({ memberId, amount: z.number() })),
+    }),
+  ])
+  .describe(
+    "支出の負担の分け方。singleは1人が全額、halfは割り勘、customはメンバーごとの金額（合計を支出の金額と同じにする）",
+  );
