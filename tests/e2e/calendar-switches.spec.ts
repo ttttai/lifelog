@@ -37,11 +37,12 @@ test("切り替えても、カレンダーの位置とマスの大きさが変�
     await expect(member.getByRole("radio")).toHaveCount(3);
     const first = await layout(page);
     expect(first.cells).toHaveLength(42);
-    // 選択肢は、切り替えの高さいっぱいに広がる。
+    // 見た目は34px（スマホのメンバーは36px）のまま、押せる範囲だけを広げる。
     for (const group of [member, view]) {
-      const height = (await group.boundingBox())?.height;
+      const isPhoneMember = group === member && size.width < 768;
+      expect((await group.boundingBox())?.height).toBe(isPhoneMember ? 36 : 34);
       for (const radio of await group.getByRole("radio").all()) {
-        expect((await radio.boundingBox())?.height).toBe(height);
+        expect((await radio.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       }
     }
 

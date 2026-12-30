@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   addMonths,
+  dateInMonth,
   dayOfWeek,
   parseYearMonth,
   toYearMonth,
@@ -53,5 +54,17 @@ describe("dayOfWeek", () => {
     ["2028-02-29", 2],
   ])("%s の曜日は %i", (date, expected) => {
     expect(dayOfWeek(date)).toBe(expected);
+  });
+});
+
+describe("dateInMonth", () => {
+  test.each([
+    ["2027-01", 31, "2027-01-31"],
+    ["2027-02", 5, "2027-02-05"],
+    ["2027-02", 31, "2027-02-28"],
+    ["2028-02", 30, "2028-02-29"],
+    ["2027-04", 31, "2027-04-30"],
+  ])("%s の %i 日は %s になる", (month, day, expected) => {
+    expect(dateInMonth(month, day)).toBe(expected);
   });
 });

@@ -15,6 +15,8 @@ type Props<T extends string> = {
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  /** すぐ下に別の切り替えが並ぶとき。押せる範囲を、下より上に広げる。 */
+  switchBelow?: boolean;
   className?: string;
 };
 
@@ -28,6 +30,7 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  switchBelow,
   className,
 }: Props<T>) {
   const radioName = useId();
@@ -55,12 +58,17 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             className="relative min-w-0 flex-1 py-[3px]"
           >
+            {/* 見た目は34pxのまま、押せる範囲を44pxに広げる。8px空けて縦に並ぶ
+                切り替えどうしが重ならないように、上下で広げる幅を変える。 */}
             <input
               type="radio"
               name={radioName}
               checked={option.value === value}
               onChange={() => onChange(option.value)}
-              className="peer absolute inset-0 cursor-pointer appearance-none outline-none"
+              className={cn(
+                "peer absolute inset-x-0 cursor-pointer appearance-none outline-none",
+                switchBelow ? "-top-1.5 -bottom-1" : "-top-1 -bottom-1.5",
+              )}
             />
             <span className="pointer-events-none relative flex h-full items-center justify-center rounded-full px-2 text-[13px] font-medium text-sub peer-checked:bg-white peer-checked:font-bold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-link">
               <span className="truncate">{option.label}</span>

@@ -11,6 +11,7 @@ import type { DayTotal } from "../../lib/day-total";
 import type { CalendarItem } from "./calendar-item";
 import { MonthCell } from "./month-cell";
 import { observeLanes } from "./observe-lanes";
+import { useDayFocus } from "./use-day-focus";
 import { WeekItems } from "./week-items";
 import { compareItems } from "./week-lanes";
 
@@ -22,6 +23,8 @@ type Props = {
   items: CalendarItem[];
   /** 日ごとの支出と収入。出さないときは省略する。 */
   dayTotals?: DayTotals;
+  /** キーで表の外の日へ移るとき。 */
+  onMonthChange: (month: YearMonth) => void;
   onDayPress: (date: LocalDate) => void;
 };
 
@@ -31,11 +34,18 @@ export function MonthCalendar({
   today,
   items,
   dayTotals,
+  onMonthChange,
   onDayPress,
 }: Props) {
   const [lanes, setLanes] = useState(0);
   // 描くたびに測り直さないように、同じ関数を渡し続ける。
   const [measure] = useState(() => observeLanes(setLanes));
+  const { stop, stopRef, onDayFocus, onBlur, onKeyDown } = useDayFocus({
+    month,
+    today,
+    onMonthChange,
+    onDayPress,
+  });
   const dates = monthGrid(month);
   const weeks = Array.from({ length: 6 }, (_, week) =>
     dates.slice(week * 7, (week + 1) * 7),
@@ -43,8 +53,15 @@ export function MonthCalendar({
   const sorted = [...items].sort(compareItems);
 
   return (
-    <div className="relative min-h-0 flex-1 [--weekday-row:1.25rem] [container-type:size] md:[--weekday-row:1.5rem]">
-      <table className="absolute inset-0 size-full table-fixed border-collapse">
+    <div className="relative isolate min-h-0 flex-1 [--weekday-row:1.25rem] [container-type:size] md:[--weekday-row:1.5rem]">
+      <table
+        // 表のままだと、読み上げソフトが矢印キーを自分の移動に使い、ここまで届かない。
+        // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: 日付を選ぶ格子はtableにgridを付けて作る（ARIA APG）
+        role="grid"
+        onKeyDown={onKeyDown}
+        onBlur={onBlur}
+        className="absolute inset-0 size-full table-fixed border-collapse"
+      >
         <caption className="sr-only">{monthLabel(month)}</caption>
         <thead>
           <tr className="h-(--weekday-row) text-[11px] md:text-xs">
@@ -83,6 +100,8 @@ export function MonthCalendar({
                       startDate <= date && endDate >= date,
                   )}
                   total={dayTotals?.get(date)}
+                  stopRef={date === stop ? stopRef : undefined}
+                  onFocus={() => onDayFocus(date)}
                   onPress={() => onDayPress(date)}
                 />
               ))}
