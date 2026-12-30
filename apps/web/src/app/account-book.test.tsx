@@ -241,22 +241,27 @@ test("メンバーを選ぶと、その人の負担額と受け取った額に�
   expect(url()).toBe("/account-book?member=m1");
 });
 
-test("明細は、新しい日から日付ごとに並べ、同じ日の中はAPIの順のままにする", async () => {
+test("明細は、収入と支出に分けて新しい日から並べ、同じ日の中はAPIの順のままにする", async () => {
   const { user } = renderAt("/account-book");
   await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
   await user.click(radio("明細"));
 
   await waitFor(() =>
     expect(sections()).toEqual([
-      ["1月27日(水)", "夕食外食・割り勘￥5,001"],
-      ["1月25日(月)", "給与はなこが受け取り＋￥260,000"],
+      ["収入", "給与1月25日・はなこが受け取り＋￥260,000"],
       [
-        "1月15日(金)",
-        "家賃固定費・住居・割り勘￥98,000",
-        "コーヒー外食・たろう￥600",
+        "支出",
+        "夕食1月27日・外食・割り勘￥5,001",
+        "家賃1月15日・固定費・住居・割り勘￥98,000",
+        "コーヒー1月15日・外食・たろう￥600",
       ],
     ]),
   );
+  const total = (name: string) =>
+    within(screen.getByRole("region", { name })).getByText(/^￥[\d,]+$/, {
+      selector: "section > div > p",
+    }).textContent;
+  expect([total("収入"), total("支出")]).toEqual(["￥260,000", "￥103,601"]);
   expect(url()).toBe("/account-book?tab=entries");
   expect(screen.getByRole("link", { name: /夕食/ })).toHaveAttribute(
     "href",
@@ -274,9 +279,10 @@ test("カテゴリを押すとその明細だけになり、「戻る」でカ�
   await user.click(screen.getByRole("link", { name: /外食/ }));
 
   await waitFor(() => expect(sections()).toHaveLength(2));
-  expect(sections().map(([date]) => date)).toEqual([
-    "1月27日(水)",
-    "1月15日(金)",
+  // 絞り込んだカテゴリの名前は、行に繰り返さない。
+  expect(sections()).toEqual([
+    ["1月27日(水)", "夕食割り勘￥5,001"],
+    ["1月15日(金)", "コーヒーたろう￥600"],
   ]);
   expect(radio("明細")).toBeChecked();
   expect(screen.getByText("合計 ￥5,601")).toBeInTheDocument();
@@ -297,7 +303,7 @@ test("絞り込みを外すと、すべての明細になる", async () => {
     await screen.findByRole("button", { name: "給与の絞り込みを外す" }),
   );
 
-  await waitFor(() => expect(sections()).toHaveLength(3));
+  await waitFor(() => expect(sections()).toHaveLength(2));
   expect(screen.queryByText(/^合計/)).toBeNull();
   expect(url()).toBe("/account-book?tab=entries");
   expect(await month("2027年1月")).toHaveFocus();
@@ -312,7 +318,7 @@ test("表示を切り替えると、絞り込みを外す", async () => {
   expect(radio("カテゴリ別")).toHaveFocus();
 
   await user.click(radio("明細"));
-  await waitFor(() => expect(sections()).toHaveLength(3));
+  await waitFor(() => expect(sections()).toHaveLength(2));
 });
 
 test("月を移っても、メンバー、表示、絞り込みは変わらず、その月にないカテゴリは記録がないことを出す", async () => {
@@ -340,7 +346,7 @@ test("月を移っても、メンバー、表示、絞り込みは変わらず�
 
 test("知らないメンバー、表示、カテゴリは、指定がないものとして扱う", async () => {
   renderAt("/account-book?member=x&tab=entries&category=x");
-  await waitFor(() => expect(sections()).toHaveLength(3));
+  await waitFor(() => expect(sections()).toHaveLength(2));
   expect(radio("全体")).toBeChecked();
   expect(screen.queryByRole("button", { name: /絞り込み/ })).toBeNull();
 });
@@ -519,7 +525,7 @@ test("押したカテゴリの絞り込みを外しても、同じ内容の履�
   await pressDining(user);
   await user.dblClick(button("外食の絞り込みを外す"));
   await waitFor(() => expect(url()).toBe("/account-book?tab=entries"));
-  await waitFor(() => expect(sections()).toHaveLength(3));
+  await waitFor(() => expect(sections()).toHaveLength(2));
   expect(await month("2027年1月")).toHaveFocus();
 
   // 「進む」で絞り込みに戻り、もう一度外しても変わらない。
@@ -570,7 +576,7 @@ test("編集に10分かかっても、読み直しを待たずに明細を出す
   await user.click(button("キャンセル"));
 
   await screen.findByTestId("month-summary");
-  expect(sections()).toHaveLength(3);
+  expect(sections()).toHaveLength(2);
 });
 
 test("月の矢印を続けて押すと、押した数だけ移る", async () => {
