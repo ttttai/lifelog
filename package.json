@@ -18,6 +18,8 @@
     "lint:layers": "node scripts/check-layer-rules.mjs",
     "typecheck": "tsc && pnpm -r --workspace-concurrency=1 run typecheck",
     "test": "pnpm -r --workspace-concurrency=1 run test",
+    "check:deploy": "node scripts/check-deploy-config.mjs",
+    "deploy:production": "pnpm --filter @lifelog/api run deploy:production",
     "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "db:generate": "pnpm --filter @lifelog/api run db:generate",
     "db:migrate:local": "pnpm --filter @lifelog/api run db:migrate:local",

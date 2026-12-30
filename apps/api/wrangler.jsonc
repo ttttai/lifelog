@@ -4,6 +4,11 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-17",
   "send_metrics": false,
+  "workers_dev": true,
+  // バージョンごとのURLは使わない。
+  "preview_urls": false,
+  // リクエストのヘッダーにはメールアドレスが入るので、リクエストごとのログは残さない。
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // 画面もこのWorkerから配信する。/api以外で一致するファイルがなければindex.htmlを返す。
   "assets": {
     "directory": "../web/dist",

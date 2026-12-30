@@ -9,6 +9,7 @@
     "check:web-build": "test -f ../web/dist/index.html || { echo 'apps/web/dist/index.html がありません。先に pnpm build を実行してください' >&2; exit 1; }",
     "preview": "pnpm run check:web-build && pnpm run db:migrate:local && wrangler dev --port 8787 --var LOCAL_LOGIN:enabled",
     "preview:e2e": "pnpm run check:web-build && rm -rf .wrangler/e2e && pnpm run db:migrate:local --persist-to .wrangler/e2e && wrangler dev --port 8787 --persist-to .wrangler/e2e --var LOCAL_LOGIN:enabled",
+    "deploy:production": "bash ../../scripts/deploy-production.sh",
     "typecheck": "WRANGLER_HIDE_BANNER=true wrangler types && tsc",
     "test": "vitest run"
   },
