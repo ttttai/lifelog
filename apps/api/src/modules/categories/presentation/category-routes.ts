@@ -11,12 +11,14 @@ import {
   validateJson,
   validateQuery,
 } from "../../../shared/presentation/validate-json";
+import {
+  createCategory,
+  listCategories,
+  reorderCategories,
+  setCategoryHidden,
+  updateCategory,
+} from "../application/categories";
 import type { CategoryRepository } from "../application/category-repository";
-import { createCategory } from "../application/create-category";
-import { listCategories } from "../application/list-categories";
-import { reorderCategories } from "../application/reorder-categories";
-import { setCategoryHidden } from "../application/set-category-hidden";
-import { updateCategory } from "../application/update-category";
 
 // 認証と所属の確認は、app.tsがパスにまとめてかける。
 export function categoryRoutes(deps: { categories: CategoryRepository }) {

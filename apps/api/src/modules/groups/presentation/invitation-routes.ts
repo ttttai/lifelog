@@ -9,14 +9,16 @@ import type { MembershipLookup } from "../../../shared/application/group-access"
 import type { GroupEnv } from "../../../shared/presentation/require-group-access";
 import type { RequireUser } from "../../../shared/presentation/require-user";
 import { validateJson } from "../../../shared/presentation/validate-json";
-import { acceptInvitation } from "../application/accept-invitation";
-import { createInvitation } from "../application/create-invitation";
 import type { GroupRepository } from "../application/group-repository";
 import type {
   InvitationRepository,
   InvitationTokens,
 } from "../application/invitation-repository";
-import { previewInvitation } from "../application/preview-invitation";
+import {
+  acceptInvitation,
+  createInvitation,
+  previewInvitation,
+} from "../application/invitations";
 
 type Deps = {
   invitations: InvitationRepository;

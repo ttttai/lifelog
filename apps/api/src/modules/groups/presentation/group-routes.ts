@@ -7,11 +7,13 @@ import { Hono } from "hono";
 import type { MembershipLookup } from "../../../shared/application/group-access";
 import type { GroupEnv } from "../../../shared/presentation/require-group-access";
 import { validateJson } from "../../../shared/presentation/validate-json";
-import { createGroup } from "../application/create-group";
-import { getGroup } from "../application/get-group";
 import type { GroupRepository } from "../application/group-repository";
-import { renameGroup } from "../application/rename-group";
-import { renameMember } from "../application/rename-member";
+import {
+  createGroup,
+  getGroup,
+  renameGroup,
+  renameMember,
+} from "../application/groups";
 
 // 認証と所属の確認は、app.tsがパスにまとめてかける。
 export function groupRoutes(deps: {

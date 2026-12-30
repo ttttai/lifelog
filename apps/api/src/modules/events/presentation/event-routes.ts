@@ -9,12 +9,14 @@ import {
   validateJson,
   validateQuery,
 } from "../../../shared/presentation/validate-json";
-import { createEvent } from "../application/create-event";
-import { deleteEvent } from "../application/delete-event";
 import type { EventRepository } from "../application/event-repository";
-import { getEvent } from "../application/get-event";
-import { listEvents } from "../application/list-events";
-import { updateEvent } from "../application/update-event";
+import {
+  createEvent,
+  deleteEvent,
+  getEvent,
+  listEvents,
+  updateEvent,
+} from "../application/events";
 
 // 認証と所属の確認は、app.tsがパスにまとめてかける。
 export function eventRoutes(deps: { events: EventRepository }) {
