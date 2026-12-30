@@ -154,7 +154,7 @@ export const sampleIncome = (
   ...income,
 });
 
-/** 自分が払い、自分だけが負担する支出の明細。 */
+/** 自分だけが負担する支出の明細。 */
 export const sampleEntry = (
   entry: Partial<AccountBookEntry> = {},
 ): AccountBookEntry => ({
@@ -162,7 +162,7 @@ export const sampleEntry = (
   kind: "expense",
   date: "2027-01-12",
   amount: 1000,
-  memberId: "m1",
+  memberId: null,
   category: { id: "c1", name: "カテゴリ", color: "green" },
   splitMethod: "single",
   shares: [{ memberId: "m1", amount: entry.amount ?? 1000 }],

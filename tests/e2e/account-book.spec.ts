@@ -405,7 +405,7 @@ test("支出を追加すると詳細とマスと月の合計に出て、メン�
   const { id } = await (await saved).json();
 
   const row = dialog.getByRole("link", { name: /昼食/ });
-  await expect(row).toContainText("食費・たろうが支払い・割り勘");
+  await expect(row).toContainText("食費・割り勘");
   await expect(dialog.getByText("支出 ￥14,001")).toBeVisible();
   await expect(dialog.getByRole("listitem")).toHaveCount(2);
   // 編集を開いて戻ると、詳細に戻る。
