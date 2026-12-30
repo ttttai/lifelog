@@ -41,6 +41,7 @@ export function stubSession(email?: string, group: Group | null = null) {
       session.email ? me() : apiError("unauthenticated", 401),
     "GET /api/groups/g1/events": () => json({ events: [] }),
     "GET /api/groups/g1/todos/open": () => json({ todos: [] }),
+    "GET /api/groups/g1/todos/due": () => json({ todos: [] }),
     "GET /api/local-login/users": () =>
       json({
         users: [

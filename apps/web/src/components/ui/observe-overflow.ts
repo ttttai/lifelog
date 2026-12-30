@@ -1,5 +1,5 @@
 /** 中身が縦にはみ出しているかを知らせる。返した関数は、スクロールする要素のrefに渡す。
-    中身の大きさの変化もわかるように、中身は1つの要素にまとめておく。 */
+    中身の大きさの変化もわかるように、すぐ下の要素は増やしたり減らしたりしない。 */
 export const observeOverflow =
   (onChange: (overflows: boolean) => void) => (element: HTMLElement | null) => {
     if (!element) return;
@@ -7,6 +7,6 @@ export const observeOverflow =
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    for (const child of element.children) observer.observe(child);
     return () => observer.disconnect();
   };

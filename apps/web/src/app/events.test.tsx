@@ -686,7 +686,9 @@ test.each([
   async (day, month) => {
     const { user } = renderAt(`/?month=${month}&day=${day}`);
     const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("予定はありません")).toBeVisible();
+    expect(
+      await within(dialog).findByText("予定もTodoもありません"),
+    ).toBeVisible();
     expect(
       screen.queryByRole("link", { name: "＋ この日に追加" }),
     ).not.toBeInTheDocument();
@@ -858,7 +860,7 @@ test("削除を確かめてから消し、詳細に戻る", async () => {
   });
 
   await findSheet("1月22日(金)");
-  expect(await screen.findByText("予定はありません")).toBeInTheDocument();
+  expect(await screen.findByText("予定もTodoもありません")).toBeInTheDocument();
   expect(sent("DELETE")).toHaveLength(1);
   await user.keyboard("{Escape}");
   await waitFor(() => expect(bars()).not.toContain("温泉旅行"));

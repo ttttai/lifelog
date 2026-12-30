@@ -1,4 +1,5 @@
 import { addDays, daysBetween, type LocalDate } from "@lifelog/contract";
+import { compareText } from "../../lib/compare-text";
 import type { CalendarItem } from "./calendar-item";
 
 export type WeekBar = {
@@ -12,10 +13,9 @@ export type WeekBar = {
   continuesAfter: boolean;
 };
 
-const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
-/** 開始日が早い順、長い順、orderの順。 */
+/** 帯が先、チェック欄が後。それぞれ、開始日が早い順、長い順、orderの順。 */
 export const compareItems = (a: CalendarItem, b: CalendarItem) =>
+  Number(a.checkbox !== undefined) - Number(b.checkbox !== undefined) ||
   compareText(a.startDate, b.startDate) ||
   compareText(b.endDate, a.endDate) ||
   compareText(a.order, b.order);
@@ -40,7 +40,11 @@ export function layoutWeek(
     const endColumn = Math.min(6, daysBetween(weekStart, item.endDate));
     const span = endColumn - startColumn + 1;
     const columns = ((1 << span) - 1) << startColumn;
-    const free = used.findIndex((taken) => (taken & columns) === 0);
+    const isFree = (taken: number) => (taken & columns) === 0;
+    // チェック欄は、帯の間が空いていても、その日のすべての帯の下に置く。
+    const free = item.checkbox
+      ? used.findLastIndex((taken) => !isFree(taken)) + 1
+      : used.findIndex(isFree);
     const lane = free === -1 ? used.length : free;
     used[lane] = (used[lane] ?? 0) | columns;
     all.push({

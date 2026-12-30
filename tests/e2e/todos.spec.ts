@@ -320,9 +320,10 @@ test("予定から追加して紐づけ、予定を消すと、Todoが残って�
     "紐づくTodo1件は残り、紐づけだけが外れます。",
   );
   await press(page, "削除する");
-  await expect(
-    page.getByRole("dialog").getByText("予定はありません"),
-  ).toBeVisible();
+  // 予定の行はなくなり、Todoは紐づけだけが外れて残る。
+  await expect(page.getByRole("dialog").getByRole("listitem")).toHaveText(
+    `${title}全員`,
+  );
   await page.goto("/todos");
   await page.getByRole("link", { name: title }).click();
   await expect(
@@ -491,4 +492,77 @@ test("予定を選ぶ画面は「戻る」で閉じ、月を移るボタンは�
   await press(page, "キャンセル");
   await expect(heading(page, "Todo")).toBeVisible();
   await removeEvents();
+});
+
+test("知らせのボタンをダブルクリックしても、下にある行の編集を開かない", async ({
+  page,
+}) => {
+  const drafts = Array.from({ length: 20 }, (_, index) => ({
+    title: own(`掃除${String(index).padStart(2, "0")}`),
+  }));
+  await openTodos(page, drafts);
+  const title = drafts[0]?.title ?? "";
+  for (const name of ["元に戻す", "知らせを閉じる"]) {
+    const button = page.getByRole("button", { name });
+    await untilSaved(page, () => checkbox(page, title).click());
+    await expect(button).toBeVisible();
+    // 下にあるのが行だと確かめておく。
+    const at = await button.boundingBox();
+    if (!at) throw new Error("ボタンがありません");
+    const isOverRow = await page.evaluate(
+      ([x, y]) =>
+        document
+          .elementsFromPoint(x, y)
+          .some((element) => element.matches("li a")),
+      [at.x + at.width / 2, at.y + at.height / 2] as const,
+    );
+    expect(isOverRow).toBe(true);
+
+    await button.dblclick();
+    await expect(button).toBeHidden();
+    await expect(page).toHaveURL("/todos");
+    await expect(heading(page, "Todo")).toBeVisible();
+  }
+});
+
+test("保存を待つ間に「進む」で選ぶ画面を開いても、済んだら一覧に戻る", async ({
+  page,
+}) => {
+  await openTodos(page, []);
+  const title = own("待つ間に進む");
+  await page.route("**/api/groups/*/todos/**", async (route) => {
+    if (route.request().method() !== "GET") {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    await route.continue();
+  });
+  await page.route("**/api/groups/*/todos", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  const picker = page.getByRole("dialog", { name: "紐づく予定" });
+  const saveAndGoForward = async (...names: string[]) => {
+    await press(page, "紐づく予定: なし");
+    await expect(picker).toBeVisible();
+    await page.goBack();
+    await expect(picker).toBeHidden();
+    for (const name of names) await press(page, name);
+    await page.goForward();
+    await expect(picker).toBeVisible();
+    await expect(heading(page, "Todo")).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByRole("alertdialog")).toBeHidden();
+  };
+
+  await page.getByRole("link", { name: "追加", exact: true }).click();
+  await field(page, "タイトル").fill(title);
+  await saveAndGoForward("保存");
+  await page.getByRole("link", { name: title }).click();
+  await saveAndGoForward("保存");
+  // URLを直接開いたとき。
+  await page.goto(
+    (await page.getByRole("link", { name: title }).getAttribute("href")) ?? "",
+  );
+  await saveAndGoForward("Todoを削除", "削除する");
+  await expect(page.getByRole("link", { name: title })).toBeHidden();
 });

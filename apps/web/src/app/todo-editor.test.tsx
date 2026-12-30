@@ -395,6 +395,13 @@ test("開いていた日を締切日にし、消して締切なしにできる",
   expect(sent("POST")).toMatchObject([{ dueDate: null }]);
 });
 
+test("カレンダーの端に出る、締切日にできない日から開いたら、締切なしにする", async () => {
+  renderAt("/todos/new?day=1999-12-28");
+  await openForm();
+
+  expect(field(DUE)).toHaveValue("");
+});
+
 test("正しくない項目の近くに理由を出し、最初の項目に移る", async () => {
   const { user, sent } = renderAt("/todos/new");
   await openForm();
@@ -545,6 +552,16 @@ test("締切日がなければ選んである予定の月、それもなけれ�
   expect(pickerMonth(await findPicker())).toBe("2027年1月");
 });
 
+test("締切日のない繰り返しの予定では、次の回の月から始める", async () => {
+  const { user } = renderAt("/todos/new?event=yoga");
+  await openForm();
+  await user.click(await screen.findByRole("button", { name: "締切日を消す" }));
+  await user.click(button("紐づく予定: ヨガ"));
+  const picker = await findPicker();
+
+  await waitFor(() => expect(pickerMonth(picker)).toBe("2027年1月"));
+});
+
 test("前後の月に、表示できる範囲だけ移れる", async () => {
   const { user } = renderAt("/todos/new");
   await openForm();
@@ -668,6 +685,59 @@ test.each(["/todos/new", "/todos/packing/edit"])(
     await user.click(button("キャンセル"));
 
     await heading("Todo");
+  },
+);
+
+const historyIndex = () => window.history.state.__TSR_index;
+
+test.each(
+  (
+    [
+      ["追加", "/todos/new", `POST ${TODOS}`, ["保存"]],
+      ["編集", "/todos/packing/edit", `PUT ${TODOS}/packing`, ["保存"]],
+      [
+        "削除",
+        "/todos/packing/edit",
+        `DELETE ${TODOS}/packing`,
+        ["Todoを削除", "削除する"],
+      ],
+    ] as const
+  ).flatMap(
+    ([name, path, key, presses]) =>
+      [
+        [`一覧から開いた${name}`, "/todos", path, key, presses],
+        [`直接開いた${name}`, path, path, key, presses],
+      ] as const,
+  ),
+)(
+  "%sの答えを待つ間に「進む」で選ぶ画面を開いても、一覧に戻る",
+  async (_, start, path, key, presses) => {
+    const { user, routes } = renderAt(start);
+    if (start === "/todos") {
+      await heading("Todo");
+      await link(/荷造りをする/);
+    } else await screen.findByLabelText("タイトル");
+    const index = historyIndex();
+    if (start === "/todos") {
+      await user.click(
+        path === "/todos/new" ? await menuAdd() : await link(/荷造りをする/),
+      );
+    }
+    await user.type(await screen.findByLabelText("タイトル"), "2");
+    await openPicker(user);
+    await pressBack();
+    await pickerClosed();
+
+    const finish = hold(routes, key);
+    for (const name of presses) await user.click(button(name));
+    await act(async () => window.history.forward());
+    await findPicker();
+    await finish();
+
+    await heading("Todo");
+    await pickerClosed();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(historyIndex()).toBe(index);
   },
 );
 
@@ -922,8 +992,8 @@ test("予定の画面で完了にでき、完了したものは薄くして後�
     "荷造りをする1月21日(木)・全員",
     "宿を予約する1月10日(日)・たろう",
   ]);
-  expect(screen.getByText("宿を予約する")).toHaveClass("text-faint");
-  expect(screen.getByText("荷造りをする")).not.toHaveClass("text-faint");
+  expect(screen.getByText("宿を予約する")).toHaveClass("text-ink/70");
+  expect(screen.getByText("荷造りをする")).not.toHaveClass("text-ink/70");
 
   await user.click(checkbox("宿を予約する"));
   expect(checkbox("宿を予約する")).not.toBeChecked();
@@ -941,6 +1011,17 @@ test("予定の画面で完了にでき、完了したものは薄くして後�
   await screen.findByLabelText("タイトル");
   await user.click(button("キャンセル"));
   await heading("予定");
+});
+
+test("予定の画面では、答えを待たずにチェックが変わる", async () => {
+  const { user, routes } = renderAt("/events/trip");
+  await screen.findByText("荷造りをする");
+  const finish = hold(routes, `PUT ${TODOS}/packing/completion`);
+  await user.click(checkbox("荷造りをする"));
+
+  expect(checkbox("荷造りをする")).toBeChecked();
+  await finish();
+  expect(checkbox("荷造りをする")).toBeChecked();
 });
 
 test("予定の画面で完了にできなければ、元に戻して伝える", async () => {
@@ -1106,6 +1187,41 @@ test.each([
     expect(await screen.findByRole("alertdialog")).toHaveAccessibleDescription(
       text,
     );
+  },
+);
+
+test.each([
+  ["追加", `POST ${TODOS}`, ["保存"], ["荷造りをする", "家賃", "2"]],
+  ["編集", `PUT ${TODOS}/packing`, ["保存"], ["荷造りをする2", "家賃"]],
+  ["削除", `DELETE ${TODOS}/packing`, ["Todoを削除", "削除する"], ["家賃"]],
+])(
+  "%sに失敗と伝わっても、済んでいることがあるので、一覧を読み直す",
+  async (name, key, presses, titles) => {
+    const { user, routes } = renderAt("/todos");
+    const row = await link(/荷造りをする/);
+    await user.click(name === "追加" ? await menuAdd() : row);
+    await user.type(await screen.findByLabelText("タイトル"), "2");
+    const save = routes[key] ?? offline;
+    routes[key] = async (body, url) => {
+      await save(body, url);
+      throw new TypeError("Failed to fetch");
+    };
+    const finish = hold(routes, key);
+    for (const press of presses) await user.click(button(press));
+    // 答えを待たずに戻り、済む前の一覧を読み終えておく。
+    await pressBack();
+    await link(/荷造りをする/);
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    const shown = () =>
+      screen
+        .getAllByRole("listitem")
+        .flatMap((item) => item.querySelector("a p")?.textContent ?? [])
+        .sort();
+    expect(shown()).toEqual(["家賃", "荷造りをする"]);
+
+    await finish();
+
+    await waitFor(() => expect(shown()).toEqual([...titles].sort()));
   },
 );
 

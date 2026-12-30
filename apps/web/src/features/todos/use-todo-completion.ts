@@ -119,9 +119,12 @@ export function useTodoCompletion(groupId: string) {
     setCompleted,
     /** 保存できなかったもの。同じTodoをもう一度押すと、その分だけが消える。 */
     failures: unresolved,
-    /** 最後に保存できなかったもの。 */
-    failure: unresolved.at(-1),
     /** すべての理由を消す。 */
     dismissFailure: () => setFailures([]),
+    /** 選んだTodoの理由だけを消す。 */
+    dismissFailureOf: (todoIds: string[]) =>
+      setFailures((current) =>
+        current.filter(({ todo }) => !todoIds.includes(todo.id)),
+      ),
   };
 }

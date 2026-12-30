@@ -166,6 +166,35 @@ test("段を空けるために省略した予定が、ほかの日の最後の�
   }
 });
 
+const checkbox = (key: string, date: number): CalendarItem => ({
+  ...item(key, date),
+  tone: undefined,
+  checkbox: "open",
+});
+
+test("チェック欄は、その日のすべての帯の下に置き、帯の段を変えない", () => {
+  const events = [item("a", 10, 12), item("b", 11, 13), item("c", 12)];
+  // 13日は、帯の上の段が空いている。
+  const items = [checkbox("x", 13), checkbox("y", 14), ...events];
+
+  expect(place(items)).toEqual({
+    bars: { ...place(events).bars, x: [2, 3, 1], y: [0, 4, 1] },
+    hidden: NONE,
+  });
+});
+
+test("入らない日は、帯とチェック欄を合わせて数え、帯を先に出す", () => {
+  expect(
+    place(
+      [checkbox("a", 12), checkbox("b", 12), item("x", 12), item("y", 12)],
+      3,
+    ),
+  ).toEqual({
+    bars: { x: [0, 2, 1], y: [1, 2, 1] },
+    hidden: [0, 0, 2, 0, 0, 0, 0],
+  });
+});
+
 test("段が1つもなければ何も置かず、件数だけを返す", () => {
   expect(place([item("a", 12, 13), item("b", 12)], 0)).toEqual({
     bars: {},

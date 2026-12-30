@@ -3,8 +3,8 @@ import { cn } from "../../lib/cn";
 import { formatSignedYen, formatYen } from "../../lib/format-money";
 
 type Props =
-  /** eventsは、読み終わるまで省略する。 */
-  | { view: "schedule"; events?: number; openTodos: number }
+  /** 件数は、読み終わるまで省略する。 */
+  | { view: "schedule"; events?: number; openTodos?: number }
   | { view: "account-book"; expense: number; income: number };
 
 function Item({
@@ -28,6 +28,15 @@ function Item({
         {children}
       </span>
     </p>
+  );
+}
+
+// 件数が2桁までなら、変わっても隣が動かない幅を空けておく。
+function CountItem({ label, count }: { label: string; count?: number }) {
+  return (
+    <Item label={label} className="min-w-[calc(2ch+1em)]">
+      {count ?? <span className="inline-block w-[1ch] text-center">–</span>}件
+    </Item>
   );
 }
 
@@ -60,14 +69,8 @@ export function MonthSummary(props: Props) {
     >
       {props.view === "schedule" ? (
         <>
-          {/* 件数が2桁までなら、変わっても隣が動かない幅を空けておく。 */}
-          <Item label="予定" className="min-w-[calc(2ch+1em)]">
-            {props.events ?? (
-              <span className="inline-block w-[1ch] text-center">–</span>
-            )}
-            件
-          </Item>
-          <Item label="未完了のTodo">{props.openTodos}件</Item>
+          <CountItem label="予定" count={props.events} />
+          <CountItem label="未完了のTodo" count={props.openTodos} />
         </>
       ) : (
         <>

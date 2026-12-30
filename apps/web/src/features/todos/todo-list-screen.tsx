@@ -120,6 +120,7 @@ export function TodoListScreen({
   const press = (todo: Todo, completed: boolean) => {
     if (repeatedTap.isRepeated(todo.id)) return;
     repeatedTap.remember(todo.id);
+    focus.rememberRow(todo.id);
     completion.setCompleted(todo, completed, () =>
       setNotice((current) =>
         current?.todo.id === todo.id ? undefined : current,
@@ -127,7 +128,7 @@ export function TodoListScreen({
     );
     // 押した行が消えてもフォーカスを失わないように、先に描き直してから移す。
     flushSync(() => setNotice({ todo, completed }));
-    focus.toUndo(todo.id);
+    focus.toUndo();
   };
   const undo = (undone: NonNullable<typeof notice>) => {
     const { todo, completed } = undone;
@@ -135,8 +136,9 @@ export function TodoListScreen({
       // 行はまた消えるので、もう一度試せるように知らせを戻す。
       if (deleted || focus.hasUndo()) return;
       const wasOnTodo = focus.isOnTodo(todo.id);
+      focus.rememberRow(todo.id);
       flushSync(() => setNotice(undone));
-      if (wasOnTodo) focus.toUndo(todo.id);
+      if (wasOnTodo) focus.toUndo();
     });
     flushSync(() => setNotice(undefined));
     focus.toTodo(todo.id);
@@ -283,7 +285,7 @@ export function TodoListScreen({
           <CompletionNotice
             notice={notice}
             undoRef={focus.undoRef}
-            closeRef={focus.buttonRef}
+            closeRef={focus.closeRef}
             onUndo={undo}
             onDismiss={() => setNotice(undefined)}
           />

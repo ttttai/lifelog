@@ -1,5 +1,5 @@
 import type { Todo } from "@lifelog/contract";
-import { focusManager } from "@tanstack/react-query";
+import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -125,6 +125,12 @@ const tapAt = (user: User, title: string, y: number) =>
       target: checkbox(title),
       coords: { clientX: 30, clientY: y },
     },
+  ]);
+
+// 知らせは画面の下の方に重なるので、行とは離れた場所になる。
+const pressAtNotice = (user: User, target: Element) =>
+  user.pointer([
+    { keys: "[MouseLeft]", target, coords: { clientX: 300, clientY: 700 } },
   ]);
 
 // 答える時を選べるようにする。
@@ -261,7 +267,7 @@ test("チェックすると、答えを待たずに一覧から外れ、元に�
   expect(button("元に戻す")).toHaveFocus();
 
   await held.answer();
-  await user.click(button("元に戻す"));
+  await pressAtNotice(user, button("元に戻す"));
 
   expect(checkbox("書類を提出する")).toHaveFocus();
   expect(checkbox("書類を提出する")).not.toBeChecked();
@@ -279,9 +285,9 @@ test("続けて押すと、1件ずつ順に送り、最後に押した状態に�
   routes[completion("papers")] = held.route;
 
   await user.click(await findCheckbox("書類を提出する"));
-  await user.click(button("元に戻す"));
-  await user.click(checkbox("書類を提出する"));
-  await user.click(button("元に戻す"));
+  await pressAtNotice(user, button("元に戻す"));
+  await tapAt(user, "書類を提出する", 200);
+  await pressAtNotice(user, button("元に戻す"));
 
   expect(checkbox("書類を提出する")).toBeInTheDocument();
   // 前の答えが来るまで、次は送らない。
@@ -348,7 +354,7 @@ test("元に戻すのに失敗したら知らせを戻し、もう一度試せ�
   await user.click(await findCheckbox("書類を提出する"));
   routes[completion("papers")] = offline;
 
-  await user.click(button("元に戻す"));
+  await pressAtNotice(user, button("元に戻す"));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "「書類を提出する」を未完了に戻せませんでした。もう一度お試しください",
@@ -358,7 +364,8 @@ test("元に戻すのに失敗したら知らせを戻し、もう一度試せ�
   expect(button("元に戻す")).toHaveFocus();
 
   routes[completion("papers")] = complete("papers");
-  await user.click(button("元に戻す"));
+  await act(() => vi.advanceTimersByTimeAsync(450));
+  await pressAtNotice(user, button("元に戻す"));
   expect(checkbox("書類を提出する")).toHaveFocus();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
@@ -369,7 +376,7 @@ test("元に戻すのに失敗しても、後の知らせは残す", async () =>
   const lost = holdAnswers(() => apiError("internal_error", 500));
   await waitFor(() => expect(rows()).toHaveLength(2));
   routes[completion("papers")] = lost.route;
-  await user.click(button("元に戻す"));
+  await pressAtNotice(user, button("元に戻す"));
   await waitFor(() => expect(lost.count()).toBe(1));
   routes[completion("rent")] = complete("rent");
   await tapAt(user, "家賃を振り込む", 300);
@@ -400,12 +407,8 @@ test("同じ場所でも、間を空けるかキーボードなら次の行を�
   const { user } = renderAt("/todos");
   await findCheckbox("書類を提出する");
   await tapAt(user, "書類を提出する", 200);
-  await new Promise((resolve) => {
-    const started = performance.now();
-    const wait = () =>
-      performance.now() - started > 450 ? resolve(null) : setTimeout(wait, 20);
-    wait();
-  });
+  // jsdomのイベントの時刻は、止めた時計で決まる。
+  await act(() => vi.advanceTimersByTimeAsync(450));
   await tapAt(user, "家賃を振り込む", 200);
   expect(queryCheckbox("家賃を振り込む")).not.toBeInTheDocument();
 
@@ -553,7 +556,7 @@ test("先に押した分が失敗しても、最後に押した状態が保存�
   const lost = holdAnswers(() => apiError("internal_error", 500));
   routes[completion("papers")] = lost.route;
   await user.click(await findCheckbox("書類を提出する"));
-  await user.click(button("元に戻す"));
+  await pressAtNotice(user, button("元に戻す"));
   routes[completion("papers")] = complete("papers");
 
   await lost.answer();
@@ -607,7 +610,7 @@ test("完了済みのチェックを外すと未完了に戻り、取り消せ�
 
   expect(queryCheckbox("年賀状を出す")).not.toBeInTheDocument();
   expect(statuses()).toContain("「年賀状を出す」を未完了に戻しました");
-  await user.click(button("元に戻す"));
+  await pressAtNotice(user, button("元に戻す"));
   expect(checkbox("年賀状を出す")).toBeChecked();
   expect(checkbox("年賀状を出す")).toHaveFocus();
   // 先頭に戻るので、見えない所にあれば動かす。
@@ -622,7 +625,7 @@ test("完了済みのチェックを外すと未完了に戻り、取り消せ�
 test("知らせは閉じられ、画面を離れても消える", async () => {
   const { user } = renderAt("/todos");
   await user.click(await findCheckbox("書類を提出する"));
-  await user.click(button("知らせを閉じる"));
+  await pressAtNotice(user, button("知らせを閉じる"));
   expect(statuses()).toEqual(["", ""]);
   expect(document.body).not.toHaveFocus();
 
@@ -635,6 +638,58 @@ test("知らせは閉じられ、画面を離れても消える", async () => {
   expect(
     screen.queryByRole("button", { name: "元に戻す" }),
   ).not.toBeInTheDocument();
+});
+
+test.each([
+  ["元に戻す", false],
+  ["知らせを閉じる", false],
+  ["知らせを閉じる", true],
+])(
+  "「%s」のダブルタップの2回目では、下にある行を押さない（失敗: %s）",
+  async (name, fails) => {
+    const { user, routes } = renderAt("/todos");
+    if (fails) routes[completion("papers")] = offline;
+    await user.click(await findCheckbox("書類を提出する"));
+    if (fails) await screen.findByRole("alert");
+    const row = () => screen.getByRole("link", { name: /写真を整理する/ });
+
+    await pressAtNotice(user, button(name));
+    await pressAtNotice(user, row());
+    await pressAtNotice(user, checkbox("写真を整理する"));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(window.location.pathname).toBe("/todos");
+    expect(checkbox("写真を整理する")).not.toBeChecked();
+
+    await act(() => vi.advanceTimersByTimeAsync(450));
+    await pressAtNotice(user, row());
+    await waitFor(() =>
+      expect(window.location.pathname).toBe("/todos/photos/edit"),
+    );
+  },
+);
+
+test("キーボードで完了にして知らせを閉じると、次の行、前の行、見出しの順に移る", async () => {
+  const { user } = renderAt("/todos");
+  await findCheckbox("家賃を振り込む");
+  const complete = async (title: string) => {
+    checkbox(title).focus();
+    await user.keyboard(" ");
+    await waitFor(() => expect(button("元に戻す")).toHaveFocus());
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(
+      screen.queryByRole("button", { name: "知らせを閉じる" }),
+    ).not.toBeInTheDocument();
+  };
+
+  await complete("家賃を振り込む");
+  await waitFor(() => expect(checkbox("写真を整理する")).toHaveFocus());
+  await complete("写真を整理する");
+  await waitFor(() => expect(checkbox("書類を提出する")).toHaveFocus());
+  await complete("書類を提出する");
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus(),
+  );
 });
 
 test("完了済みの続きは「さらに表示」で読み、読み終わると続きの先頭に移る", async () => {
@@ -705,6 +760,30 @@ test("最初の読み込みに失敗したら理由を出し、もう一度試�
   expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
 });
 
+test.each([
+  ["画面に戻る", comeBack],
+  [
+    "通信が戻る",
+    () =>
+      act(async () => {
+        onlineManager.setOnline(false);
+        onlineManager.setOnline(true);
+      }),
+  ],
+])("最初の読み込みに失敗しても、%sと読み直す", async (_, recover) => {
+  const { routes } = renderAt("/todos");
+  const open = routes[OPEN] ?? offline;
+  routes[OPEN] = offline;
+  await screen.findByRole("heading", { level: 1, name: "Todo" });
+  await skipRetries();
+  await screen.findByRole("alert");
+
+  routes[OPEN] = open;
+  await recover();
+
+  expect(await findCheckbox("書類を提出する")).toBeInTheDocument();
+});
+
 test("読み直しに失敗しても、前に読んだものは残る", async () => {
   const { routes } = renderAt("/todos");
   await findCheckbox("書類を提出する");
@@ -737,6 +816,19 @@ test("グループから外れていたら、はじめの設定になる", async
     session.group = null;
     return apiError("not_found", 404);
   };
+
+  expect(
+    await screen.findByRole("button", { name: /グループを作る/ }),
+  ).toBeInTheDocument();
+});
+
+test("完了にしたときにグループから外れていたら、はじめの設定になる", async () => {
+  const { user, session, routes } = renderAt("/todos");
+  routes[completion("papers")] = () => {
+    session.group = null;
+    return apiError("not_found", 404);
+  };
+  await user.click(await findCheckbox("書類を提出する"));
 
   expect(
     await screen.findByRole("button", { name: /グループを作る/ }),

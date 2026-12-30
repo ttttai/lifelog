@@ -75,7 +75,7 @@ test("時刻のある予定を、その日の詳細から追加し、編集し�
   ).toBeFocused();
   await confirm.getByRole("button", { name: "削除する" }).click();
 
-  await expect(sheet(page).getByText("予定はありません")).toBeVisible();
+  await expect(sheet(page).getByText("予定もTodoもありません")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toBeHidden();
   await expect(page).toHaveURL(`/?month=${month}`);
@@ -104,7 +104,7 @@ test("月をまたぐ終日の予定が、保存した直後から両方の月�
   await sheet(page).getByRole("link", { name: "長い旅行" }).click();
   await press(page, "予定を削除");
   await press(page, "削除する");
-  await expect(sheet(page).getByText("予定はありません")).toBeVisible();
+  await expect(sheet(page).getByText("予定もTodoもありません")).toBeVisible();
 });
 
 test("毎月31日の予定は、31日のある月だけに出て、すべての回を消せる", async ({
@@ -136,7 +136,7 @@ test("毎月31日の予定は、31日のある月だけに出て、すべての�
     "繰り返しの予定は、すべての回が消えます。",
   );
   await press(page, "削除する");
-  await expect(sheet(page).getByText("予定はありません")).toBeVisible();
+  await expect(sheet(page).getByText("予定もTodoもありません")).toBeVisible();
   await page.goto(`/?month=${inYear("08")}`);
   await expect(summary(page)).toContainText("予定0件");
 });
