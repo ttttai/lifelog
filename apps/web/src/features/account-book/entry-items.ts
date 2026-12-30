@@ -5,6 +5,7 @@ import {
   type LocalDate,
 } from "@lifelog/contract";
 import { categoryColors } from "../../lib/category-colors";
+import { monthDayLabel } from "../../lib/date-label";
 import { ownerName } from "../../lib/member-owner";
 import { SPLIT_OPTIONS } from "./split-field";
 
@@ -24,7 +25,20 @@ export function splitLabel(
     : SPLIT_OPTIONS.find(({ value }) => value === splitMethod)?.label;
 }
 
-function toItem(entry: AccountBookEntry, members: Members, member?: string) {
+type Options = {
+  members: Members;
+  /** 省略すると全体。 */
+  member?: string;
+  /** 2行目の先頭に、日付を出す。 */
+  withDate?: boolean;
+  /** 2行目に、カテゴリの名前を出さない。 */
+  withoutCategory?: boolean;
+};
+
+function toItem(
+  entry: AccountBookEntry,
+  { members, member, withDate, withoutCategory }: Options,
+) {
   const { source, kind, category, note } = entry;
   const isFixedCost = source.type === "fixedCost";
   const receiver = entry.memberId && ownerName(entry.memberId, members);
@@ -37,9 +51,10 @@ function toItem(entry: AccountBookEntry, members: Members, member?: string) {
     title: title || category.name,
     colorClass: categoryColors[category.color].dot,
     details: [
+      withDate && monthDayLabel(entry.date),
       isFixedCost && "固定費",
       // 1行目がカテゴリ名なら、繰り返さない。
-      title && category.name,
+      !withoutCategory && title && category.name,
       receiver && `${receiver}が受け取り`,
       splitLabel(entry, members),
     ]
@@ -51,16 +66,21 @@ function toItem(entry: AccountBookEntry, members: Members, member?: string) {
 
 export type EntryItem = ReturnType<typeof toItem>;
 
-/** その日の明細を、APIの並び順のまま行にする。選んだメンバーの分が0円のものは含めない。 */
-export const dayEntryItems = (
+/** 記録を、並び順のまま行にする。選んだメンバーの分が0円のものは含めない。 */
+export const entryItems = (
   entries: AccountBookEntry[],
-  {
-    date,
-    members,
-    member,
-  }: { date: LocalDate; members: Members; member?: string },
+  options: Options,
 ): EntryItem[] =>
   entries
-    .filter((entry) => entry.date === date)
-    .map((entry) => toItem(entry, members, member))
+    .map((entry) => toItem(entry, options))
     .filter(({ amount }) => amount > 0);
+
+/** その日の明細を、APIの並び順のまま行にする。 */
+export const dayEntryItems = (
+  entries: AccountBookEntry[],
+  { date, ...options }: Options & { date: LocalDate },
+) =>
+  entryItems(
+    entries.filter((entry) => entry.date === date),
+    options,
+  );

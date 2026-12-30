@@ -598,7 +598,7 @@ test("幅320pxでも、大きな金額と5つのメニューが収まる", async
   await expect(async () => expect(await measure()).toEqual(fits)).toPass();
 
   await choice(page, "表示する内容", "明細").check();
-  await expect(main.getByRole("heading", { level: 2 })).toHaveCount(3);
+  await expect(main.getByRole("heading", { level: 2 })).toHaveCount(2);
   await expect(async () => expect(await measure()).toEqual(fits)).toPass();
   await remove();
 });

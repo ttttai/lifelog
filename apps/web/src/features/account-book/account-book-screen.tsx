@@ -27,7 +27,7 @@ import {
 import { expenseBreakdown } from "./breakdown";
 import { CategoryBreakdown } from "./category-breakdown";
 import { CategoryFilter } from "./category-filter";
-import { EntryList, entryDays } from "./entry-list";
+import { EntryListByDay, EntryListByKind } from "./entry-list";
 import { FixedCostList } from "./fixed-cost-list";
 
 /** 表示の種類。省略するとカテゴリ別。 */
@@ -93,6 +93,7 @@ export function AccountBookScreen({
   const breakdown = expenseBreakdown(shown ?? [], member);
   const hasEntries = shown?.some((entry) => amountFor(entry, member) > 0);
   const isEmpty = isReady && (tab ? !hasEntries : breakdown.length === 0);
+  const EntryList = category ? EntryListByDay : EntryListByKind;
   const memberName = member && ownerName(member, members);
   // カテゴリ別には支出だけを出すので、収入だけがある月もある。
   const missing = hasEntries ? "支出" : "記録";
@@ -169,7 +170,7 @@ export function AccountBookScreen({
             )}
             {isReady &&
               (tab === "entries" ? (
-                <EntryList days={entryDays(shown, { members, member })} />
+                <EntryList entries={shown} members={members} member={member} />
               ) : (
                 <CategoryBreakdown items={breakdown} />
               ))}
