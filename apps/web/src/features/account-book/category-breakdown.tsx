@@ -2,9 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { CategoryLabel } from "../../components/category-label";
 import { Chevron } from "../../components/chevron";
+import { shareLabel } from "../../lib/share-label";
 import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
 import { formatYen } from "../../lib/yen";
-import { type CategoryAmount, shareLabel } from "./breakdown";
+import type { CategoryAmount } from "./breakdown";
 import { CategoryChart } from "./category-chart";
 
 /** カテゴリ別の支出。押すと、そのカテゴリの明細に進む。 */

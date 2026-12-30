@@ -1,6 +1,7 @@
 import { categoryColors } from "../../lib/category-colors";
+import { shareLabel } from "../../lib/share-label";
 import { formatYen } from "../../lib/yen";
-import { type CategoryAmount, shareLabel } from "./breakdown";
+import type { CategoryAmount } from "./breakdown";
 
 const RADIUS = 83;
 const WIDTH = 34;

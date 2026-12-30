@@ -13,6 +13,8 @@
   --color-danger-ink: #b91c1c;
   --color-expense: #b45309;
   --color-income: #1d4ed8;
+  /* 資産の種類の色。銀行口座、証券、現金は、カテゴリの青、青緑、グレーを使う。 */
+  --color-asset-pension: #a855f7;
   /* 予定のカテゴリの色。softは帯の背景、inkはその上の文字。 */
   --color-category-red: #dc2626;
   --color-category-red-soft: #ffd9d6;
