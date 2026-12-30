@@ -21,11 +21,13 @@ Cloudflare、Google、GitHubの仕様は、2026-12-30に公式資料で確かめ
 | --- | --- | --- |
 | URL | `workers.dev` の無料のURL | 決定 |
 | 公開のきっかけ | `main` へのマージで自動的に公開する | 決定 |
+| 公開を動かす場所 | CloudflareのWorkers Builds。GitHubにはトークンを置かない | 決定 |
 | ログイン | Cloudflare AccessとGoogle認証。3アカウントだけを許可する | 決定 |
 | 許可するアカウントの置き場所 | Accessのポリシー | 提案。計画の確認のときに確定する |
 | ログインし直す間隔 | 1か月 | 決定 |
 | バックアップ | D1の復元機能と、R2への週1回のコピー | 決定 |
 | Cloudflareの設定の管理 | D1、R2、AccessはTerraform。Workerの公開とテーブルの形はWrangler | 決定 |
+| Workerの入れ物 | Terraformで作り、コードの公開はWranglerに任せる | 決定 |
 | Terraformの状態ファイル | 非公開のR2バケットに置き、利用者のMacから適用する | 提案。計画の確認のときに確定する |
 | iPhoneの実機での確認（#112） | 公開の直後に、テスト用アカウントで行う | 決定 |
 
@@ -35,7 +37,7 @@ Cloudflareのアカウントとテスト用のGoogleアカウントは、どち�
 
 ### 使うサービスとつながり
 
-![スマホからAccessを通ってWorkerとD1に届き、D1の内容を週1回R2に残す構成図。D1、R2、AccessはTerraform、Workerとテーブルの形はWranglerで管理する](images/cloudflare-architecture.svg)
+![スマホからAccessを通ってWorkerとD1に届き、D1の内容を週1回R2に残す構成図。D1、R2、Access、Workerの入れ物はTerraformで作り、Workerの公開とテーブルの形はWranglerで管理する](images/cloudflare-architecture.svg)
 
 図のAccess、D1、R2のアイコンは、[Cloudflare Docsのリポジトリ](https://github.com/cloudflare/cloudflare-docs)のもの（© Cloudflare, Inc.、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を、色と大きさを変えて使っています。Cloudflareの雲のロゴとWorkersのロゴは、[書面の許可なしには使えない](https://www.cloudflare.com/trademark/)ので、文字で表しています。Google、GitHub、Terraformも文字で表しています。
 
@@ -69,12 +71,17 @@ sequenceDiagram
 
 ```mermaid
 flowchart TB
-    merge["mainへマージ"] --> test["lint、単体テスト、E2E"]
-    test -->|成功| mark["D1の今の位置を記録"]
-    test -->|失敗| stop["公開しない"]
-    mark --> migrate["D1のマイグレーション"]
-    migrate --> deploy["Workerを公開"]
-    deploy --> check["ログインなしで断られるか確認"]
+    subgraph github["GitHub Actions"]
+        merge["mainへマージ"] --> test["lint、単体テスト、E2E"]
+        test -->|失敗| stop["公開しない"]
+        test -->|成功| push["productionブランチを進める"]
+    end
+    subgraph builds["Cloudflare Workers Builds"]
+        mark["D1の今の位置を記録"] --> migrate["D1のマイグレーション"]
+        migrate --> deploy["Workerを公開"]
+        deploy --> check["ログインなしで断られるか確認"]
+    end
+    push --> mark
 ```
 
 ## Cloudflareの設定の管理
@@ -85,17 +92,46 @@ flowchart TB
 
 | 対象 | 管理するもの | 置き場所 |
 | --- | --- | --- |
-| D1「lifelog」の作成 | Terraform | `infra/storage` |
-| R2「lifelog-backup」の作成と、90日で消す決まり | Terraform | `infra/storage` |
-| Googleでのログイン、許可する人、守るWorker、セッションの長さ | Terraform | `infra/access` |
-| Workerの作成と公開、Workerの設定、D1とR2へのつなぎ、週1回の予定 | Wrangler | `wrangler.jsonc` |
+| D1「lifelog」の作成 | Terraform | `infra` |
+| R2「lifelog-backup」の作成と、90日で消す決まり | Terraform | `infra` |
+| Worker「lifelog」と「lifelog-backup」の入れ物（名前とID） | Terraform | `infra` |
+| Googleでのログイン、許可する人、守るWorker、セッションの長さ | Terraform | `infra` |
+| Workerのコードの公開、`workers.dev` のURL、ログの設定、D1とR2へのつなぎ、週1回の予定 | Wrangler | `wrangler.jsonc` |
 | D1のテーブルの形 | Wrangler | `apps/api/migrations` |
-| 登録、トークンの作成、Workerのシークレット | 手作業 | 手順を `docs/deploy.md` に書く |
+| 登録、トークンの作成、Workers Buildsの接続、Workerのシークレット | 手作業 | 手順を `docs/deploy.md` に書く |
 
-- 2つのフォルダに分けるのは、ログインの設定を変えるときに、データの入ったD1とR2に触れないようにするためです。
-- Accessが守るWorkerは、Wranglerが作ったものをTerraformが名前で探します。そのため `infra/access` は、最初の公開の後に適用します。
-- D1、R2、Accessのアプリには `prevent_destroy` を付けます。[D1は、作り直すとデータがすべて消えます](https://github.com/cloudflare/terraform-provider-cloudflare/blob/main/docs/resources/d1_database.md)。Accessのアプリを消すと、画面が誰でも開けるようになります。
-- Terraformで管理する設定は、管理画面では変えません。変えると、次の適用で元に戻ります。
+D1、R2、Worker、Accessのアプリには `prevent_destroy` を付けます。[D1は、作り直すとデータがすべて消えます](https://github.com/cloudflare/terraform-provider-cloudflare/blob/main/docs/resources/d1_database.md)。Accessのアプリを消すと、画面が誰でも開けるようになります。
+
+Terraformで管理する設定は、管理画面では変えません。変えると、次の適用で元に戻ります。
+
+### Workerの分担
+
+| 案 | 長所 | 短所 |
+| --- | --- | --- |
+| 入れ物はTerraform、公開はWrangler（採用） | コードを公開する前からAccessで守れる。適用が1回で済む。[Cloudflareの資料にもある分け方](https://developers.cloudflare.com/workers/platform/infrastructure-as-code/) | 両方が書ける設定があるので、持ち主を決めておく必要がある |
+| どちらもWrangler | 設定の重なりがない | Workerができるまで、Accessを設定できない。公開の前と後に、2回適用することになる |
+| どちらもTerraform | 1つの道具で済む | コードを変えるたびに、Terraformの適用が要る。自動で公開するには、強いトークンと状態ファイルを公開の仕組みに渡すことになる |
+
+2026-12-30に、使っているWrangler 4.177.0のコードを読んで、設定が重なる所を確かめました。
+
+- `wrangler deploy` は、`workers.dev` のURLの有無、ログの設定（`observability`、`logpush`）、`tail_consumers`、`tags` を毎回書き込みます。`observability` は、`wrangler.jsonc` になければ「切る」と書き込みます。
+- そのため、この5つは `wrangler.jsonc` を正しい値とします。Terraformでは値を書かず、`ignore_changes` で差分の対象から外します。
+- コードのないWorkerは、Wranglerでは「まだないWorker」と同じ扱いになり、最初の公開として進みます。同じ名前の入れ物に公開され、IDが変わらないことは、公開した環境で確かめます。
+
+### 手作業で残すもの
+
+Terraformで作れるものは、すべてTerraformに移しました。次のものは手作業で行います。
+
+| 残すもの | 理由 |
+| --- | --- |
+| Zero TrustとR2の登録 | 契約の手続きなので、画面で行う |
+| `workers.dev` のサブドメイン | Cloudflareのプロバイダーに、作るためのリソースがない |
+| 状態ファイル用のR2のバケットとキー | Terraformを動かす前に要る |
+| Terraform用のトークン | Terraformが自分で使うもの |
+| 公開用と書き出し用のトークン | Terraformでも作れるが、どんな権限のトークンでも作れる強い権限が要る。作った値も状態ファイルに残る |
+| Workers BuildsとGitHubの接続 | プロバイダーに作るためのリソースがない。GitHubでの許可も画面で行う |
+| GoogleのOAuthクライアント | 1回だけの作業のために、Google Cloud用の認証とプロバイダーを増やさない |
+| Workerのシークレット | Workerの入れ物のリソースでは登録できない。Terraformの出力を、コマンドで渡す |
 
 ### 状態ファイルの保存先
 
@@ -145,7 +181,7 @@ APIはAccessの署名で確かめたメールアドレスを利用者の識別�
 
 ### Accessの設定
 
-次の値を `infra/access` に書きます。
+次の値を `infra` に書きます。
 
 | 設定 | 値 | 理由 |
 | --- | --- | --- |
@@ -226,23 +262,40 @@ Accessの期限が切れると、APIのリクエストは標準ではログイ�
 
 ### 方法
 
+CloudflareのAPIには、GitHub Actionsから短い期限の認証（OIDC、WIF）で入る方法が、公式資料に見つかりません。[公式の手順](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)は、APIトークンをGitHubのシークレットに置く方法だけです。そこで、公開の部分をCloudflareの中で動かします。
+
 | 案 | 長所 | 短所 |
 | --- | --- | --- |
-| GitHub Actions（採用） | 今のCIのテストがすべて通った後に公開できる。マイグレーションとの順番も決められる。公開リポジトリなので無料 | Cloudflareのトークンを、GitHubに置く必要がある |
-| Workers Builds | GitHubにトークンを置かなくてよい | 今のCIとは別に動くので、テストの結果を待たせるには、テストを2か所で動かすか、呼び出しの仕組みを足す必要がある |
+| テストはGitHub Actions、公開はWorkers Builds（採用） | GitHubにトークンを置かない。公開のログもGitHubに出ない | Cloudflareに、このリポジトリに書き込めるGitHub Appを入れる。アカウントIDがGitHubのチェックに出る |
+| すべてGitHub Actions | テストと公開を1か所で見られる。GitHub Appが要らない | 公開用のトークンをGitHubのシークレットに置く |
+
+Workers Buildsには、GitHubのCIの結果を待つ設定が見つかりませんでした。そのため、公開専用の `production` ブランチを使います。CIがすべて成功したときだけ、CIがこのブランチを進めます。Workers Buildsは `production` だけを見ます。
+
+採用した案では、次の2点を受け入れることになります。
+
+- **GitHub Appの権限:** 「Cloudflare Workers and Pages」は、コード、PR、チェック、デプロイ、リポジトリの設定への書き込みを求めます（2026-12-30にGitHubのAPIで確認）。見せるリポジトリを、このリポジトリだけにします。
+- **アカウントIDの公開:** GitHubのチェックに、管理画面へのリンクが付きます。このリンクにCloudflareのアカウントIDが入り、公開リポジトリなので誰でも見られます。IDだけではログインも操作もできません。
 
 ### 流れ
 
-`main` へのpushで動くCIに `deploy` ジョブを足します。公開するのは、lint、単体テスト、E2Eがすべて成功したときか、同じ内容で成功したCIがあって省略されたときだけです。
+GitHub Actionsで行うこと:
 
-1. そのコミットが今の `main` の先頭かを確かめる。違えば公開しない。古いCIが後から終わっても、前のバージョンに戻さないためです。
-2. 画面をビルドする。
-3. D1の今の位置（ブックマーク）を、ジョブの結果に書く。
-4. マイグレーションを当てる。
-5. Workerを公開する。
-6. ログインしていない状態で `/api/me` を呼び、断られることを確かめる。
+1. lint、単体テスト、E2Eを動かす。同じ内容で成功したCIがあれば省略する。
+2. すべて成功したら、`production` を `main` のそのコミットまで進める。前に進めるだけで、戻さない。古いCIが後から終わっても、前のバージョンは公開されない。
 
-公開は1つずつ行い、途中では取り消しません。
+ブランチを進めるときは、実行のたびにGitHubが作る `GITHUB_TOKEN` を使います。保存しておくシークレットは要りません。`GITHUB_TOKEN` でのpushは[GitHub Actionsのほかの実行を始めません](https://docs.github.com/en/actions/concepts/security/github_token)が、GitHub Appへの通知が止まるとは書かれていません。Workers Buildsが動くことは、最初の公開で確かめます。動かなければ、Workers Buildsが `main` を直接見る形にし、CIが成功しないとマージできないように `main` を保護します。
+
+Workers Buildsで行うこと:
+
+1. 画面をビルドする。
+2. D1の今の位置（ブックマーク）を、ログに書く。
+3. マイグレーションを当てる。
+4. Workerを公開する。
+5. ログインしていない状態で `/` と `/api/me` を呼び、断られることを確かめる。
+
+2から5は、公開コマンド1つにまとめます。途中で失敗したら、その先には進みません。無料プランで同時に動くビルドは1つなので、公開が重なることもありません。
+
+ほかのブランチやPRではビルドしないように、プレビューのビルドを切ります。フォークからのPRのコードが、トークンのある場所で動くことはありません。
 
 ### 失敗したとき
 
@@ -250,9 +303,9 @@ Accessの期限が切れると、APIのリクエストは標準ではログイ�
 | --- | --- | --- |
 | テスト | 前のバージョンのまま | 直してマージする |
 | マイグレーション | [失敗したファイルは取り消され、その前までは残る](https://developers.cloudflare.com/workers/wrangler/commands/d1/#d1-migrations-apply)。Workerは前のバージョンのまま | 直してマージする |
-| Workerの公開 | テーブルは新しく、Workerは前のバージョン | ジョブをやり直す |
+| Workerの公開 | テーブルは新しく、Workerは前のバージョン | 管理画面で、ビルドをやり直す |
 | 公開した後に不具合が見つかった | 新しいバージョン | 管理画面のRollbackで前のバージョンに戻し、続けて取り消しのPRをマージする |
-| データがおかしくなった | - | D1を、手順3のブックマークの時点に戻す。それより後の記録は消えるので、利用者が決める |
+| データがおかしくなった | - | D1を、公開の前に記録したブックマークの時点に戻す。それより後の記録は消えるので、利用者が決める |
 
 テーブルだけが新しい状態でも前のバージョンが動くように、マイグレーションには次の決まりを設け、`docs/coding-rules.md` に書きます。
 
@@ -265,27 +318,27 @@ Accessの期限が切れると、APIのリクエストは標準ではログイ�
 
 | 名前 | 置き場所 | 内容 |
 | --- | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | GitHubのEnvironment「production」のシークレット | 権限は「Workers Scripts: Edit」と「D1: Edit」だけ。期限は1年 |
-| `CLOUDFLARE_ACCOUNT_ID` | 同上 | 公開のログで伏せるため、シークレットにする |
-| `APP_URL` | 同上 | 同上。末尾に `/` を付けない |
-| `DEPLOY_ENABLED` | GitHubのリポジトリの変数 | `true` のときだけ公開する。準備が済むまでは作らない |
+| 公開用のAPIトークン | Workers Buildsの設定 | 権限は「Workers Scripts: Edit」「D1: Edit」「Account Settings: Read」「User Details: Read」「Memberships: Read」だけ。期限は1年 |
+| `APP_URL` | Workers Buildsのビルド用の変数（シークレット） | 公開の後の確認に使う。末尾に `/` を付けない |
 | `ACCESS_TEAM_NAME`、`ACCESS_AUD` | Worker「lifelog」のシークレット | 公開し直しても残る |
 | D1の `database_id` | `wrangler.jsonc` | これだけでは読み書きできない値なので、リポジトリに書く |
 
-次の値は、GitHubには置きません。
+公開用のトークンは自分で作ります。Workers Buildsが自動で作るトークンは、[D1の権限がなく、R2への書き込みの権限があります](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/#api-token)。R2の権限があると、Terraformの状態ファイルとバックアップを読めてしまいます。
+
+次の値は、Macか、使うWorkerにだけ置きます。
 
 | 名前 | 置き場所 | 内容 |
 | --- | --- | --- |
-| Terraform用のAPIトークン | MacのKeychain | 権限は「D1: Edit」「Workers R2 Storage: Edit」「Access: Apps and Policies: Edit」「Access: Organizations, Identity Providers, and Groups: Edit」「Workers Scripts: Read」。期限は90日。切れたら、次に使うときに作り直す |
+| Terraform用のAPIトークン | MacのKeychain | 権限は「D1: Edit」「Workers R2 Storage: Edit」「Access: Apps and Policies: Edit」「Access: Organizations, Identity Providers, and Groups: Edit」「Workers Scripts: Edit」。期限は90日。切れたら、次に使うときに作り直す |
 | 状態ファイル用のR2のキー | MacのKeychain | 「lifelog-tfstate」だけの「Object Read & Write」 |
 | 書き出し用のトークン | Worker「lifelog-backup」のシークレット | 権限はD1だけ |
 | 許可するメールアドレス、GoogleのクライアントIDとシークレット、アカウントID、チーム名 | MacのKeychain | Terraformに渡す |
 
 Terraform用のトークンはログインの許可を変えられるので、公開用のトークンと分けます。
 
-Environmentは `main` からだけ使えるようにします。PRのCIからはシークレットを読めません。トークンにAccessの権限を付けないので、GitHubから漏れてもログインの許可は変えられません。
+公開用のトークンにはAccessの権限を付けないので、漏れてもログインの許可は変えられません。
 
-リポジトリとCIのログは誰でも読めます。公開のジョブでは、URLとホスト名が伏せられることを確かめます。
+GitHubには、CloudflareやGoogleのトークンとシークレットを1つも置きません。公開のログはCloudflareの管理画面だけに残ります。
 
 ## 公開するWorkerの設定
 
@@ -308,9 +361,11 @@ Environmentは `main` からだけ使えるようにします。PRのCIからは
 1. **D1のTime Travel:** 設定なしで常に動きます。[無料プランでは、過去7日間の好きな時点に戻せます](https://developers.cloudflare.com/d1/reference/time-travel/)。
 2. **週1回のコピー:** 毎週日曜の午前4時（日本時間）に、D1の中身をSQLで書き出し、R2に保存します。90日たったものは自動で消します。
 
-コピーには、Cloudflareの[Workflowsの例](https://developers.cloudflare.com/workflows/examples/backup-d1/)と同じ方法を使います。D1を書き出すトークンをアプリに渡さないように、別のWorker「lifelog-backup」にし、URLは付けません。書き出している間は、アプリの読み書きが少し待たされます。
+コピーには、Cloudflareの[Workflowsの例](https://developers.cloudflare.com/workflows/examples/backup-d1/)と同じ方法を使います。D1を書き出すトークンをアプリに渡さないように、別のWorker「lifelog-backup」にし、URLは付けません。
 
-GitHub Actionsの定期実行は使いません。公開リポジトリでは、[60日間動きがないと自動で止まる](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)ためです。
+例ではWorkflowsの `schedules` で動かしていますが、Wrangler 4.177.0には、これが有料プランだけの機能だというエラーが入っています。無料プランでも[5つまで使えるCron Triggers](https://developers.cloudflare.com/workers/platform/limits/)でWorkerを起こし、そこからWorkflowsを始めます。書き出している間は、アプリの読み書きが少し待たされます。
+
+GitHub Actionsの定期実行は使いません。書き出し用のトークンをGitHubに置くことになるうえ、公開リポジトリでは、[60日間動きがないと自動で止まる](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)ためです。
 
 コピーは同じCloudflareのアカウントの中にあるので、アカウントそのものを失ったときには使えません。コピーに失敗しても通知は来ないので、確かめ方を手順書に書きます。
 
@@ -325,6 +380,7 @@ GitHub Actionsの定期実行は使いません。公開リポジトリでは、
 | WorkersのCPU | 1リクエスト10ミリ秒 | 署名の検証が加わるので、公開した環境で測る |
 | D1 | 1日に読み取り500万行、書き込み10万行。1つのDBは500MBまで | 十分に収まる |
 | R2 | 10GBまで | 十分に収まる |
+| Workers Builds | [月3,000分、同時に1つ、1回20分まで](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/) | 1回5分かかっても、月600回まで公開できる |
 
 - 無料プランでも、[Zero Trustの登録には支払い方法の入力が必要です](https://developers.cloudflare.com/cloudflare-one/setup/)。R2にも登録の手続きがあります。
 - CPUの上限を超えると、そのリクエストはエラーになります。続くようなら、月5ドルのWorkers Paidに変えるかを利用者に相談します。
@@ -345,19 +401,18 @@ GitHub Actionsの定期実行は使いません。公開リポジトリでは、
 
 **手順どおりにコマンドを動かすもの**
 
-8. `infra/storage` を適用する。D1とバックアップ用のR2バケットができる。`database_id` を伝える。
-9. GitHubに、Environment「production」、3つのシークレット、変数 `DEPLOY_ENABLED` を登録する。
+8. Terraformを1回適用する。D1、R2のバケット、Workerの入れ物、Googleでのログイン、3つのアカウントの許可がまとめてできる。`database_id` を伝える。
+9. 管理画面で、Worker「lifelog」とこのリポジトリをつなぐ。見せるリポジトリはこの1つだけにし、`production` ブランチ、公開用のトークン、アプリのURLを設定する。
 10. `database_id` を入れるPRをマージする。これが最初の公開になる。
-11. `infra/access` を適用する。Googleでのログインと、3つのアカウントの許可が入る。
-12. チーム名とAUDを、Workerのシークレットに登録する。
+11. チーム名とAUDを、Workerのシークレットに登録する。
 
 **確かめるもの**
 
-13. 3つのアカウントと、許可していないアカウントで試す。
-14. iPhoneで確かめる（#112）。
-15. 書き出し用のトークンを作って登録し、バックアップを確かめる。
+12. 3つのアカウントと、許可していないアカウントで試す。
+13. iPhoneで確かめる（#112）。
+14. 書き出し用のトークンを作って登録し、Worker「lifelog-backup」もリポジトリとつないで、バックアップを確かめる。
 
-10から12が済むまで、画面の外枠は誰でも開けますが、APIはすべて断ります。画面のコードはもともと公開されているので、見えて困るものはありません。
+Accessの設定が先に済むので、最初の公開のときから、許可した3つのアカウントでなければ画面も開けません。11が済むまでは、許可したアカウントで開いても、APIはすべて断ります。
 
 ## 受け入れ条件
 
@@ -371,7 +426,8 @@ GitHub Actionsの定期実行は使いません。公開リポジトリでは、
 - [ ] ログアウトすると、Accessのログインも終わる
 - [ ] 二人のスマホで、片方の変更がもう片方に表示される
 - [ ] テストが失敗した変更は公開されない
-- [ ] 公開のログに、URL、アカウントID、メールアドレスが出ない
+- [ ] GitHubに、Cloudflareのトークンやシークレットが1つもない
+- [ ] GitHubのログとチェックに、URL、メールアドレス、トークンが出ない
 - [ ] 書き出したコピーから、別のD1に復元できる
 - [ ] 適用の後に `plan` をもう一度動かすと、差分がない
 - [ ] リポジトリ、PR、CIのログに、状態ファイルの中身、メールアドレス、シークレットがない
@@ -382,6 +438,9 @@ GitHub Actionsの定期実行は使いません。公開リポジトリでは、
 - 静的アセットのあるWorkerに、`Cf-Access-Jwt-Assertion` が届くこと
 - iPhoneのホーム画面から開いたアプリで、ログインとログインのやり直しができること
 - 許可した人のリクエストで、CPUの時間が10ミリ秒に収まること
-- 公開用のトークンの2つの権限と、Terraform用のトークンの5つの権限で足りること
+- CIが `production` ブランチを進めると、Workers Buildsが動くこと
+- 公開用のトークンの権限と、Terraform用のトークンの5つの権限で足りること
+- コードを公開する前のWorkerにAccessを設定でき、最初の公開の直後から働くこと
+- 公開の後にTerraformの `plan` を動かしても、差分が出ないこと
 - Zero Trustの組織を取り込んで適用しても、セッションの長さのほかは変わらないこと
 - それまでに作ったすべてのマイグレーションが、本番のD1ですべて成功すること
