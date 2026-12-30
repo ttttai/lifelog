@@ -1,3 +1,25 @@
+export {
+  type Share,
+  SPLIT_METHODS,
+  type Split,
+  type SplitMethod,
+  splitAmount,
+  splitFrom,
+} from "./account-book/split";
+export { amountFor, totalsOf } from "./account-book/totals";
+export {
+  AMOUNT_MAX,
+  checkTransaction,
+  type ExpenseDraft,
+  type IncomeDraft,
+  TRANSACTION_KINDS,
+  TRANSACTION_NOTE_MAX_LENGTH,
+  type TransactionDraft,
+  type TransactionError,
+  type TransactionField,
+  type TransactionKind,
+  type TransactionProblem,
+} from "./account-book/transaction-rules";
 export { addDays, daysBetween } from "./calendar/days";
 export { holidayName } from "./calendar/holidays";
 export {

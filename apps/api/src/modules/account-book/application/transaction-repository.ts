@@ -1,0 +1,49 @@
+import type {
+  LocalDate,
+  Share,
+  Transaction,
+  TransactionDraft,
+} from "@lifelog/contract";
+import type { GroupAccess } from "../../../shared/application/group-access";
+
+export interface TransactionRepository {
+  // 日付の順に返す。同じ日は支出、収入の順で、その中は作った順。
+  list(
+    access: GroupAccess,
+    range: { from: LocalDate; to: LocalDate },
+  ): Promise<Transaction[]>;
+  find(
+    access: GroupAccess,
+    transactionId: string,
+  ): Promise<Transaction | undefined>;
+  // 参加した順に返す。
+  listMemberIds(access: GroupAccess): Promise<string[]>;
+  // メンバーがグループにいないか、カテゴリを選べなければ、何も作らずにundefinedを返す。
+  create(
+    access: GroupAccess,
+    draft: TransactionDraft,
+    shares: Share[],
+  ): Promise<Transaction | undefined>;
+  // versionが違うか、メンバーがグループにいないか、カテゴリを選べなければ、負担額も
+  // 含めて何も変えずにundefinedを返す。もともと付いているカテゴリは、非表示でも選べる。
+  // draftのkindは、保存済みの種類と同じであること。
+  update(
+    access: GroupAccess,
+    transactionId: string,
+    version: number,
+    draft: TransactionDraft,
+    shares: Share[],
+  ): Promise<Transaction | undefined>;
+  // 負担額も消す。
+  delete(access: GroupAccess, transactionId: string): Promise<boolean>;
+  // グループにいないメンバーや、新しく選べないカテゴリを指定した項目をtrueにする。
+  findInvalidReferences(
+    access: GroupAccess,
+    references: {
+      kind: TransactionDraft["kind"];
+      memberId: string;
+      // nullなら確かめない。
+      categoryId: string | null;
+    },
+  ): Promise<{ member: boolean; category: boolean }>;
+}

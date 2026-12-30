@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { createD1TransactionRepository } from "./modules/account-book/infrastructure/d1-transaction-repository";
 import { createD1UserRepository } from "./modules/auth/infrastructure/d1-user-repository";
 import { createD1CategoryRepository } from "./modules/categories/infrastructure/d1-category-repository";
 import { createD1EventRepository } from "./modules/events/infrastructure/d1-event-repository";
@@ -38,6 +39,10 @@ export default {
         ids: randomIdGenerator,
       }),
       categories: createD1CategoryRepository(env.DB, {
+        clock: systemClock,
+        ids: randomIdGenerator,
+      }),
+      transactions: createD1TransactionRepository(env.DB, {
         clock: systemClock,
         ids: randomIdGenerator,
       }),
