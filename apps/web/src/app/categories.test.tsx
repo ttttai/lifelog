@@ -255,6 +255,21 @@ test("追加では、まだ使っていない一番前の色を選んでおき�
   );
 });
 
+test("選んだ色だけにチェックを出し、薄い色では濃い印にする", async () => {
+  const { user } = renderAt(`${LIST}/trip`);
+  await screen.findByLabelText("名前");
+  const mark = (name: string) =>
+    radio(name).parentElement?.querySelector("svg")?.parentElement;
+
+  await user.click(radio("紺"));
+  expect(mark("紺")).toHaveClass("text-white");
+  expect(mark("ラベンダー")).toHaveClass("text-transparent");
+
+  await user.click(radio("ラベンダー"));
+  expect(mark("ラベンダー")).toHaveClass("text-ink");
+  expect(mark("紺")).toHaveClass("text-transparent");
+});
+
 test("名前と色を変えて保存すると、一覧に戻って出る", async () => {
   const { user, sent } = renderAt(LIST);
   await openList();
