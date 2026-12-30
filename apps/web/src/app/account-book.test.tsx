@@ -130,7 +130,8 @@ const sections = () =>
   within(screen.getByRole("main"))
     .queryAllByRole("region")
     .map((region) => [
-      within(region).getByRole("heading", { level: 2 }).textContent,
+      within(region).queryByRole("heading", { level: 2 })?.textContent ??
+        region.getAttribute("aria-label"),
       ...within(region)
         .getAllByRole("listitem")
         .map(({ textContent }) => textContent?.replace(/\s+/g, " ").trim()),
@@ -140,10 +141,7 @@ const skipRetries = () => act(() => vi.advanceTimersByTimeAsync(10_000));
 // ダブルタップの2回目として無視されない間を空ける。
 const waitForNextTap = () => act(() => vi.advanceTimersByTimeAsync(450));
 
-const BREAKDOWN = [
-  ["支出", "住居 95% ￥98,000", "外食 5% ￥5,601"],
-  ["収入", "給与 100% ￥260,000"],
-];
+const BREAKDOWN = [["支出", "住居 95% ￥98,000", "外食 5% ￥5,601"]];
 
 test("メニューから開くと、その月のカテゴリ別の金額と合計を出す", async () => {
   const { user } = renderAt("/");
@@ -162,18 +160,6 @@ test("メニューから開くと、その月のカテゴリ別の金額と合�
   );
 });
 
-test("棒の長さは、同じ種類の中で最も多いものを端までとする", async () => {
-  renderAt("/account-book");
-  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
-
-  const widths = [
-    ...document.querySelectorAll<HTMLElement>("[data-testid=category-bar]"),
-  ].map(({ style }) => Number.parseFloat(style.width));
-  expect(widths[0]).toBe(100);
-  expect(widths[1]).toBeCloseTo((5601 / 98_000) * 100);
-  expect(widths[2]).toBe(100);
-});
-
 test("円グラフは、支出を一覧と同じ順に並べ、選んだメンバーの額に合わせる", async () => {
   const slices = () =>
     [...screen.getByTestId("category-chart").querySelectorAll("title")].map(
@@ -187,6 +173,27 @@ test("円グラフは、支出を一覧と同じ順に並べ、選んだメン�
   await waitFor(() =>
     expect(slices()).toEqual(["住居 ￥49,000（94%）", "外食 ￥3,101（6%）"]),
   );
+});
+
+test("収入だけの月は、カテゴリ別には支出がないことを、明細には収入を出す", async () => {
+  const { user } = renderAt("/account-book", [pay]);
+  await waitFor(() => expect(status()).toBe("この月の支出はありません"));
+  expect(screen.queryByTestId("category-chart")).toBeNull();
+  expect(screen.getByRole("link", { name: "＋ 支出を追加" })).toBeVisible();
+
+  await user.click(radio("はなこ"));
+  await waitFor(() =>
+    expect(status()).toBe("この月に、はなこの支出はありません"),
+  );
+  await user.click(radio("たろう"));
+  await waitFor(() =>
+    expect(status()).toBe("この月に、たろうの記録はありません"),
+  );
+
+  await user.click(radio("全体"));
+  await user.click(radio("明細"));
+  expect(await screen.findByRole("link", { name: /給与/ })).toBeVisible();
+  expect(status()).toBe("");
 });
 
 test("メンバーを選ぶと、その人の負担額と受け取った額になる", async () => {

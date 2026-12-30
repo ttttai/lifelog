@@ -467,7 +467,6 @@ test("カテゴリ別から明細に進み、編集して戻ると、同じ位�
   await expect(main.getByRole("listitem")).toHaveText([
     /住居.*￥98,000/,
     /食費.*￥24,276/,
-    /給与.*￥260,000/,
   ]);
   await expect(page.getByTestId("month-summary")).toHaveText(
     "支出￥122,276収入￥260,000収支＋￥137,724",
@@ -488,6 +487,8 @@ test("カテゴリ別から明細に進み、編集して戻ると、同じ位�
   const scrollY = () => page.evaluate(() => window.scrollY);
   const position = await scrollY();
   expect(position).toBeGreaterThan(300);
+  // カテゴリを押してすぐ同じ場所を押すと、ダブルタップの2回目として無視される。
+  await page.waitForTimeout(500);
   await row.click();
   await expect(heading(page, "支出を編集")).toBeVisible();
   expect(await scrollY()).toBe(0);
@@ -513,7 +514,7 @@ test("カテゴリ別から明細に進み、編集して戻ると、同じ位�
   // 「戻る」で、カテゴリ別に戻る。
   await page.goBack();
   await chosenTab(page, "カテゴリ別");
-  await expect(main.getByRole("listitem")).toHaveCount(3);
+  await expect(main.getByRole("listitem")).toHaveCount(2);
   await page.goForward();
   await button(page, "食費の絞り込みを外す").click();
   await expect(main.getByRole("listitem")).toHaveCount(26);
@@ -563,7 +564,7 @@ test("幅320pxでも、大きな金額と5つのメニューが収まる", async
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(`/account-book?month=${inScreenYear("10")}`);
   const main = page.getByRole("main");
-  await expect(main.getByRole("listitem")).toHaveCount(4);
+  await expect(main.getByRole("listitem")).toHaveCount(3);
   const measure = () =>
     page.evaluate(() => ({
       width: document.documentElement.scrollWidth,
