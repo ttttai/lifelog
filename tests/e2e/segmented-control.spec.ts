@@ -9,7 +9,7 @@ const screens = [
   { path: "/account-book", count: 2 },
   { path: "/events/new", count: 2 },
   { path: "/todos/new", count: 2 },
-  { path: "/transactions/new?kind=expense", count: 2 },
+  { path: "/transactions/new?kind=expense", count: 1 },
   { path: "/settings/categories", count: 1 },
 ];
 
