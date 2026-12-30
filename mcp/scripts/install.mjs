@@ -1,5 +1,5 @@
-// MCPを1つのファイルにまとめてホームフォルダに置き、Claude Codeに登録し、ログインする。
-// もう一度動かすと、ファイルだけを新しくする。
+// MCPを1つのファイルにまとめてホームフォルダに置き、選んだAIに登録し、ログインする。
+// もう一度動かすと、ファイルと登録を新しくする。
 import { spawnSync } from "node:child_process";
 import {
   accessSync,
@@ -23,8 +23,19 @@ const FOLDER = join(homedir(), ".lifelog-mcp");
 const SERVER = join(FOLDER, "server.mjs");
 const CONFIG = join(FOLDER, "config.json");
 
-function findCommand(name) {
-  for (const folder of (process.env.PATH ?? "").split(delimiter)) {
+// Codexのコマンドは、ChatGPTのアプリに入っていて、PATHにないことがある。
+const CODEX_IN_APP =
+  "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS";
+const AGENTS = {
+  codex: { label: "Codex", scope: [], folders: [CODEX_IN_APP] },
+  claude: { label: "Claude Code", scope: ["--scope", "user"], folders: [] },
+};
+
+function findCommand(name, folders = []) {
+  for (const folder of [
+    ...(process.env.PATH ?? "").split(delimiter),
+    ...folders,
+  ]) {
     // pnpmが用意したものは、作業フォルダと一緒に消えることがある。
     if (folder.includes("node_modules")) continue;
     const file = join(folder, name);
@@ -60,7 +71,14 @@ async function askUrl() {
 }
 
 async function install() {
-  const claude = findCommand("claude");
+  const name = process.argv[2];
+  if (!Object.hasOwn(AGENTS, name)) {
+    throw new Error(
+      "使うAIを付けて動かしてください: pnpm mcp:install codex、または pnpm mcp:install claude",
+    );
+  }
+  const { label, scope, folders } = AGENTS[name];
+  const agent = findCommand(name, folders);
   const cloudflared = findCommand("cloudflared");
   const node = findNode();
   const { origin } = parseLifelogUrl(await askUrl());
@@ -75,12 +93,13 @@ async function install() {
   console.log(`${SERVER} に置きました`);
 
   // Nodeの場所が変わっていることがあるので、登録し直す。初めてなら、消すものはない。
-  spawnSync(claude, ["mcp", "remove", "--scope", "user", "lifelog"]);
-  const args = ["mcp", "add", "--scope", "user", "lifelog", "--"];
-  const { status } = spawnSync(claude, [...args, node, SERVER], {
-    stdio: "inherit",
-  });
-  if (status !== 0) throw new Error("Claude Codeに登録できませんでした");
+  spawnSync(agent, ["mcp", "remove", ...scope, "lifelog"]);
+  const { status } = spawnSync(
+    agent,
+    ["mcp", "add", ...scope, "lifelog", "--", node, SERVER],
+    { stdio: "inherit" },
+  );
+  if (status !== 0) throw new Error(`${label}に登録できませんでした`);
 
   // 証明は画面に出さない。
   const token = spawnSync(cloudflared, ["access", "token", `--app=${origin}`], {
@@ -95,7 +114,7 @@ async function install() {
     );
     if (status !== 0) throw new Error("ログインできませんでした");
   }
-  console.log("使えるようになりました。Claude Codeを開き直してください");
+  console.log(`使えるようになりました。${label}を開き直してください`);
 }
 
 try {

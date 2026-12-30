@@ -9,16 +9,17 @@ AIエージェントから、LifeLogの予定、Todo、家計簿を使うため�
 次のものが要ります。
 
 - Node.js 22以上
-- [Claude Code](https://code.claude.com/docs)
+- [Codex](https://developers.openai.com/codex/mcp)か[Claude Code](https://code.claude.com/docs)。Codexは、ChatGPTのMacアプリに入っているものも使えます
 - [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)（`brew install cloudflared`）
 
-リポジトリで `pnpm install` を済ませてから、次のコマンドを動かします。
+リポジトリで `pnpm install` を済ませてから、使うAIに合わせて、どちらかのコマンドを動かします。両方で使うときは、両方を動かします。
 
 ```sh
-pnpm mcp:install
+pnpm mcp:install codex
+pnpm mcp:install claude
 ```
 
-LifeLogのURLを入れると、ブラウザが開きます。いつものGoogleアカウントでログインし、Claude Codeを開き直すと使えます。
+LifeLogのURLを入れると、ブラウザが開きます。いつものGoogleアカウントでログインし、AIのアプリを開き直すと使えます。
 
 `~/.lifelog-mcp` に置いたファイルが動くので、リポジトリのブランチを切り替えても影響しません。コードを新しくしたときは、同じコマンドをもう一度動かします。
 
@@ -46,6 +47,8 @@ LifeLogのURLを入れると、ブラウザが開きます。いつものGoogle�
 
 追加と削除は、1回に100件までです。追加は、頼むとすぐに保存します。削除では、1件でもAIが先に内容を見せ、了承すると実行します。固定費の変更で、過去の月の記録が変わるときと、後の月に登録した変更が消えるときも、先に内容を見せます。**削除した記録は元に戻せません。**
 
+Codexでは、これとは別に、追加、変更、削除の前にCodexの承認が入ります。承認を自動審査に任せる設定（`approvals_reviewer`）では、利用者には聞かれません。その場合も、削除の前にAIが内容を見せる決まりは変わりません。
+
 ほかのアプリから移すときは、元の記録の番号を `sourceId` に付けるように頼みます。同じ記録をもう一度入れても増えず、LifeLogで直した内容も変わりません。
 
 ## ログインし直す
@@ -56,12 +59,15 @@ LifeLogのURLを入れると、ブラウザが開きます。いつものGoogle�
 
 ```sh
 rm ~/.cloudflared/*-token
-pnpm mcp:install
+pnpm mcp:install codex
 ```
 
 ## 登録を外す
 
+登録したAIのコマンドで外してから、置いたファイルを消します。
+
 ```sh
+codex mcp remove lifelog
 claude mcp remove --scope user lifelog
 rm -r ~/.lifelog-mcp
 ```

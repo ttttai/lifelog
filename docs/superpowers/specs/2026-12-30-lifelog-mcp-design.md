@@ -64,7 +64,7 @@ lifelog/
     ├── tsconfig.json
     ├── vite.config.ts            1つのファイルにまとめる設定
     ├── scripts/
-    │   └── install.mjs           まとめたファイルを置き、Claude Codeに登録し、ログインする
+    │   └── install.mjs           まとめたファイルを置き、AIに登録し、ログインする
     ├── src/
     │   ├── main.ts               起動。設定を読み、下の部品を組み立てる
     │   ├── server.ts             MCPサーバーを作り、すべての道具を登録する
@@ -137,11 +137,11 @@ APIの3層（`presentation`、`application`、`infrastructure`）に当たるも
 
 ## 登録
 
-`pnpm mcp:install` を1回動かすと、次の順に進みます。
+`pnpm mcp:install codex`（Claude Codeでは `pnpm mcp:install claude`）を1回動かすと、次の順に進みます。
 
 1. LifeLogのURLを聞く
 2. コードを1つのファイルにまとめ、`~/.lifelog-mcp/server.mjs` に置く
-3. URLを `~/.lifelog-mcp/config.json` に保存し、Claude Codeに `lifelog` という名前で登録する。URLはリポジトリに書かない
+3. URLを `~/.lifelog-mcp/config.json` に保存し、選んだAIに `lifelog` という名前で登録する。URLはリポジトリに書かない
 4. ブラウザを開き、Googleログインを待つ
 
 リポジトリの外に置くので、ブランチを切り替えてもMCPは動き続けます。コードを新しくしたときは、同じコマンドをもう一度動かします。
@@ -194,7 +194,7 @@ AIに見せる道具は19個です。
 
 そのほかの操作は、頼まれたらすぐに保存します。まとめて追加するときも同じです（2026-12-30に利用者が決定）。
 
-`confirmed` を付けるのはAIなので、了承を技術的に保証するものではありません。道具の説明に決まりを書き、Claude Codeの実行前の確認と合わせて使います。削除した記録を1件だけ戻す方法はありません。
+`confirmed` を付けるのはAIなので、了承を技術的に保証するものではありません。道具の説明に決まりを書き、CodexやClaude Codeの実行前の確認と合わせて使います。削除した記録を1件だけ戻す方法はありません。
 
 ### 二重登録を防ぐ
 
@@ -232,7 +232,7 @@ AIに見せる道具は19個です。
 
 ## 受け入れ条件
 
-- [ ] コマンド1つとGoogleログインで、Claude Codeから使えるようになる
+- [ ] コマンド1つとGoogleログインで、CodexかClaude Codeから使えるようになる
 - [ ] 予定、Todo、支出と収入、固定費を、見る、追加、編集、削除できる
 - [ ] 同じ `sourceId` の記録を2回入れても、増えず、LifeLogで直した内容も変わらない
 - [ ] 「先に確かめる操作」は、`confirmed` なしでは何も変えない
