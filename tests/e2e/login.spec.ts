@@ -16,12 +16,12 @@ test("ログインして、ログアウトするとログイン画面に戻る",
 });
 
 test("深いURLを開いてログインしても、URLは変わらない", async ({ page }) => {
-  await page.goto("/invite/sample?from=test");
+  await page.goto("/unknown/sample?from=test");
   await logIn(page);
   await expect(
     page.getByRole("heading", { name: "ページが見つかりません" }),
   ).toBeVisible();
-  await expect(page).toHaveURL("/invite/sample?from=test");
+  await expect(page).toHaveURL("/unknown/sample?from=test");
 
   await ensureGroup(page);
   await page.getByRole("link", { name: "カレンダーへ戻る" }).click();

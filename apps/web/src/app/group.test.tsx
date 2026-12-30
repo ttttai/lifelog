@@ -60,12 +60,14 @@ test("作ると、前後の空白を除いて送り、グループの画面に�
     session.group = sampleGroup;
     return json(sampleGroup, 201);
   };
+  routes["POST /api/groups/g1/invitations"] = () =>
+    json({ token: "t", expiresAt: "2027-01-05T00:00:00.000Z" }, 201);
   await fill(user);
 
   await user.type(groupName(), "{Enter}");
 
   expect(
-    await screen.findByRole("heading", { name: "ふたりの家" }),
+    await screen.findByRole("heading", { name: "相手を招待" }),
   ).toBeVisible();
   expect(sent).toEqual({ displayName: "たろう", name: "ふたりの家" });
   expect(posts(fetch)).toHaveLength(1);
