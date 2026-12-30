@@ -789,7 +789,8 @@ const loadingScreens = (records: Records): [string, string | RegExp][] => [
   [`/events/${records.event.id}`, "席を予約する"],
   ["/todos", "席を予約する"],
   ["/todos?status=completed", "完了済みのTodoはありません"],
-  ["/account-book", "食費"],
+  // 円グラフの説明にも名前があるので、一覧の名前だけに合わせる。
+  ["/account-book", /^食費$/],
   ["/account-book?tab=entries", "昼食"],
   ["/account-book?tab=fixed-costs", "家賃"],
   ["/settings/categories", "旅行"],
