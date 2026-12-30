@@ -18,7 +18,7 @@ jobs:
   # スタックの下のPRをマージすると、上のPRはrebaseされてCIが動き直す。
   # ファイル全体の中身（tree）が、成功したCIと同じなら、残りのジョブを飛ばす。
   same-tree:
-    name: 同じ内容で成功したCIを探す
+    name: Find passing CI for same content
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # 調べられなかったときは、飛ばさずにすべて実行する。
@@ -52,7 +52,7 @@ jobs:
           done
 
   lint:
-    name: lintと型検査
+    name: Lint and type check
     needs: same-tree
     if: ${{ !cancelled() && needs.same-tree.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
@@ -94,7 +94,7 @@ jobs:
           overwrite: true
 
   test:
-    name: 単体テスト
+    name: Unit tests
     needs: same-tree
     if: ${{ !cancelled() && needs.same-tree.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
@@ -112,7 +112,7 @@ jobs:
 
   e2e:
     # 飛ばしたときは、matrixの値が決まらずに式のまま表示されるので、名前に式を使わない。
-    # 実行したときは、GitHubが「E2E (スマホ, phone, chromium)」のように値を付ける。
+    # 実行したときは、GitHubが「E2E (Phone, phone, chromium)」のように値を付ける。
     name: E2E
     strategy:
       # 1つが失敗しても、残りの結果も一度にわかるようにする。
@@ -121,11 +121,11 @@ jobs:
         # partは、playwright.parts.config.tsのPARTSのキーとothers。
         # WebKitは要るパッケージが多いので、使うジョブだけに入れる。
         include:
-          - { name: スマホ, part: phone, browsers: chromium }
+          - { name: Phone, part: phone, browsers: chromium }
           - { name: PC, part: pc, browsers: chromium }
           - { name: WebKit, part: webkit, browsers: chromium webkit }
-          - { name: 受け入れ条件, part: acceptance, browsers: chromium webkit }
-          - { name: そのほか, part: others, browsers: chromium webkit }
+          - { name: Acceptance, part: acceptance, browsers: chromium webkit }
+          - { name: Others, part: others, browsers: chromium webkit }
     needs: same-tree
     if: ${{ !cancelled() && needs.same-tree.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
@@ -142,7 +142,7 @@ jobs:
           require-lockfile: true
       # Ubuntuの配布元が遅いときは、打ち切って別の配布元につなぎ直す。取得した分は、次の回で使われる。
       # aptはrootで動くので、打ち切る側もrootで動かす。
-      - name: ブラウザに要るパッケージを入れる
+      - name: Install browser system packages
         run: |
           for attempt in 1 2 3; do
             # 打ち切った後もaptとdpkgがしばらく動いていることがあるので、終わるのを待つ。
@@ -163,7 +163,7 @@ jobs:
         id: e2e
         env:
           E2E_PART: ${{ matrix.part }}
-      - name: 失敗したときの画像とtraceを残す
+      - name: Upload failure screenshots and traces
         if: failure() && steps.e2e.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -171,9 +171,9 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # Workers Buildsはproductionブランチだけを公開する。設定はdocs/deploy.md。
+  # mainの内容をproductionブランチに反映する。Workers Buildsはproductionだけを公開する。設定はdocs/deploy.md。
   publish:
-    name: productionブランチを進める
+    name: Promote main to production
     needs: [same-tree, lint, test, e2e]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -212,4 +212,4 @@ jobs:
           esac
           # force=falseなので、古いコミットには戻らない。
           gh api -X PATCH "$repo/git/refs/heads/production" -f sha="$GITHUB_SHA" -F force=false --silent
-          echo "productionを進めました: $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "mainの内容をproductionに反映しました: $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"

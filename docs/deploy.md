@@ -344,7 +344,7 @@ scripts/terraform.sh apply
 
 ### マージしても公開が始まらないとき
 
-1. GitHub ActionsのCIで「productionブランチを進める」が成功しているかを見ます。
+1. GitHub ActionsのCIで「Promote main to production」（`main` の内容を `production` ブランチに反映するジョブ）が成功しているかを見ます。
 2. 成功しているのにビルドが動かなければ、Workers Buildsの **Git branch** が `production` かを確かめます。
 
 ### Terraformの状態ファイルを失ったとき
