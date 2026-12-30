@@ -3,6 +3,11 @@ resource "cloudflare_d1_database" "lifelog" {
   name                  = "lifelog"
   primary_location_hint = "apac"
 
+  # 最初の値と同じ。書かないと、plan のたびに変更が出る。
+  read_replication = {
+    mode = "disabled"
+  }
+
   lifecycle {
     # 作り直すと、すべての記録が消える。
     prevent_destroy = true

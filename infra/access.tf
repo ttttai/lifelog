@@ -13,6 +13,13 @@ resource "cloudflare_zero_trust_organization" "this" {
   account_id       = var.account_id
   session_duration = local.session_duration
 
+  # 使っていないサービストークンの扱い。無効のままにする。3つとも書かないと、Cloudflareが変更を断る。
+  service_token_inactivity = {
+    enabled                   = false
+    action                    = "disable"
+    inactivity_threshold_days = 30
+  }
+
   lifecycle {
     prevent_destroy = true
     # セッションの長さのほかは、登録したときのまま使う。書かないと、値を消す差分が出る。
@@ -21,7 +28,6 @@ resource "cloudflare_zero_trust_organization" "this" {
       name,
       deny_unmatched_requests,
       deny_unmatched_requests_exempted_zone_names,
-      service_token_inactivity,
     ]
   }
 }
