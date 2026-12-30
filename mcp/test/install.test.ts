@@ -43,6 +43,7 @@ function fakeMac() {
       add) test ! -f "${home}/added" && touch "${home}/added" ;;
     esac`,
   );
+  command("codex", "");
   command(
     "cloudflared",
     `case "$2" in
@@ -61,8 +62,8 @@ function fakeMac() {
     env,
     log: () => readFileSync(log, "utf8").trim().split("\n"),
     clearLog: () => writeFileSync(log, ""),
-    install: (url?: string) =>
-      run(process.execPath, [script], {
+    install: (agent: string, url?: string) =>
+      run(process.execPath, [script, agent], {
         env: { ...env, ...(url ? { LIFELOG_URL: url } : {}) },
       }),
   };
@@ -83,7 +84,7 @@ test("登録してログインし、2回目はログインし直さない", {
   const url = `http://127.0.0.1:${(web.address() as AddressInfo).port}`;
 
   const mac = fakeMac();
-  const { stdout } = await mac.install(url);
+  const { stdout } = await mac.install("claude", url);
   const folder = join(mac.home, ".lifelog-mcp");
   const server = join(folder, "server.mjs");
   const register = [
@@ -115,7 +116,7 @@ test("登録してログインし、2回目はログインし直さない", {
 
   // URLを渡さなくても、前のものを使う。Nodeの場所が変わっても使えるように、登録し直す。
   mac.clearLog();
-  await mac.install();
+  await mac.install("claude");
   expect(mac.log()).toEqual([
     ...register,
     `cloudflared access token --app=${url}`,
@@ -124,10 +125,29 @@ test("登録してログインし、2回目はログインし直さない", {
 
 test("使えないURLでは、何も置かない", async () => {
   const mac = fakeMac();
-  await expect(mac.install("http://lifelog.example.com")).rejects.toMatchObject(
-    {
-      stderr: expect.stringContaining("LifeLogのURL"),
-    },
-  );
+  await expect(
+    mac.install("codex", "http://lifelog.example.com"),
+  ).rejects.toMatchObject({
+    stderr: expect.stringContaining("LifeLogのURL"),
+  });
+  expect(existsSync(join(mac.home, ".lifelog-mcp"))).toBe(false);
+});
+
+test("Codexだけに登録する", { timeout: 60_000 }, async () => {
+  const mac = fakeMac();
+  const { stdout } = await mac.install("codex", "https://lifelog.example.com");
+  expect(mac.log().slice(0, 2)).toEqual([
+    "codex mcp remove lifelog",
+    `codex mcp add lifelog -- ${join(mac.home, "bin/node")} ${join(mac.home, ".lifelog-mcp/server.mjs")}`,
+  ]);
+  expect(mac.log().join()).not.toContain("claude");
+  expect(stdout).toContain("Codexを開き直してください");
+});
+
+test("使うAIを選ばなければ、選び方を知らせて何も置かない", async () => {
+  const mac = fakeMac();
+  await expect(mac.install("")).rejects.toMatchObject({
+    stderr: expect.stringContaining("pnpm mcp:install codex"),
+  });
   expect(existsSync(join(mac.home, ".lifelog-mcp"))).toBe(false);
 });

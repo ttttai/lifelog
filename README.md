@@ -33,7 +33,7 @@ mcp                 AIエージェントから使うためのMCPサーバー
 
 ## AIエージェントから使う
 
-Claude Codeに頼んで、予定、Todo、家計簿を見たり、追加、変更、削除したりできます。登録の手順は[mcp/README.md](mcp/README.md)にあります。
+CodexやClaude Codeに頼んで、予定、Todo、家計簿を見たり、追加、変更、削除したりできます。登録の手順は[mcp/README.md](mcp/README.md)にあります。
 
 ## ローカルで動かす
 

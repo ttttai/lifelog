@@ -50,7 +50,7 @@ try {
   start();
 } catch {
   console.error(
-    "LifeLogのMCPを始められません。リポジトリで pnpm mcp:install を動かしてください",
+    "LifeLogのMCPを始められません。リポジトリで pnpm mcp:install codex（または claude）を動かしてください",
   );
   process.exitCode = 1;
 }
