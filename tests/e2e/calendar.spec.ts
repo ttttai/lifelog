@@ -83,6 +83,53 @@ test("URLの月を表示し、設定から戻っても変わらない", async ({
   await expect(homeHeading(page)).toHaveText("2026年2月");
 });
 
+test("スマホの下のメニューは、選んでいる項目だけを灰色の背景で囲む", async ({
+  page,
+}) => {
+  await openCalendar(page, "2026-12-29T03:00:00Z");
+  const menu = page.getByRole("navigation", { name: "メニュー" });
+  // 背景のある項目。
+  const marked = () =>
+    menu.getByRole("link").evaluateAll((links) =>
+      links.flatMap((link) => {
+        const style = getComputedStyle(link, "::before");
+        if (style.content === "none") return [];
+        const text = document.createRange();
+        text.selectNodeContents(link);
+        return [
+          {
+            name: link.textContent,
+            color: style.backgroundColor,
+            width: Number.parseFloat(style.width),
+            height: Number.parseFloat(style.height),
+            fits:
+              text.getBoundingClientRect().width <=
+              Number.parseFloat(style.width),
+          },
+        ];
+      }),
+    );
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 812 });
+    for (const name of ["Todo", "家計簿", "設定", "カレンダー"]) {
+      await menu.getByRole("link", { name }).click();
+      await expect(menu.locator("[aria-current=page]")).toHaveText(name);
+      expect(await marked()).toEqual([
+        {
+          name,
+          color: "rgb(229, 231, 235)",
+          width: width / 5 - 6,
+          height: 54,
+          fits: true,
+        },
+      ]);
+    }
+  }
+  // PCの左のメニューは、別の見た目にしている。
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect(await marked()).toEqual([]);
+});
+
 test.describe("日本以外の時間帯の端末", () => {
   test.use({ timezoneId: "America/Los_Angeles" });
 
