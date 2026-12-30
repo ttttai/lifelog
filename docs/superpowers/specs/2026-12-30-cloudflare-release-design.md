@@ -144,7 +144,7 @@ Terraformは、作ったものの一覧を状態ファイルに記録します�
 | Macの中のファイル | 準備が要らない | Macが壊れると失う。暗号化や同時の適用への備えを自分で用意する |
 | Gitのリポジトリ | - | 公開リポジトリなので使えない |
 
-バケット「lifelog-tfstate」は、公開の設定をせず、専用のキーでだけ読み書きします。状態ファイルを失っても、CloudflareにあるD1やAccessは消えません。どのリソースも[取り込み（import）](https://developer.hashicorp.com/terraform/language/import)ができるので、状態を作り直せます。
+バケット「lifelog-tfstate」は、公開の設定をせず、Terraform用のトークンで読み書きします。状態ファイルを失っても、CloudflareにあるD1やAccessは消えません。どのリソースも[取り込み（import）](https://developer.hashicorp.com/terraform/language/import)ができるので、状態を作り直せます。
 
 ### 適用する場所
 
@@ -164,13 +164,15 @@ Terraformの `sensitive` だけでは、ログから値を隠しきれません�
 
 ### 値の置き場所
 
-トークン、メールアドレス、Googleのシークレットは、MacのKeychainに入れます。`scripts/terraform.sh` が読み出し、環境変数でTerraformに渡します。作業フォルダにはファイルを作らないので、誤ってコミットすることがありません。
+MacのKeychainに入れるのは、Terraform用のAPIトークンだけです。アカウントIDはCloudflareから読み取り、状態ファイルを置くR2のキーは[トークンから求めます](https://developers.cloudflare.com/r2/api/tokens/#get-s3-api-credentials-from-an-api-token)。`scripts/terraform.sh` が読み出し、環境変数でTerraformに渡します。作業フォルダにはファイルを作らないので、誤ってコミットすることがありません。
+
+許可するメールアドレスと、GoogleのクライアントIDとシークレットは、Terraformに渡しません。Terraformは仮の値で箱だけを作り、利用者がCloudflareの管理画面で値を入れます。Terraformはこの2か所の変更を無視するので、適用しても仮の値には戻りません。その代わり、手で変えたことは差分に出ません。
 
 ## ログイン
 
 ### 許可するアカウント
 
-許可する3つのメールアドレスはAccessのポリシーに置き、Terraformで登録します。値はMacのKeychainから渡し、リポジトリ、issue、PR、GitHubの設定には書きません。
+許可する3つのメールアドレスはAccessのポリシーに置きます。ポリシーはTerraformで作り、アドレスは利用者が管理画面で入れます。入れるまでは、だれもログインできません。リポジトリ、issue、PR、GitHubの設定には書きません。
 
 | 案 | 長所 | 短所 |
 | --- | --- | --- |
@@ -197,7 +199,7 @@ Zero Trustの組織は、登録したときに作られます。Terraformでは�
 
 ### Googleの準備
 
-Google CloudでOAuthクライアントを1つ作り、クライアントIDとシークレットをKeychainに入れます。Accessへの登録はTerraformが行います。Google Workspaceの契約は要りません。手順は[Cloudflareの資料](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/)のとおりです。
+Google CloudでOAuthクライアントを1つ作り、クライアントIDとシークレットを、Terraformが作ったAccessのログイン方法に管理画面で入れます。Google Workspaceの契約は要りません。手順は[Cloudflareの資料](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/)のとおりです。
 
 同意画面の公開状態は「テスト」のままで構いません。Googleは、名前、メールアドレス、プロフィールだけを使うアプリを、[テストユーザーの登録と7日間の期限の対象から外しています](https://support.google.com/cloud/answer/15549945)。
 
@@ -330,9 +332,8 @@ Workers Buildsで行うこと:
 | 名前 | 置き場所 | 内容 |
 | --- | --- | --- |
 | Terraform用のAPIトークン | MacのKeychain | 権限は「D1: Edit」「Workers R2 Storage: Edit」「Access: Apps and Policies: Edit」「Access: Organizations, Identity Providers, and Groups: Edit」「Workers Scripts: Edit」。期限は90日。切れたら、次に使うときに作り直す |
-| 状態ファイル用のR2のキー | MacのKeychain | 「lifelog-tfstate」だけの「Object Read & Write」 |
 | 書き出し用のトークン | Worker「lifelog-backup」のシークレット | 権限はD1だけ |
-| 許可するメールアドレス、GoogleのクライアントIDとシークレット、アカウントID、チーム名 | MacのKeychain | Terraformに渡す |
+| 許可するメールアドレス、GoogleのクライアントIDとシークレット | CloudflareのAccess | 管理画面で入れる |
 
 Terraform用のトークンはログインの許可を変えられるので、公開用のトークンと分けます。
 
@@ -394,14 +395,14 @@ GitHub Actionsの定期実行は使いません。書き出し用のトークン
 1. 今あるCloudflareのアカウントで、2段階認証が有効かを確かめる。
 2. `workers.dev` のサブドメインを決める。URLに入るので、氏名やメールアドレスとわかる名前は避ける。
 3. Zero Trustの無料プランに登録し、チーム名を決める。支払い方法の入力が要る。
-4. R2に登録し、状態ファイル用のバケット「lifelog-tfstate」と、そのキーを作る。
+4. R2に登録し、状態ファイル用のバケット「lifelog-tfstate」を作る。
 5. Terraform用と公開用のトークンを作る。
-6. Google CloudでOAuthクライアントを作る。
-7. Terraformに渡す値を、MacのKeychainに入れる。
+6. Terraform用のトークンを、MacのKeychainに入れる。
 
 **手順どおりにコマンドを動かすもの**
 
-8. Terraformを1回適用する。D1、R2のバケット、Workerの入れ物、Googleでのログイン、3つのアカウントの許可がまとめてできる。`database_id` を伝える。
+7. Terraformを1回適用する。D1、R2のバケット、Workerの入れ物、Googleでのログインと許可の箱がまとめてできる。`database_id` を伝える。
+8. Google CloudでOAuthクライアントを作り、その値と3つのメールアドレスを、Cloudflareの管理画面で入れる。
 9. 管理画面で、Worker「lifelog」とこのリポジトリをつなぐ。見せるリポジトリはこの1つだけにし、`production` ブランチ、公開用のトークン、アプリのURLを設定する。
 10. `database_id` を入れるPRをマージする。これが最初の公開になる。
 11. チーム名とAUDを、Workerのシークレットに登録する。

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Keychainの値を読んで、infraのTerraformを動かす。使い方はdocs/deploy.md。
+# Keychainのトークンを読んで、infraのTerraformを動かす。使い方はdocs/deploy.md。
 set -euo pipefail
 
 service="lifelog-terraform"
@@ -34,23 +34,28 @@ if [ "$command" = apply ] || [ "$command" = import ]; then
     fail "今のコミットがmainの最新と違います。mainに切り替えて、git pullしてください。"
 fi
 
-missing=""
-# 結果はvalueに入れる。$(...)の中で止めても、呼び出し元は止まらないため。
-read_secret() {
-  value="$(security find-generic-password -s "$service" -a "$1" -w 2>/dev/null)" || value=""
-  [ -n "$value" ] || missing="$missing $1"
+token="$(security find-generic-password -s "$service" -a api-token -w 2>/dev/null)" || token=""
+[ -n "$token" ] || fail "Keychainの「$service」に、api-tokenがありません。"
+
+# Cloudflareから読み取る。トークンは、ほかのプログラムから見えるコマンドの引数には書かない。
+ask() {
+  printf 'header = "Authorization: Bearer %s"\n' "$token" |
+    curl --silent --show-error --fail --max-time 20 --config - "https://api.cloudflare.com/client/v4$1" |
+    jq --raw-output "$2"
 }
 
-read_secret api-token && export CLOUDFLARE_API_TOKEN="$value"
-read_secret state-key-id && export AWS_ACCESS_KEY_ID="$value"
-read_secret state-key-secret && export AWS_SECRET_ACCESS_KEY="$value"
-read_secret account-id && export TF_VAR_account_id="$value"
-export AWS_ENDPOINT_URL_S3="https://$value.r2.cloudflarestorage.com"
-read_secret team-name && export TF_VAR_team_name="$value"
-read_secret allowed-emails && export TF_VAR_allowed_emails="$value"
-read_secret google-client-id && export TF_VAR_google_client_id="$value"
-read_secret google-client-secret && export TF_VAR_google_client_secret="$value"
+token_id="$(ask /user/tokens/verify '.result | select(.status == "active").id')" || token_id=""
+[ -n "$token_id" ] || fail "トークンを確かめられません。期限が切れていないかを確かめてください。"
+account_id="$(ask /accounts '.result | select(length == 1)[0].id')" || account_id=""
+[ -n "$account_id" ] || fail "アカウントを1つに決められません。トークンの対象を、自分のアカウントだけにしてください。"
 
-[ -z "$missing" ] || fail "Keychainの「$service」に、次の値がありません:$missing"
+export CLOUDFLARE_API_TOKEN="$token"
+export TF_VAR_account_id="$account_id"
+# 状態ファイルを置くR2のキーは、トークンから求める。
+# https://developers.cloudflare.com/r2/api/tokens/#get-s3-api-credentials-from-an-api-token
+export AWS_ENDPOINT_URL_S3="https://$account_id.r2.cloudflarestorage.com"
+export AWS_ACCESS_KEY_ID="$token_id"
+AWS_SECRET_ACCESS_KEY="$(printf '%s' "$token" | shasum -a 256 | cut -d ' ' -f 1)"
+export AWS_SECRET_ACCESS_KEY
 
 exec terraform -chdir="$root/infra" "$@"

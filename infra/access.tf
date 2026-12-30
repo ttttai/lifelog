@@ -3,15 +3,31 @@ locals {
   session_duration = "720h"
 }
 
-# Zero Trustに登録したときに作られるので、最初に取り込む（docs/deploy.md）。
+# Zero Trustに登録したときに作られるので、作らずに取り込む。
+import {
+  to = cloudflare_zero_trust_organization.this
+  id = var.account_id
+}
+
 resource "cloudflare_zero_trust_organization" "this" {
   account_id       = var.account_id
-  auth_domain      = "${var.team_name}.cloudflareaccess.com"
   session_duration = local.session_duration
 
   lifecycle {
     prevent_destroy = true
+    # セッションの長さのほかは、登録したときのまま使う。書かないと、値を消す差分が出る。
+    ignore_changes = [
+      auth_domain,
+      name,
+      deny_unmatched_requests,
+      deny_unmatched_requests_exempted_zone_names,
+      service_token_inactivity,
+    ]
   }
+}
+
+data "cloudflare_zero_trust_organization" "this" {
+  account_id = var.account_id
 }
 
 resource "cloudflare_zero_trust_access_identity_provider" "google" {
@@ -19,9 +35,15 @@ resource "cloudflare_zero_trust_access_identity_provider" "google" {
   name       = "Google"
   type       = "google"
 
+  # 箱だけを作る。値は管理画面で入れる（docs/deploy.md）。
+  # ほかの項目を変えて適用すると、仮の値に戻ることがある。そのときは入れ直す。
   config = {
-    client_id     = var.google_client_id
-    client_secret = var.google_client_secret
+    client_id     = "set-in-dashboard"
+    client_secret = "set-in-dashboard"
+  }
+
+  lifecycle {
+    ignore_changes = [config]
   }
 }
 
@@ -29,7 +51,13 @@ resource "cloudflare_zero_trust_access_policy" "family" {
   account_id = var.account_id
   name       = "LifeLogを使う人"
   decision   = "allow"
-  include    = [for email in split(",", var.allowed_emails) : { email = { email = lower(trimspace(email)) } }]
+
+  # 許可するアドレスは管理画面で入れる（docs/deploy.md）。入れるまでは、だれもログインできない。
+  include = [{ email = { email = "nobody@example.com" } }]
+
+  lifecycle {
+    ignore_changes = [include]
+  }
 }
 
 resource "cloudflare_zero_trust_access_application" "lifelog" {
