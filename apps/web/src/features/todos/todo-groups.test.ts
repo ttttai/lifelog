@@ -10,7 +10,7 @@ const group = (todos: Todo[]) => {
   return [titles(overdue), titles(upcoming), titles(noDueDate)];
 };
 
-test("昨日までを期限切れ、今日からをこれから、日付のないものを締切なしに分ける", () => {
+test("昨日までを期限切れ、今日からを締切あり、日付のないものを締切なしに分ける", () => {
   expect(
     group([
       sampleTodo({ title: "なし" }),
