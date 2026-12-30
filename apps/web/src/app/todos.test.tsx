@@ -149,11 +149,11 @@ function holdAnswers(handler: (body: unknown) => Response) {
   };
 }
 
-test("期限切れ、これから、締切なしに分け、締切と担当者を出す", async () => {
+test("期限切れ、締切あり、締切なしに分け、締切と担当者を出す", async () => {
   renderAt("/todos");
   await findCheckbox("書類を提出する");
 
-  expect(headings()).toEqual(["期限切れ", "これから", "締切なし"]);
+  expect(headings()).toEqual(["期限切れ", "締切あり", "締切なし"]);
   expect(rows()).toEqual([
     "書類を提出する1月7日・たろう",
     "家賃を振り込む1月14日・はなこ",
@@ -262,7 +262,7 @@ test("チェックすると、答えを待たずに一覧から外れ、元に�
   await user.click(await findCheckbox("書類を提出する"));
 
   expect(queryCheckbox("書類を提出する")).not.toBeInTheDocument();
-  expect(headings()).toEqual(["これから", "締切なし"]);
+  expect(headings()).toEqual(["締切あり", "締切なし"]);
   expect(statuses()).toContain("「書類を提出する」を完了にしました");
   expect(button("元に戻す")).toHaveFocus();
 
@@ -799,7 +799,7 @@ test("読み直しに失敗しても、前に読んだものは残る", async ()
 test("開いたまま日付が変わっても、画面に戻ると今日に合わせて分け直す", async () => {
   renderAt("/todos");
   await findCheckbox("家賃を振り込む");
-  expect(headings()).toEqual(["期限切れ", "これから", "締切なし"]);
+  expect(headings()).toEqual(["期限切れ", "締切あり", "締切なし"]);
 
   // 日本時間の1月15日0時。
   vi.setSystemTime(new Date("2027-01-14T15:00:00Z"));

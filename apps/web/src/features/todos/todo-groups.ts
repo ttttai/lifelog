@@ -7,7 +7,7 @@ const byDueDate = (a: Todo, b: Todo) =>
   compareText(a.title, b.title) ||
   compareText(a.id, b.id);
 
-/** 未完了のTodoを、期限切れ、これから、締切なしに分ける。 */
+/** 未完了のTodoを、期限切れ、締切あり、締切なしに分ける。 */
 export function groupOpenTodos(
   todos: Todo[],
   today: LocalDate,

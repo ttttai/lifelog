@@ -35,7 +35,7 @@ function openSections(todos: Todo[], today: LocalDate): Section[] {
   const { overdue, upcoming, noDueDate } = groupOpenTodos(todos, today);
   return [
     { title: "期限切れ", danger: true, todos: overdue },
-    { title: "これから", todos: upcoming },
+    { title: "締切あり", todos: upcoming },
     { title: "締切なし", todos: noDueDate },
   ];
 }
