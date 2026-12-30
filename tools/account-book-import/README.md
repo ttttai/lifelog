@@ -2,7 +2,7 @@
 
 「わが家計」の記録を、公開済みのLifeLogに1回だけ移す道具です。考え方は[設計](../../docs/superpowers/specs/2026-12-30-account-book-import-design.md)にあります。
 
-家計の記録が読める形で入るので、ファイルはすべて `~/lifelog-import` に置きます。中身をリポジトリ、PR、issue、チャットに貼らないでください。
+家計の記録が読める形で入るので、作業用のファイルは `~/lifelog-import`、「わが家計」全体のコピーは `~/account-book-backup` に置きます。どちらもリポジトリの外です。中身をリポジトリ、PR、issue、チャットに貼らないでください。
 
 ## 始める前に
 
@@ -22,7 +22,10 @@
 tools/account-book-import/export-old.sh ~/Desktop/account-book
 ```
 
-`~/lifelog-import/old.json` ができます。
+次の2つができます。
+
+- `~/lifelog-import/old.json`: LifeLogに移す記録
+- `~/account-book-backup/account-book.sql`: 予算や資産推移も含む、「わが家計」のすべての表のコピー。移行が終わっても消さずに残します。ログインの情報は入りません。
 
 ## 2. LifeLogの家計簿の表を書き出す
 

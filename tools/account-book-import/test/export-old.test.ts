@@ -20,10 +20,14 @@ const at = (name: string) => join(root, name);
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "export-old-"));
-  for (const name of ["bin", "old", "out"]) mkdirSync(at(name));
+  for (const name of ["bin", "old", "out", "backup"]) mkdirSync(at(name));
   writeFileSync(at("old/.env"), `OTHER=1\nPROD_DB_URL=${URL}\n`);
 });
 afterEach(() => rmSync(root, { recursive: true }));
+
+/** 取り出しとコピーで、違う動きをする偽のdocker。 */
+const byCommand = (json: string, dump: string) =>
+  `case "$*" in *pg_dump*) ${dump};; *) ${json};; esac`;
 
 /** 偽のdockerを使って動かす。 */
 function run(docker: string, env: Record<string, string> = {}) {
@@ -33,19 +37,27 @@ function run(docker: string, env: Record<string, string> = {}) {
     env: {
       PATH: `${at("bin")}:${process.env.PATH}`,
       LIFELOG_IMPORT_DIR: at("out"),
+      ACCOUNT_BOOK_BACKUP_DIR: at("backup"),
       ...env,
     },
   });
   return { status, screen: stdout + stderr };
 }
 
-test("SQLを渡し、出てきたJSONをold.jsonにする。接続情報は引数に書かない", () => {
+test("old.jsonと、全体のコピーを作る。接続情報は引数に書かない", () => {
   const { status, screen } = run(
-    `echo "$*" > ${at("args")}; echo "$PROD_DB_URL" > ${at("url")}; cat > ${at("sql")}; echo '{"groups":[]}'`,
+    `echo "$*" >> ${at("args")}; echo "$PROD_DB_URL" > ${at("url")}; ${byCommand(
+      `cat > ${at("sql")}; echo '{"groups":[]}'`,
+      "echo 'COPY public.budgets'",
+    )}`,
   );
   expect(status).toBe(0);
   expect(readFileSync(at("out/old.json"), "utf8")).toBe('{"groups":[]}\n');
   expect(readdirSync(at("out"))).toEqual(["old.json"]);
+  expect(readdirSync(at("backup"))).toEqual(["account-book.sql"]);
+  expect(readFileSync(at("backup/account-book.sql"), "utf8")).toBe(
+    "COPY public.budgets\n",
+  );
   expect(readFileSync(at("sql"), "utf8")).toContain("READ ONLY");
   expect(readFileSync(at("url"), "utf8").trim()).toBe(URL);
   expect(readFileSync(at("args"), "utf8")).not.toContain("dummy");
@@ -64,10 +76,28 @@ test.each([
   expect(screen).not.toContain("dummy");
 });
 
-test("CIと、リポジトリの中では動かない", () => {
-  const docker = `touch ${at("called")}; echo '{}'`;
-  expect(run(docker, { CI: "true" }).status).toBe(1);
-  spawnSync("git", ["init", "-q", at("out")]);
-  expect(run(docker).status).toBe(1);
-  expect(existsSync(at("called"))).toBe(false);
+test("コピーに失敗したとき、前のコピーを残し、接続情報を画面に出さない", () => {
+  writeFileSync(at("backup/account-book.sql"), "前のもの");
+  const { status, screen } = run(
+    byCommand(
+      "echo '{}'",
+      'echo COPY; echo "failed: $PROD_DB_URL" >&2; exit 1',
+    ),
+  );
+  expect(status).toBe(1);
+  expect(readdirSync(at("backup"))).toEqual(["account-book.sql"]);
+  expect(readFileSync(at("backup/account-book.sql"), "utf8")).toBe("前のもの");
+  expect(screen).toContain("コピー");
+  expect(screen).not.toContain("dummy");
 });
+
+test.each(["out", "backup"])(
+  "CIと、%sがリポジトリの中のときは動かない",
+  (dir) => {
+    const docker = `touch ${at("called")}; echo '{}'`;
+    expect(run(docker, { CI: "true" }).status).toBe(1);
+    spawnSync("git", ["init", "-q", at(dir)]);
+    expect(run(docker).status).toBe(1);
+    expect(existsSync(at("called"))).toBe(false);
+  },
+);

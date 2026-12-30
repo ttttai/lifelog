@@ -1,5 +1,6 @@
 # 家計の記録が入るファイル。置き場所はリポジトリの外だが、誤って置いてもコミットされないようにする。
 old.json*
+account-book.sql*
 lifelog*.sql
 lifelog-before.txt
 import.sql
