@@ -63,12 +63,16 @@ test("作ると、前後の空白を除いて送り、グループの画面に�
   routes["POST /api/groups/g1/invitations"] = () =>
     json({ token: "t", expiresAt: "2027-01-05T00:00:00.000Z" }, 201);
   await fill(user);
+  const loads = () => fetch.mock.calls.filter(([path]) => path === "/api/me");
+  const before = loads().length;
 
   await user.type(groupName(), "{Enter}");
 
   expect(
     await screen.findByRole("heading", { name: "相手を招待" }),
   ).toBeVisible();
+  // 反映した後に、サーバーの内容にそろえ直す。
+  await waitFor(() => expect(loads()).toHaveLength(before + 1));
   expect(sent).toEqual({ displayName: "たろう", name: "ふたりの家" });
   expect(posts(fetch)).toHaveLength(1);
 });
@@ -207,5 +211,7 @@ test("はじめの設定でログアウトできなければ、そのことを�
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "ログアウトできませんでした。もう一度お試しください",
   );
-  expect(screen.getByRole("button", { name: "ログアウト" })).toBeEnabled();
+  expect(
+    screen.getByRole("button", { name: "ログアウト" }),
+  ).not.toHaveAttribute("aria-disabled");
 });

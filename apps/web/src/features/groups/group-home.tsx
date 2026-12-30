@@ -1,10 +1,6 @@
 import type { Group } from "@lifelog/contract";
 import { Screen } from "../../components/screen";
-
-const colorClasses: Record<Group["members"][number]["color"], string> = {
-  blue: "text-member-blue",
-  rose: "text-member-rose",
-};
+import { memberTextClasses } from "../../lib/member-colors";
 
 export function GroupHome({ group }: { group: Group }) {
   return (
@@ -15,9 +11,11 @@ export function GroupHome({ group }: { group: Group }) {
           <li key={member.id} className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className={`size-2.5 shrink-0 rounded-full bg-current ${colorClasses[member.color]}`}
+              className={`size-2.5 shrink-0 rounded-full bg-current ${memberTextClasses[member.color]}`}
             />
-            <span className={`wrap-anywhere ${colorClasses[member.color]}`}>
+            <span
+              className={`wrap-anywhere ${memberTextClasses[member.color]}`}
+            >
               {member.displayName}
             </span>
           </li>

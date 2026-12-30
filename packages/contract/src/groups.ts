@@ -1,4 +1,6 @@
 import {
+  DISPLAY_NAME_MAX_LENGTH,
+  GROUP_NAME_MAX_LENGTH,
   MEMBER_COLORS,
   type ParsedName,
   parseDisplayName,
@@ -20,12 +22,12 @@ const nameSchema = (
 
 export const displayNameSchema = nameSchema(parseDisplayName, {
   empty: "表示名を入力してください",
-  too_long: "表示名は20文字以内で入力してください",
+  too_long: `表示名は${DISPLAY_NAME_MAX_LENGTH}文字以内で入力してください`,
 });
 
 export const groupNameSchema = nameSchema(parseGroupName, {
   empty: "グループ名を入力してください",
-  too_long: "グループ名は30文字以内で入力してください",
+  too_long: `グループ名は${GROUP_NAME_MAX_LENGTH}文字以内で入力してください`,
 });
 
 export const createGroupRequestSchema = z.object({

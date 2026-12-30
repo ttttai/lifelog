@@ -14,6 +14,11 @@ APIは機能ごとにフォルダを分け、その中を3層にします。
 
 割り勘の計算などの業務ルールは `packages/domain` に置きます。
 
+ほかのグループのデータを読み書きできないように、次の2つを守ります。
+
+- グループのデータを扱うAPIは、`/api/groups/:groupId` の下に置きます。所属の確認は、この下のルートだけにかかります。例外は、所属する前に使うAPI（グループの作成、招待の確認と参加）と、ログイン中の本人の情報を返す `/api/me` です。
+- グループのデータを扱う保存の関数は、最初の引数で `GroupAccess` を受け取ります。`GroupAccess` は所属の確認だけが作れます。例外は、グループの作成と招待からの参加です。どちらも、呼ぶ時点では所属がありません。
+
 家計簿の機能名は `account-book` とします。ファイル名は `create-expense.ts` のように、何をするかがわかる名前にします。
 
 ## lintで確認するルール
@@ -44,6 +49,7 @@ pnpm lint:layers  # Biomeで表せないルール（scripts/）
 | `apps/api/src/modules/<機能>` | ほかの機能のフォルダ | 機能を独立して変えられるようにする | 業務ルールは`packages/domain`へ移す。組み合わせは`app.ts`や`index.ts`で行う |
 | `apps/api/src/shared` | `apps/api/src/modules` | 共通コードを経由して、機能どうしがつながってしまう | 機能に必要なものは引数で受け取る |
 | `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` | 同上 | 共通の部品は`components/`か`lib/`へ移す。組み合わせは`app/`で行う |
+| `apps/web/src/components`、`apps/web/src/lib` | `features/`、`app/` | 共通コードを経由して、機能どうしがつながってしまう | 機能に必要なものは引数で受け取る |
 
 `apps/api/src/modules/` のファイルは、`<機能>/presentation`、`<機能>/application`、`<機能>/infrastructure` のどれかに置きます。`apps/api/src/shared/` のファイルは、`shared/presentation`、`shared/application`、`shared/infrastructure` のどれかに置きます。ほかの場所にはどの層のルールもかからないため、エラーにします。
 
@@ -97,7 +103,9 @@ lintでは判断できないので、レビューで確認します。
 - 業務ルールが `packages/domain` にあり、`application`、`presentation`、`infrastructure`、画面に書かれていないこと
 - 各層が役割どおりであること。入力の検証は `presentation`、処理の流れは `application`、外部とのやり取りは `infrastructure`
 - 画面のデータ取得にTanStack Queryを使っていること
-- `DatabasePing` のような `infrastructure` の実装が、失敗の原因をログに残してから投げ直していること
+- DBを扱う `infrastructure` の実装が `withDbErrorLog` を使っていること。失敗の原因を残してから投げ直し、渡した値（メールアドレスや名前）はログに出さない
+- グループのデータを扱うAPIが、「構成」に書いた例外を除き、`/api/groups/:groupId` の下にあること
+- グループのデータを扱う保存の関数が、最初の引数で `GroupAccess` を受け取っていること。例外は、グループの作成と招待からの参加
 - `apps/web/src/lib/effects/` のフックが本当に必要で、理由がコメントにあること
 - lintを無効化する理由が妥当であること
 - 別のファイルの再エクスポートを経由して、依存の向きのルールをすり抜けていないこと

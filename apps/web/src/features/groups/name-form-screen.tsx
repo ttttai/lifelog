@@ -1,15 +1,15 @@
-import { type Group, groupSchema, type MeResponse } from "@lifelog/contract";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { groupSchema } from "@lifelog/contract";
+import { useMutation } from "@tanstack/react-query";
 import { type LinkProps, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { z } from "zod";
 import { Screen } from "../../components/screen";
 import { TextField } from "../../components/text-field";
-import { ApiError, requestJson } from "../../lib/api-client";
-import { ME_QUERY_KEY } from "../../lib/query-client";
+import { rejectedField, requestJson } from "../../lib/api-client";
 import { useShowSavedNotice } from "./saved-notice";
 import { SubHeader } from "./sub-header";
+import { useSetMyGroup } from "./use-set-my-group";
 
 // 名前を1つだけ変える画面。保存できたら親の画面に戻る。
 export function NameFormScreen<Body extends Record<string, string>>({
@@ -29,7 +29,7 @@ export function NameFormScreen<Body extends Record<string, string>>({
   schema: z.ZodType<Body>;
   parentPath: NonNullable<LinkProps["to"]>;
 }) {
-  const queryClient = useQueryClient();
+  const setMyGroup = useSetMyGroup();
   const navigate = useNavigate();
   const showSavedNotice = useShowSavedNotice();
   const [value, setValue] = useState(initialValue);
@@ -44,29 +44,14 @@ export function NameFormScreen<Body extends Record<string, string>>({
   const save = useMutation({
     mutationFn: (body: Body) =>
       requestJson(path, { method: "PATCH", body, schema: groupSchema }),
-    onSuccess: async (group: Group) => {
-      // 実行中の読み直しが、変える前の内容で上書きしないようにする。
-      await queryClient.cancelQueries({ queryKey: ME_QUERY_KEY });
-      queryClient.setQueryData<MeResponse>(
-        ME_QUERY_KEY,
-        (me) => me && { ...me, group },
-      );
-      // 続けて保存すると応答の順が入れ替わることがあるので、最後に読み直してそろえる。
-      void queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
-    },
+    onSuccess: (group) => setMyGroup(group),
     onError: (failure) => {
-      if (!(failure instanceof ApiError)) return;
-      const rejected = failure.fields.find((item) => item.path === field);
+      const rejected = rejectedField(failure, field);
       if (rejected) showError(rejected.message);
     },
   });
   // 入力欄の理由として出せない失敗は、まとめて伝える。
-  const failed =
-    save.isError &&
-    !(
-      save.error instanceof ApiError &&
-      save.error.fields.some((item) => item.path === field)
-    );
+  const failed = save.isError && !rejectedField(save.error, field);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

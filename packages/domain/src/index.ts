@@ -3,13 +3,16 @@ export {
   monthGrid,
   type YearMonth,
 } from "./calendar/month-grid";
-export { parseDisplayName } from "./groups/display-name";
-export { parseGroupName } from "./groups/group-name";
 export {
+  DISPLAY_NAME_MAX_LENGTH,
+  parseDisplayName,
+} from "./groups/display-name";
+export { GROUP_NAME_MAX_LENGTH, parseGroupName } from "./groups/group-name";
+export {
+  INVITATION_TTL_DAYS,
   INVITATION_TTL_MS,
   type InvitationState,
   invitationRefusal,
-  invitationStatus,
 } from "./groups/invitation";
 export {
   MAX_GROUP_MEMBERS,

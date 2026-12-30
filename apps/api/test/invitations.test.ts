@@ -1,15 +1,8 @@
-import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import type { Group } from "@lifelog/contract";
-import { beforeEach, expect, test, vi } from "vitest";
-import { createApp } from "../src/app";
-import { createD1UserRepository } from "../src/modules/auth/infrastructure/d1-user-repository";
-import { createD1GroupRepository } from "../src/modules/groups/infrastructure/d1-group-repository";
-import { createD1InvitationRepository } from "../src/modules/groups/infrastructure/d1-invitation-repository";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { invitationTokens } from "../src/modules/groups/infrastructure/invitation-token";
-import { createD1MembershipLookup } from "../src/shared/infrastructure/d1-group-access";
-import { randomIdGenerator } from "../src/shared/infrastructure/random-id-generator";
-import { LOCAL, send } from "./send";
+import { send } from "./send";
 
 const USER1 = "lifelog_local_user=user1%40example.com";
 const USER2 = "lifelog_local_user=user2%40example.com";
@@ -17,44 +10,28 @@ const USER3 = "lifelog_local_user=user3%40example.com";
 
 const START = new Date("2026-12-29T10:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
-let now = START;
-const clock = { now: () => now };
+// 招待の書き込み（db.batch）を、ほかのリクエストの後まで待たせる。
+const holdWrite = (until: Promise<unknown>) =>
+  ({
+    prepare: (query: string) => env.DB.prepare(query),
+    batch: async (statements: D1PreparedStatement[]) => {
+      await until;
+      return env.DB.batch(statements);
+    },
+  }) as D1Database;
 
-// 時刻を進められるように、時計だけを差し替えて組み立てる。
 function request(
   path: string,
   cookie: string,
   body?: unknown,
-  beforeJoin?: Promise<unknown>,
+  after?: Promise<unknown>,
 ) {
-  const deps = { clock, ids: randomIdGenerator };
-  const invitations = createD1InvitationRepository(env.DB, deps);
-  const app = createApp({
-    database: { ping: async () => {} },
-    users: createD1UserRepository(env.DB, deps),
-    memberships: createD1MembershipLookup(env.DB),
-    groups: createD1GroupRepository(env.DB, deps),
-    invitations: {
-      ...invitations,
-      // 参加の書き込みを、ほかのリクエストの後まで待たせられるようにする。
-      join: async (input) => {
-        await beforeJoin;
-        return invitations.join(input);
-      },
-    },
-    invitationTokens,
-    clock,
-    localLoginEnabled: true,
+  return send(path, {
+    method: body === undefined ? "GET" : "POST",
+    cookie,
+    body,
+    db: after && holdWrite(after),
   });
-  return app.fetch(
-    new Request(`${LOCAL}${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { Cookie: cookie, "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
-    env,
-    createExecutionContext(),
-  );
 }
 
 async function createGroup(cookie: string, name = "ふたりの家") {
@@ -64,8 +41,8 @@ async function createGroup(cookie: string, name = "ふたりの家") {
   });
   return res.json<Group>();
 }
-const issue = (cookie: string, groupId: string) =>
-  request(`/api/groups/${groupId}/invitations`, cookie, {});
+const issue = (cookie: string, groupId: string, after?: Promise<unknown>) =>
+  request(`/api/groups/${groupId}/invitations`, cookie, {}, after);
 const tokenFor = async (cookie: string, groupId: string) =>
   (await (await issue(cookie, groupId)).json<{ token: string }>()).token;
 const preview = (cookie: string, token: unknown) =>
@@ -74,14 +51,8 @@ const accept = (
   cookie: string,
   token: string,
   displayName = "はなこ",
-  beforeJoin?: Promise<unknown>,
-) =>
-  request(
-    "/api/invitations/accept",
-    cookie,
-    { token, displayName },
-    beforeJoin,
-  );
+  after?: Promise<unknown>,
+) => request("/api/invitations/accept", cookie, { token, displayName }, after);
 const myGroup = async (cookie: string) =>
   (await (await request("/api/me", cookie)).json<{ group: Group | null }>())
     .group;
@@ -114,10 +85,16 @@ async function addLink(groupId: string) {
 }
 
 beforeEach(async () => {
-  now = START;
+  // 時刻を進められるように、Dateだけを止める。
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(START);
   for (const table of ["invitations", "memberships", "groups", "users"]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 test("招待から参加すると2人になり、色が分かれる", async () => {
@@ -140,7 +117,7 @@ test("招待から参加すると2人になり、色が分かれる", async () =
   });
 
   // 参加した順に並ぶように、時刻を進める。
-  now = new Date(START.getTime() + 1000);
+  vi.setSystemTime(START.getTime() + 1000);
   const joined = await accept(USER2, token, "　はなこ ");
 
   expect(joined.status).toBe(200);
@@ -186,9 +163,9 @@ test("使用済み、期限切れ、作り直し前、存在しないリンク�
   };
   await cases();
 
-  now = new Date(START.getTime() + 7 * DAY - 1);
+  vi.setSystemTime(START.getTime() + 7 * DAY - 1);
   expect((await preview(USER2, expired)).status).toBe(200);
-  now = new Date(START.getTime() + 7 * DAY);
+  vi.setSystemTime(START.getTime() + 7 * DAY);
   expect(await codeOf(await preview(USER2, expired))).toEqual([
     410,
     "invitation_expired",
@@ -333,14 +310,19 @@ test.each(["参加が先", "作り直しが先"])(
   async (order) => {
     const group = await createGroup(USER1);
     const token = await tokenFor(USER1, group.id);
-    const reissued = Promise.resolve(issue(USER1, group.id));
-    // そのまま同時に送ると参加が先に書くので、逆の順は参加の書き込みを待たせて作る。
-    const joining = accept(
-      USER2,
-      token,
-      "はなこ",
-      order === "作り直しが先" ? reissued : undefined,
+    // 両方を同時に送り、後にする方の書き込みを待たせる。
+    let finish = () => {};
+    const first = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const joinFirst = order === "参加が先";
+    const reissued = Promise.resolve(
+      issue(USER1, group.id, joinFirst ? first : undefined),
     );
+    const joining = Promise.resolve(
+      accept(USER2, token, "はなこ", joinFirst ? undefined : first),
+    );
+    void (joinFirst ? joining : reissued).finally(() => finish());
 
     const results = await Promise.all(
       [reissued, joining].map(async (res) => codeOf(await res)),

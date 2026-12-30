@@ -17,8 +17,17 @@ export function createD1UserRepository(
     async findOrCreateByEmail(address) {
       // どの呼び出し元でも同じ利用者になるように、ここで小文字にそろえる。
       const email = address.toLowerCase();
+      const find = () =>
+        orm
+          .select({ id: users.id, email: users.email })
+          .from(users)
+          .where(eq(users.email, email))
+          .get();
       return withDbErrorLog(FAILED, async () => {
-        // 同時に呼ばれても1件になるように、追加してから読む。
+        // リクエストのたびに呼ばれるので、登録済みなら書き込まない。
+        const known = await find();
+        if (known) return known;
+        // 同時に呼ばれても1件になるように、重複は無視して読み直す。
         await orm
           .insert(users)
           .values({
@@ -27,11 +36,7 @@ export function createD1UserRepository(
             createdAt: deps.clock.now().toISOString(),
           })
           .onConflictDoNothing({ target: users.email });
-        const user = await orm
-          .select({ id: users.id, email: users.email })
-          .from(users)
-          .where(eq(users.email, email))
-          .get();
+        const user = await find();
         if (!user) throw new Error("追加した利用者が見つかりません");
         return user;
       });
