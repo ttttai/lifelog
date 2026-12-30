@@ -199,7 +199,7 @@ const pay = sampleIncome({
   category: { name: "給与", color: "green" },
 });
 
-test("支出は、今日、自分が払って自分が負担するところから始まる", async () => {
+test("支出は、今日、自分が全額を負担するところから始まる", async () => {
   renderAt(`${NEW}?member=m2`);
   await heading("追加");
 
@@ -208,14 +208,38 @@ test("支出は、今日、自分が払って自分が負担するところか�
   expect(field("金額")).toHaveAttribute("inputmode", "numeric");
   expect(field("日付")).toHaveValue("2027-01-14");
   expect(button("カテゴリ: 選択する")).toBeInTheDocument();
-  expect(checked("払った人")).toBe("たろう");
   expect(checked("負担の分け方")).toBe("一人");
-  expect(checked("負担する人")).toBe("たろう");
+  // 選ぶのは、追加するものと分け方だけ。払った人も負担する人も選ばない。
+  expect(screen.getAllByRole("group")).toHaveLength(2);
   expect(shares()).toEqual([
     ["たろうの負担", "–"],
     ["はなこの負担", "–"],
   ]);
   expect(field("メモ")).toHaveValue("");
+});
+
+test("金額とカテゴリだけで、今日の自分の支出を保存できる", async () => {
+  const { user, sent } = renderAt(NEW);
+  await heading("追加");
+  await user.type(field("金額"), "850");
+  expect(shares()).toEqual([
+    ["たろうの負担", "￥850"],
+    ["はなこの負担", "￥0"],
+  ]);
+  await chooseCategory(user, "外食");
+  await user.click(save());
+
+  await findHome();
+  expect(sent("POST")).toEqual([
+    {
+      kind: "expense",
+      amount: 850,
+      date: "2027-01-14",
+      categoryId: "dining",
+      note: null,
+      split: { method: "single", memberId: "m1" },
+    },
+  ]);
 });
 
 test("収入には、受け取った人だけがあり、分け方はない", async () => {
@@ -267,7 +291,6 @@ test("支出を保存すると開く前の画面に戻り、直接開いてい�
       amount: 5000,
       date: "2027-03-31",
       categoryId: "dining",
-      memberId: "m1",
       note: null,
       split: { method: "single", memberId: "m1" },
     },
@@ -290,35 +313,37 @@ test("カレンダーから開いてキャンセルすると、何も送らず�
   expect(sent("POST")).toEqual([]);
 });
 
-test("負担額は、払った人、分け方、金額を変えるたびに計算し直す", async () => {
+test("負担額は、分け方と金額を変えるたびに計算し直す", async () => {
   const { user } = renderAt(NEW);
   await heading("追加");
-  await user.type(field("金額"), "5001");
-  expect(shares()).toEqual([
-    ["たろうの負担", "￥5,001"],
-    ["はなこの負担", "￥0"],
-  ]);
-
-  // 負担する人は、選ぶまでは払った人と一緒に変わる。
-  await pick(user, "払った人", "はなこ");
-  expect(checked("負担する人")).toBe("はなこ");
-  await pick(user, "負担する人", "たろう");
-  await pick(user, "払った人", "たろう");
-  await pick(user, "払った人", "はなこ");
-  expect(checked("負担する人")).toBe("たろう");
-
+  await user.type(field("金額"), "5000");
   await pick(user, "負担の分け方", "割り勘");
-  expect(screen.queryByRole("group", { name: "負担する人" })).toBeNull();
   expect(shares()).toEqual([
     ["たろうの負担", "￥2,500"],
-    ["はなこの負担", "￥2,501"],
+    ["はなこの負担", "￥2,500"],
   ]);
-  await pick(user, "払った人", "たろう");
-  expect(shares()[0]).toEqual(["たろうの負担", "￥2,501"]);
 
   await pick(user, "負担の分け方", "一人");
-  expect(checked("負担する人")).toBe("たろう");
+  change("金額", "6000");
+  expect(shares()).toEqual([
+    ["たろうの負担", "￥6,000"],
+    ["はなこの負担", "￥0"],
+  ]);
 });
+
+test.each([
+  ["m1", ["たろうの負担", "￥2,501"], ["はなこの負担", "￥2,500"]],
+  ["m2", ["はなこの負担", "￥2,500"], ["たろうの負担", "￥2,501"]],
+])(
+  "割り勘で余る1円は、誰が入力しても先に参加した人の負担になる: %s",
+  async (myMemberId, ...expected) => {
+    const { user } = renderAt(NEW, { group: { ...sampleGroup, myMemberId } });
+    await heading("追加");
+    await user.type(field("金額"), "5001");
+    await pick(user, "負担の分け方", "割り勘");
+    expect(shares()).toEqual(expected);
+  },
+);
 
 test("カスタムは、片方を入れると残りがもう片方に入り、最後に入れた方が残る", async () => {
   const { user, sent } = renderAt(NEW);
@@ -486,12 +511,11 @@ test("4つの種類を行き来しても、それぞれの入力が残る", asyn
     expect(screen.getByRole("radio", { name: "支出" })).toHaveFocus(),
   );
   // 予定の人は引き継がない。
-  expect(checked("払った人")).toBe("たろう");
+  expect(shares()[0]).toEqual(["たろうの負担", "–"]);
   expect(field("日付")).toHaveValue("2027-01-20");
   await user.type(field("金額"), "1200");
   change("日付", "2027-01-21");
   await user.type(field("メモ"), "駅前");
-  await pick(user, "払った人", "はなこ");
   await pick(user, "負担の分け方", "割り勘");
   await chooseCategory(user, "外食");
 
@@ -501,14 +525,14 @@ test("4つの種類を行き来しても、それぞれの入力が残る", asyn
   expect(field("金額")).toHaveValue("1,200");
   expect(field("日付")).toHaveValue("2027-01-21");
   expect(field("メモ")).toHaveValue("駅前");
-  expect(checked("受け取った人")).toBe("はなこ");
+  expect(checked("受け取った人")).toBe("たろう");
   expect(button("カテゴリ: 選択する")).toBeInTheDocument();
   await chooseCategory(user, "給与");
 
   await pick(user, "追加するもの", "Todo");
   expect(await screen.findByLabelText("タイトル")).toHaveValue("ランチ");
   await pick(user, "追加するもの", "支出");
-  await screen.findByRole("group", { name: "払った人" });
+  await screen.findByRole("group", { name: "負担の分け方" });
   expect(button("カテゴリ: 外食")).toBeInTheDocument();
   expect(field("金額")).toHaveValue("1,200");
   expect(checked("負担の分け方")).toBe("割り勘");
@@ -604,7 +628,6 @@ test("支出を編集すると、versionと一緒に送って元の画面に戻�
       {
         ...dinner,
         kind: "expense",
-        memberId: "m2",
         split: {
           method: "custom",
           shares: [
@@ -620,7 +643,6 @@ test("支出を編集すると、versionと一緒に送って元の画面に戻�
   expect(await screen.findByLabelText("金額")).toHaveValue("5,000");
   expect(field("日付")).toHaveValue(dinner.date);
   expect(button("カテゴリ: 外食")).toBeInTheDocument();
-  expect(checked("払った人")).toBe("はなこ");
   expect(checked("負担の分け方")).toBe("カスタム");
   expect(field("たろうの負担")).toHaveValue("3,000");
   expect(field("はなこの負担")).toHaveValue("2,000");
@@ -635,7 +657,6 @@ test("支出を編集すると、versionと一緒に送って元の画面に戻�
       amount: 5000,
       date: dinner.date,
       categoryId: "dining",
-      memberId: "m2",
       note: null,
       split: {
         method: "custom",
@@ -664,6 +685,34 @@ test("相手が参加する前の支出は「一人」で開き、そのまま�
   await findHome();
   expect(sent("PUT")).toMatchObject([
     { amount: 5000, split: { method: "single", memberId: "m1" } },
+  ]);
+});
+
+test("相手が「一人」で記録した支出は、開いて金額を直しても、相手の負担のまま変わらない", async () => {
+  const { user, sent } = renderAt("/transactions/present/edit", {
+    initial: [
+      sampleExpense({
+        id: "present",
+        amount: 3000,
+        split: { method: "single", memberId: "m2" },
+      }),
+    ],
+  });
+  await heading("支出を編集");
+  await screen.findByLabelText("金額");
+  expect(checked("負担の分け方")).toBe("一人");
+  change("金額", "3500");
+  await pick(user, "負担の分け方", "割り勘");
+  await pick(user, "負担の分け方", "一人");
+  expect(shares()).toEqual([
+    ["たろうの負担", "￥0"],
+    ["はなこの負担", "￥3,500"],
+  ]);
+  await user.click(save());
+
+  await findHome();
+  expect(sent("PUT")).toMatchObject([
+    { amount: 3500, split: { method: "single", memberId: "m2" } },
   ]);
 });
 

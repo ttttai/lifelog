@@ -27,34 +27,29 @@ export const newValues = (
   note: "",
   categories: {},
   splitMethod: "single",
+  bearerId: myMemberId,
 });
 
 export function editValues(
   transaction: Transaction,
   group: Group,
 ): TransactionInput {
-  const { kind, categoryId, category, memberId } = transaction;
+  const { kind, categoryId, category } = transaction;
   return {
-    ...newValues(transaction.date, memberId),
+    ...newValues(transaction.date, group.myMemberId),
     amount: toText(transaction.amount),
     note: transaction.note ?? "",
     categories: { [kind]: { id: categoryId, ...category } },
-    ...(kind === "expense" && splitValues(transaction.split, memberId, group)),
+    ...(transaction.kind === "expense"
+      ? splitValues(transaction.split, group)
+      : { memberId: transaction.memberId }),
   };
 }
 
-function splitValues(
-  split: Split,
-  payerId: string,
-  group: Group,
-): Partial<TransactionInput> {
+function splitValues(split: Split, group: Group): Partial<TransactionInput> {
   switch (split.method) {
     case "single":
-      return {
-        splitMethod: "single",
-        // 払った人と同じなら、払った人を直したときに一緒に変える。
-        bearerId: split.memberId === payerId ? undefined : split.memberId,
-      };
+      return { splitMethod: "single", bearerId: split.memberId };
     case "half":
       return { splitMethod: "half" };
     case "custom": {
@@ -71,9 +66,6 @@ function splitValues(
     }
   }
 }
-
-export const bearerOf = ({ bearerId, memberId }: TransactionInput) =>
-  bearerId ?? memberId;
 
 /** 空にした欄は、まだ入力していないものとして扱う。 */
 export const changeShare = (
@@ -122,7 +114,10 @@ function customShares(
   );
 }
 
-/** 「一人」と「割り勘」の、それぞれの負担額。金額を読み取れなければundefined。 */
+/**
+ * 「一人」と「割り勘」の、それぞれの負担額。金額を読み取れなければundefined。
+ * memberIdsは参加した順であること。
+ */
 export function plannedShares(
   values: TransactionInput,
   memberIds: string[],
@@ -131,11 +126,10 @@ export function plannedShares(
   if (amount === undefined || values.splitMethod === "custom") return undefined;
   return splitAmount({
     amount,
-    payerId: values.memberId,
     memberIds,
     split:
       values.splitMethod === "single"
-        ? { method: "single", memberId: bearerOf(values) }
+        ? { method: "single", memberId: values.bearerId }
         : { method: "half" },
   });
 }
@@ -158,7 +152,7 @@ export function checkValues(
     // 収入では読まれない。
     split: {
       method: values.splitMethod,
-      memberId: bearerOf(values),
+      memberId: values.bearerId,
       shares: customShares(values, memberIds),
     },
   };

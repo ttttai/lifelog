@@ -109,17 +109,19 @@ export function TransactionForm({
           readOnly={readOnly}
           onOpen={categoryPicker.open}
         />
-        <MemberField
-          id={fieldId("memberId")}
-          label={kind === "expense" ? "払った人" : "受け取った人"}
-          group={group}
-          value={values.memberId}
-          error={errors.memberId}
-          readOnly={readOnly}
-          onChange={(memberId) =>
-            change((v) => ({ ...v, memberId }), "memberId", "split")
-          }
-        />
+        {kind === "income" && (
+          <MemberField
+            id={fieldId("memberId")}
+            label="受け取った人"
+            group={group}
+            value={values.memberId}
+            error={errors.memberId}
+            readOnly={readOnly}
+            onChange={(memberId) =>
+              change((v) => ({ ...v, memberId }), "memberId")
+            }
+          />
+        )}
         {/* 相手がいなければ、分けられない。 */}
         {kind === "expense" && group.members.length > 1 && (
           <SplitField

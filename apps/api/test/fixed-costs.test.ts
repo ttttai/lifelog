@@ -10,10 +10,6 @@ import {
   type Group,
 } from "@lifelog/contract";
 import { beforeEach, expect, test, vi } from "vitest";
-import { createD1FixedCostRepository } from "../src/modules/account-book/infrastructure/d1-fixed-cost-repository";
-import { verifyGroupAccess } from "../src/shared/application/group-access";
-import { createD1MembershipLookup } from "../src/shared/infrastructure/d1-group-access";
-import { randomIdGenerator } from "../src/shared/infrastructure/random-id-generator";
 import { interruptBefore } from "./interrupt-before";
 import { send } from "./send";
 
@@ -72,7 +68,6 @@ const content = (change: object = {}) => ({
   name: "家賃",
   amount: 98_000,
   categoryId: home.id,
-  memberId: me,
   split: single(me),
   dayOfMonth: 27,
   ...change,
@@ -152,7 +147,6 @@ const rowCounts = async () => {
 
 const refusals = {
   categoryId: "このカテゴリは使えません。選び直してください",
-  memberId: "グループのメンバーを選んでください",
   split: "この分け方は使えません。選び直してください",
 };
 const expectRefused = async (
@@ -216,7 +210,6 @@ test("固定費を作成して、一覧と期間の明細の両方で読める",
         effectiveMonth: "2027-01",
         amount: 98_001,
         category,
-        memberId: me,
         split: half,
         shares,
         dayOfMonth: 31,
@@ -228,7 +221,7 @@ test("固定費を作成して、一覧と期間の明細の両方で読める",
     source: { type: "fixedCost", id: rent.id, name: "家賃" },
     kind: "expense",
     amount: 98_001,
-    memberId: me,
+    memberId: null,
     category,
     splitMethod: "half",
     shares,
@@ -251,8 +244,7 @@ test("同じ日の明細は、固定費、支出、収入の順に並ぶ", async
         amount: 1,
         date,
         categoryId: kind === "income" ? salary.id : home.id,
-        memberId: me,
-        split: kind === "income" ? undefined : single(me),
+        ...(kind === "income" ? { memberId: me } : { split: single(me) }),
         note,
       },
     });
@@ -332,7 +324,6 @@ test("変更のある月から変えると、その変更を入れ替える", as
       name: "新しい家賃",
       amount: 1000,
       categoryId: food.id,
-      memberId: PARTNER,
       split: {
         method: "custom",
         shares: [
@@ -355,7 +346,6 @@ test("変更のある月から変えると、その変更を入れ替える", as
       effectiveMonth: "2027-04",
       amount: 1000,
       category: { id: food.id, name: "食費", color: "green" },
-      memberId: PARTNER,
       split: { method: "custom", shares },
       shares,
       dayOfMonth: 1,
@@ -668,7 +658,6 @@ test("使えないカテゴリ、メンバー、分け方を断り、保存し�
     await refuse({ categoryId: id }, { categoryId: refusals.categoryId });
   }
   for (const memberId of [other.myMemberId, "none"]) {
-    await refuse({ memberId }, { memberId: refusals.memberId });
     await refuse({ split: single(memberId) }, { split: refusals.split });
     await refuse(
       { split: { method: "custom", shares: [{ memberId, amount: 1000 }] } },
@@ -699,45 +688,6 @@ test("相手がいなければ、一人だけを受け付ける", async () => {
   expect(await list()).toEqual([rent]);
 });
 
-// 払う人は、負担額を計算するときにも確かめるので、保存の条件は直接呼んで確かめる。
-test("保存の関数は、メンバーでない人が払う内容を断り、何も変えない", async () => {
-  const rent = await create();
-  const user = await env.DB.prepare(
-    "SELECT user_id FROM memberships WHERE id = ?",
-  )
-    .bind(me)
-    .first<{ user_id: string }>();
-  const access = await verifyGroupAccess(
-    { memberships: createD1MembershipLookup(env.DB) },
-    { userId: user?.user_id ?? "", groupId: group.id },
-  );
-  const repository = createD1FixedCostRepository(env.DB, {
-    ids: randomIdGenerator,
-  });
-  const revision = {
-    effectiveMonth: "2027-01",
-    amount: 1,
-    categoryId: home.id,
-    memberId: "none",
-    splitMethod: "single" as const,
-    shares: [{ memberId: me, amount: 1 }],
-    dayOfMonth: 1,
-  };
-
-  expect(
-    await repository.create(access, { name: "変更", revision }),
-  ).toBeUndefined();
-  expect(
-    await repository.update(access, rent.id, rent.version, {
-      name: "変更",
-      revision,
-      keepsCategory: true,
-    }),
-  ).toBeUndefined();
-  expect(await list()).toEqual([rent]);
-  expect(await rowCounts()).toEqual([1, 1, 1]);
-});
-
 test("非表示のカテゴリは、選んだ月の内容に付いていたときだけ保存できる", async () => {
   const other = await createCategory({ name: "その他", color: "slate" });
   let rent = await create();
@@ -754,8 +704,8 @@ test("非表示のカテゴリは、選んだ月の内容に付いていたと�
   expect(await list()).toEqual([rent]);
 
   // 3月の内容には付いているので、ほかの項目だけを理由にする。
-  await expectRefused(await put(rent, "2027-03", { memberId: "none" }), {
-    memberId: refusals.memberId,
+  await expectRefused(await put(rent, "2027-03", { split: single("none") }), {
+    split: refusals.split,
   });
   for (const month of ["2027-03", "2027-01"]) {
     rent = await saved(put(rent, month, { amount: 3 }));
@@ -809,7 +759,7 @@ test("ほかのグループの固定費は、読めず、変えられず、消�
       await send(path(url, groupId), {
         method: "PUT",
         cookie: USER2,
-        body: { ...body, memberId: own, split: single(own) },
+        body: { ...body, split: single(own) },
       }),
       await send(path(`${url}/end`, groupId), {
         method: "PUT",
@@ -963,7 +913,6 @@ test("DBの制約が、別グループの参照、正しくない値、同じ月
       effective_month: "2027-01",
       amount: 1000,
       category_id: home.id,
-      member_id: me,
       split_method: "single",
       day_of_month: 27,
       ...change,
@@ -1008,13 +957,11 @@ test("DBの制約が、別グループの参照、正しくない値、同じ月
   await rejects(
     revision,
     [
-      { member_id: other.myMemberId },
       { category_id: others.id },
       { category_id: salary.id },
       { fixed_cost_id: "none" },
       {
         group_id: other.id,
-        member_id: other.myMemberId,
         category_id: others.id,
       },
     ],

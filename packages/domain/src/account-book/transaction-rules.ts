@@ -15,17 +15,19 @@ type CommonDraft = {
   amount: number;
   date: LocalDate;
   categoryId: string;
-  /** 払った人か、受け取った人。 */
-  memberId: string;
   note: string | null;
 };
 
 export type ExpenseDraft = CommonDraft & { kind: "expense"; split: Split };
-export type IncomeDraft = CommonDraft & { kind: "income" };
+export type IncomeDraft = CommonDraft & {
+  kind: "income";
+  /** 受け取った人。 */
+  memberId: string;
+};
 export type TransactionDraft = ExpenseDraft | IncomeDraft;
 
-/** 支出にしかない項目も含む。 */
-export type TransactionField = keyof ExpenseDraft;
+/** 片方にしかない項目も含む。 */
+export type TransactionField = keyof ExpenseDraft | keyof IncomeDraft;
 
 export type AmountProblem = "not_integer" | "too_small" | "too_large";
 

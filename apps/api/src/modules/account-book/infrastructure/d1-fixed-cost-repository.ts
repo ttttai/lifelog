@@ -7,10 +7,7 @@ import type {
 import { and, asc, eq, exists, gte, type SQL, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { IdGenerator } from "../../../shared/application/id-generator";
-import {
-  memberInGroup,
-  selectableCategory,
-} from "../../../shared/infrastructure/group-references";
+import { selectableCategory } from "../../../shared/infrastructure/group-references";
 import { withDbErrorLog } from "../../../shared/infrastructure/log-db-error";
 import {
   categories,
@@ -89,7 +86,6 @@ export function createD1FixedCostRepository(
           fixedCostId: fixedCostRevisions.fixedCostId,
           effectiveMonth: fixedCostRevisions.effectiveMonth,
           amount: fixedCostRevisions.amount,
-          memberId: fixedCostRevisions.memberId,
           splitMethod: fixedCostRevisions.splitMethod,
           dayOfMonth: fixedCostRevisions.dayOfMonth,
           // batchの結果は列の名前で取り出すので、categoriesのidは選ばない。
@@ -158,7 +154,6 @@ export function createD1FixedCostRepository(
             amount: sql`${revision.amount}`.as("amount"),
             categoryId: sql`${revision.categoryId}`.as("category_id"),
             categoryKind: sql`'expense'`.as("category_kind"),
-            memberId: sql`${revision.memberId}`.as("member_id"),
             splitMethod: sql`${revision.splitMethod}`.as("split_method"),
             dayOfMonth: sql`${revision.dayOfMonth}`.as("day_of_month"),
           })
@@ -206,15 +201,12 @@ export function createD1FixedCostRepository(
               .from(sql`(SELECT 1)`)
               // 書き込みと同じ文に入れて、確認した後に変わらないようにする。
               .where(
-                and(
-                  exists(memberInGroup(orm, groupId, revision.memberId)),
-                  exists(
-                    selectableCategory(
-                      orm,
-                      groupId,
-                      "expense",
-                      revision.categoryId,
-                    ),
+                exists(
+                  selectableCategory(
+                    orm,
+                    groupId,
+                    "expense",
+                    revision.categoryId,
                   ),
                 ),
               ),
@@ -250,7 +242,6 @@ export function createD1FixedCostRepository(
         // 呼ぶ側がversionと一緒に確かめた結果を使う。
         const writable = and(
           sameVersion,
-          exists(memberInGroup(orm, groupId, revision.memberId)),
           keepsCategory
             ? undefined
             : exists(

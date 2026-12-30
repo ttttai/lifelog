@@ -35,20 +35,19 @@ export function shareProblem(
 
 /**
  * メンバー全員の負担額を、memberIdsの順に返す。合計は必ずamountと同じになる。
+ * 割り勘で余る1円は、誰が保存しても同じ結果になるように、最初の人の負担にする。
+ * memberIdsは参加した順で、最初はグループを作った人になる。
  * 決まりに合わない分け方ならundefined。amountは確かめた金額であること。
  */
 export function splitAmount({
   amount,
-  payerId,
   memberIds,
   split,
 }: {
   amount: number;
-  payerId: string;
   memberIds: string[];
   split: Split;
 }): Share[] | undefined {
-  if (!memberIds.includes(payerId)) return undefined;
   // 相手がいなければ、分けられない。
   if (memberIds.length === 1 && split.method !== "single") return undefined;
 
@@ -63,7 +62,7 @@ export function splitAmount({
     case "half": {
       const each = Math.floor(amount / memberIds.length);
       const rest = amount - each * memberIds.length;
-      return sharesBy((id) => (id === payerId ? each + rest : each));
+      return sharesBy((id) => (id === memberIds[0] ? each + rest : each));
     }
     case "custom": {
       if (shareProblem(amount, split.shares)) return undefined;

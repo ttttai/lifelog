@@ -1,13 +1,11 @@
 import type { Group, SplitMethod } from "@lifelog/contract";
 import { ChoiceField } from "../../components/choice-field";
 import { FieldError, invalidProps } from "../../components/form-row";
-import { MemberField } from "../../components/member-field";
 import type { TransactionInput } from "../../lib/add-draft";
 import { cn } from "../../lib/cn";
 import { selfFirst } from "../../lib/member-owner";
 import { formatYen } from "../../lib/yen";
 import {
-  bearerOf,
   changeShare,
   customShareTexts,
   plannedShares,
@@ -61,16 +59,6 @@ export function SplitField({
         readOnly={readOnly}
         onChange={(splitMethod) => onChange((v) => ({ ...v, splitMethod }))}
       />
-      {values.splitMethod === "single" && (
-        <MemberField
-          id={`${id}-bearer`}
-          label="負担する人"
-          group={group}
-          value={bearerOf(values)}
-          readOnly={readOnly}
-          onChange={(bearerId) => onChange((v) => ({ ...v, bearerId }))}
-        />
-      )}
       <div className="-mx-1 my-1 rounded-[10px] bg-surface px-[14px]">
         {isCustom ? (
           <CustomShares
@@ -84,7 +72,7 @@ export function SplitField({
             }
           />
         ) : (
-          <PlannedShares members={members} values={values} />
+          <PlannedShares group={group} values={values} />
         )}
       </div>
       {isCustom && (
@@ -100,19 +88,20 @@ export function SplitField({
 }
 
 function PlannedShares({
-  members,
+  group,
   values,
 }: {
-  members: Group["members"];
+  group: Group;
   values: TransactionInput;
 }) {
+  // 余る1円を負担する人がAPIと同じになるように、参加した順のまま渡す。
   const shares = plannedShares(
     values,
-    members.map(({ id }) => id),
+    group.members.map(({ id }) => id),
   );
   return (
     <dl>
-      {members.map(({ id, displayName }) => {
+      {selfFirst(group).map(({ id, displayName }) => {
         const share = shares?.find(({ memberId }) => memberId === id);
         return (
           <div key={id} className={rowClass}>

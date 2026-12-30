@@ -7,14 +7,14 @@ export type TransactionInput = {
   /** 入力欄の文字のまま。 */
   amount: string;
   date: string;
-  /** 払った人か、受け取った人。 */
+  /** 受け取った人。収入だけで使う。 */
   memberId: string;
   note: string;
   /** カテゴリは種類ごとに分かれるので、別々に覚える。 */
   categories: Partial<Record<TransactionKind, CategoryChoice | null>>;
   splitMethod: SplitMethod;
-  /** 「一人」で負担する人。選ぶまでは、払った人になる。 */
-  bearerId?: string;
+  /** 「一人」で負担する人。画面では選ばず、保存済みの記録ではその人のままにする。 */
+  bearerId: string;
   /** 「カスタム」で最後に入力した負担額。もう片方は、残りから決まる。 */
   customShare?: { memberId: string; amount: string };
 };

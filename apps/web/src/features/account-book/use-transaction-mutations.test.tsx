@@ -17,7 +17,7 @@ const draft: TransactionDraft = {
   amount: pay.amount,
   date: pay.date,
   categoryId: pay.categoryId,
-  memberId: pay.memberId,
+  memberId: "m1",
   note: null,
 };
 

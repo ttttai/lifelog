@@ -15,8 +15,6 @@ export type FixedCostContent = {
   /** 円の整数。 */
   amount: number;
   categoryId: string;
-  /** 払う人。 */
-  memberId: string;
   split: Split;
   dayOfMonth: number;
 };
@@ -37,10 +35,9 @@ export type FixedCostProblem =
   | "too_long"
   | "invalid_day"
   | "invalid_month"
-  // 次の5つは、保存するときに確かめる。
+  // 次の4つは、保存するときに確かめる。
   | "before_start"
   | "after_end"
-  | "not_member"
   | "category_unavailable"
   | "split_unavailable";
 

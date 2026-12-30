@@ -1,5 +1,7 @@
 # 家計簿 Implementation Plan
 
+> **後から変えたこと:** この計画を書いた後に、支出と固定費の「払った人」をなくし、二人それぞれの負担額だけを記録することにした。割り勘で余る1円は、グループを作った人の負担にする。「一人」では負担する人を選ばせず、記録した人の全額負担にする。今の仕様は[仕様書](../specs/2026-12-29-lifelog-mvp-design.md)にある。下の本文は、最初の計画のまま残している。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 二人の支出、収入、固定費を記録し、合算と、それぞれが実際に負担した額の両方を、カレンダーと家計簿の画面で見られる。

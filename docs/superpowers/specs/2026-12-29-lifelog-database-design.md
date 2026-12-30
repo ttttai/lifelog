@@ -2,7 +2,7 @@
 
 2026年12月29日
 
-テーブルは12個です。すべての記録をグループに属させ、支出は「払った人」と「負担額」を分けて持ちます。テーブルの項目と関係は[ER図](https://www.figma.com/design/Zlcz2wEHipsIpr4SM1T4Rh/?node-id=17-2)にあります。ER図には、予定のカテゴリ（`events`から`categories`への参照と、種類の`event`）と、`transactions`の作った日時（`created_at`）がまだありません。
+テーブルは12個です。すべての記録をグループに属させ、支出は、二人それぞれの「負担額」を持ちます。誰が払ったかは持ちません。テーブルの項目と関係は[ER図](https://www.figma.com/design/Zlcz2wEHipsIpr4SM1T4Rh/?node-id=17-2)にあります。ER図には、予定のカテゴリ（`events`から`categories`への参照と、種類の`event`）と、`transactions`の作った日時（`created_at`）がまだありません。支出と固定費の払った人（`member_id`）は、ER図には残っていますが、なくしました。
 
 制約を含むDDLの下書きは[2026-12-29-lifelog-schema-draft.sql](2026-12-29-lifelog-schema-draft.sql)にあります。
 
@@ -17,7 +17,7 @@
 | 予定 | `events` | 予定。繰り返しは決まりだけを1件で持つ。カテゴリは任意で、`category_id`で指す |
 | 予定 | `todos` | Todo。予定への紐づけは任意 |
 | 予定と家計簿 | `categories` | 予定、支出、収入のカテゴリ。種類（`kind`）で分け、名前、色、並び順、非表示にした日時を持つ |
-| 家計簿 | `transactions` | 1件の支出または収入。同じ日の中を作った順に並べるため、作った日時も持つ |
+| 家計簿 | `transactions` | 1件の支出または収入。受け取った人（`member_id`）は収入だけが持つ。同じ日の中を作った順に並べるため、作った日時も持つ |
 | 家計簿 | `transaction_shares` | その支出を、誰がいくら負担したか。保存したときのメンバー全員の分を、0円も含めて持つ |
 | 固定費 | `fixed_costs` | 「家賃」などの固定費そのもの。名前と最後の月を持つ。名前は履歴を持たず、変えるとすべての月に反映する |
 | 固定費 | `fixed_cost_revisions` | 金額や分け方が、何月からどう変わったか。最初の行の月が、始まる月になる |
@@ -27,17 +27,17 @@
 
 ## 記録の例
 
-### 5,000円の夕食をuser1が払い、割り勘にする
+### 5,000円の夕食を割り勘にする
 
 `transactions`に1件、`transaction_shares`に2件を保存します。
 
 | テーブル | 人 | 金額 |
 | --- | --- | --- |
-| `transactions` | user1（払った人） | 5,000円 |
+| `transactions` | なし | 5,000円 |
 | `transaction_shares` | user1 | 2,500円 |
 | `transaction_shares` | user2 | 2,500円 |
 
-「全体」は`transactions`を合計し、「user1」と「user2」は`transaction_shares`を合計します。払った人も残るので、後から精算額の表示を足せます。
+「全体」は`transactions`を合計し、「user1」と「user2」は`transaction_shares`を合計します。後で返してもらうお金は管理しないので、誰が払ったかは残しません。
 
 ### 家賃が4月から上がる
 

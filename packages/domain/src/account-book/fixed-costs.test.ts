@@ -18,7 +18,6 @@ const revision = (
   effectiveMonth,
   amount: 98_000,
   category: { id: "c1", name: "住居", color: "blue" },
-  memberId: "a",
   splitMethod: "half",
   shares: [
     { memberId: "a", amount: 49_000 },
@@ -49,7 +48,7 @@ test("固定費を、支出の明細と同じ形にする", () => {
       kind: "expense",
       date: "2027-01-27",
       amount: 98_000,
-      memberId: "a",
+      memberId: null,
       category: { id: "c1", name: "住居", color: "blue" },
       splitMethod: "half",
       shares: [
@@ -236,6 +235,32 @@ test("その月と同じ内容なら、後の変更や終わりがあっても�
   expect(changesRevisions(raised, contentOf("2027-04"))).toBe(true);
 });
 
+test("割り勘で余る1円の負担が前と違っても、金額が同じなら同じとみなす", () => {
+  // 前は、払った人が1円多く負担していた。
+  const before = cost({
+    revisions: [
+      revision("2027-01", {
+        amount: 98_001,
+        shares: [
+          { memberId: "a", amount: 49_000 },
+          { memberId: "b", amount: 49_001 },
+        ],
+      }),
+    ],
+  });
+  const next = (amount: number, a: number, b: number): RevisionContent => ({
+    ...contentOf("2027-05"),
+    amount,
+    shares: [
+      { memberId: "a", amount: a },
+      { memberId: "b", amount: b },
+    ],
+  });
+
+  expect(changesRevisions(before, next(98_001, 49_001, 49_000))).toBe(false);
+  expect(changesRevisions(before, next(98_002, 49_001, 49_001))).toBe(true);
+});
+
 test("相手が参加する前の内容は、参加した後に0円の負担が増えても同じとみなす", () => {
   const before = cost({
     revisions: [
@@ -261,11 +286,11 @@ test("相手が参加する前の内容は、参加した後に0円の負担が�
 test.each<[string, Partial<RevisionContent>]>([
   ["金額", { amount: 1 }],
   ["カテゴリ", { categoryId: "c2" }],
-  ["払う人", { memberId: "b" }],
   ["分け方", { splitMethod: "custom" }],
   [
     "負担額",
     {
+      splitMethod: "custom",
       shares: [
         { memberId: "a", amount: 48_000 },
         { memberId: "b", amount: 50_000 },

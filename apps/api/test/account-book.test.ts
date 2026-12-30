@@ -77,7 +77,6 @@ const expenseDraft = (change: object = {}) => ({
   amount: 5000,
   date: "2027-01-22",
   categoryId: food.id,
-  memberId: me,
   split: single(me),
   note: null,
   ...change,
@@ -279,7 +278,7 @@ test("支出と収入を作成して、期間の明細と1件の両方で読め�
       kind: "expense",
       date: "2027-01-22",
       amount: 5001,
-      memberId: me,
+      memberId: null,
       category: { id: food.id, name: "食費", color: "orange" },
       splitMethod: "half",
       shares,
@@ -388,7 +387,6 @@ test("更新するとversionが上がり、全部の項目と負担額が変わ�
     amount: 9000,
     date: "2027-02-03",
     categoryId: travel.id,
-    memberId: partner,
     split: {
       method: "custom",
       shares: [
@@ -519,34 +517,6 @@ test("メンバーを読んだ後に相手が参加しても、負担額の合�
   expect(res.status).toBe(201);
   const created = await res.json<Transaction>();
   expect(created.shares).toEqual([{ memberId: me, amount: 5000 }]);
-});
-
-// 払う人は、負担額を計算するときにも確かめるので、保存の条件は直接呼んで確かめる。
-test("保存の関数は、メンバーでない人が払う更新を断り、負担額も変えない", async () => {
-  const partner = await joinPartner();
-  const created = await create(expenseDraft());
-
-  const updated = await repository().update(
-    await accessOfMe(),
-    created.id,
-    created.version,
-    {
-      kind: "expense",
-      amount: 1000,
-      date: created.date,
-      categoryId: created.categoryId,
-      memberId: "none",
-      split: { method: "half" },
-      note: null,
-    },
-    [
-      { memberId: me, amount: 500 },
-      { memberId: partner, amount: 500 },
-    ],
-  );
-
-  expect(updated).toBeUndefined();
-  expect(await (await read(created.id)).json()).toEqual(created);
 });
 
 test("メンバーと負担額は、番号や追加の順ではなく、参加した順に並ぶ", async () => {
@@ -704,12 +674,12 @@ test("非表示のカテゴリは、もともと付いている記録でだけ�
   expect(await (await read(other.id)).json()).toEqual(other);
   // 付いたままのカテゴリは、ほかの項目が正しくなくても理由にしない。
   await expectRefused(
-    await put(created, { version: 2, memberId: "none" }),
-    memberRefused,
+    await put(created, { version: 2, split: single("none") }),
+    splitRefused,
   );
 });
 
-test("ほかのグループのメンバーは、払う人にも負担する人にもできない", async () => {
+test("ほかのグループのメンバーは、負担する人にも受け取った人にもできない", async () => {
   await joinPartner();
   const created = await create(expenseDraft());
   const income = await create(incomeDraft());
@@ -723,11 +693,6 @@ test("ほかのグループのメンバーは、払う人にも負担する人�
         "INSERT OR IGNORE INTO memberships(id, group_id, user_id, display_name, color, created_at) VALUES('other-member', 'other', 'partner', 'a', 'blue', '2027-01-01T00:00:00.000Z')",
       ),
     ]);
-    await expectRefused(await post(expenseDraft({ memberId })), memberRefused);
-    await expectRefused(
-      await put(created, { memberId, amount: 1000, split: { method: "half" } }),
-      memberRefused,
-    );
     await expectRefused(await post(incomeDraft({ memberId })), memberRefused);
     await expectRefused(await put(income, { memberId }), memberRefused);
     for (const split of [
@@ -876,7 +841,7 @@ test("DBの制約が、別グループのメンバーとカテゴリ、負の負
       id: "t1",
       group_id: group.id,
       kind: "expense",
-      member_id: me,
+      member_id: null,
       category_id: food.id,
       amount: 1000,
       date: "2027-01-22",
@@ -898,7 +863,9 @@ test("DBの制約が、別グループのメンバーとカテゴリ、負の負
     { kind: "event" },
     { split_method: "none" },
     { split_method: null },
-    { kind: "income", category_id: salary.id },
+    { member_id: me },
+    { kind: "income", category_id: salary.id, member_id: me },
+    { kind: "income", category_id: salary.id, split_method: null },
   ];
   for (const change of wrongValues) {
     await expect(transaction(change)).rejects.toThrow(
@@ -906,7 +873,12 @@ test("DBの制約が、別グループのメンバーとカテゴリ、負の負
     );
   }
   const wrongReferences: Row[] = [
-    { member_id: other.myMemberId },
+    {
+      kind: "income",
+      category_id: salary.id,
+      split_method: null,
+      member_id: other.myMemberId,
+    },
     { category_id: others.id },
     { category_id: salary.id },
     { group_id: "none" },

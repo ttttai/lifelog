@@ -38,7 +38,7 @@ MVPを8つの親issueに分け、上から順に作ります。1から7までで
 | `events` | 予定。担当メンバーが空なら全員の予定。繰り返しの決まりも持つ |
 | `todos` | Todo。締切、担当者、紐づく予定は空でもよい |
 | `categories` | 予定、支出、収入のカテゴリ |
-| `transactions` | 支出と収入。払った人か受け取った人を持つ |
+| `transactions` | 支出と収入。収入は受け取った人を持つ |
 | `transaction_shares` | 支出ごとの、メンバー別の負担額 |
 | `fixed_costs`、`fixed_cost_revisions`、`fixed_cost_shares` | 固定費と、何月からいくらかの履歴、メンバー別の負担額。過去の月の金額を変えないために分ける |
 

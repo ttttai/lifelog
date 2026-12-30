@@ -10,6 +10,6 @@ export function sharesOf(
   memberIds: string[],
 ): Share[] | undefined {
   if (draft.kind === "income") return [];
-  const { amount, memberId: payerId, split } = draft;
-  return splitAmount({ amount, payerId, memberIds, split });
+  const { amount, split } = draft;
+  return splitAmount({ amount, memberIds, split });
 }

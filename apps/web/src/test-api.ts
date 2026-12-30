@@ -125,12 +125,11 @@ const sampleRecord = {
   date: "2027-01-12",
   categoryId: "c1",
   category: { name: "カテゴリ", color: "green" },
-  memberId: "m1",
   note: null,
   version: 1,
 } as const;
 
-/** 自分が払い、自分だけが負担する支出。 */
+/** 自分だけが負担する支出。 */
 export const sampleExpense = (
   expense: Partial<Extract<Transaction, { kind: "expense" }>> = {},
 ): Transaction => ({
@@ -148,6 +147,7 @@ export const sampleIncome = (
   ...sampleRecord,
   id: "i1",
   kind: "income",
+  memberId: "m1",
   shares: [],
   ...income,
 });

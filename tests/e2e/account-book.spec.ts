@@ -101,17 +101,14 @@ test("3つの分け方の支出を保存し、編集画面で同じ内容にな�
   await expect(field(page, "金額")).toHaveValue("5,001");
   await expect(field(page, "日付")).toHaveValue(inYear("03-11"));
   await expect(button(page, "カテゴリ: 食費")).toBeVisible();
-  await expect(choice(page, "払った人", "たろう")).toBeChecked();
   await expect(choice(page, "負担の分け方", "一人")).toBeChecked();
   await expect(field(page, "メモ")).toHaveValue("記念日");
 
-  await choice(page, "払った人", "はなこ").check();
   await choice(page, "負担の分け方", "割り勘").check();
-  await expect(share(page, "たろう")).toHaveText("￥2,500");
+  await expect(share(page, "たろう")).toHaveText("￥2,501");
   await saveAndReopen(page);
-  await expect(choice(page, "払った人", "はなこ")).toBeChecked();
   await expect(choice(page, "負担の分け方", "割り勘")).toBeChecked();
-  await expect(share(page, "はなこ")).toHaveText("￥2,501");
+  await expect(share(page, "はなこ")).toHaveText("￥2,500");
 
   await choice(page, "負担の分け方", "カスタム").check();
   await field(page, "はなこの負担").fill("２０００円");
@@ -121,6 +118,12 @@ test("3つの分け方の支出を保存し、編集画面で同じ内容にな�
   await expect(choice(page, "負担の分け方", "カスタム")).toBeChecked();
   await expect(field(page, "たろうの負担")).toHaveValue("3,001");
   await expect(field(page, "はなこの負担")).toHaveValue("2,000");
+
+  // 相手の分だけを記録する。
+  await field(page, "たろうの負担").fill("0");
+  await saveAndReopen(page);
+  await expect(field(page, "たろうの負担")).toHaveValue("0");
+  await expect(field(page, "はなこの負担")).toHaveValue("5,001");
 
   await button(page, "支出を削除").click();
   await button(page, "削除する").click();
