@@ -1,4 +1,4 @@
-import { type ParsedName, parseName } from "./parse-name";
+import { type ParsedName, parseName } from "../text/parse-text";
 
 export const GROUP_NAME_MAX_LENGTH = 30;
 

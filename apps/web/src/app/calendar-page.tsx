@@ -1,4 +1,4 @@
-import { type Group, isEventDate, toYearMonth } from "@lifelog/contract";
+import { type Group, isCalendarDate, toYearMonth } from "@lifelog/contract";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LoadErrorNotice } from "../components/load-error";
 import { buttonVariants } from "../components/ui/button";
@@ -68,7 +68,7 @@ export function CalendarPage({ group }: { group: Group }) {
           onClose={daySheet.close}
           footer={
             // 端の月の表には、予定に使えない日付も出る。
-            isEventDate(search.day) && (
+            isCalendarDate(search.day) && (
               <Link
                 to="/events/new"
                 search={{ day: search.day }}

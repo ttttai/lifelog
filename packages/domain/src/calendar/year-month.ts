@@ -1,6 +1,6 @@
 import { type LocalDate, YEAR_MONTH, type YearMonth } from "./month-grid";
 
-/** カレンダーで表示できる最初と最後の日。予定も、この範囲の日付だけにする。 */
+/** カレンダーで表示できる最初と最後の日。予定とTodoも、この範囲の日付だけにする。 */
 export const FIRST_DATE: LocalDate = "2000-01-01";
 export const LAST_DATE: LocalDate = "2099-12-31";
 

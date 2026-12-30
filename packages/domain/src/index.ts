@@ -1,6 +1,12 @@
 export { addDays, daysBetween } from "./calendar/days";
 export { holidayName } from "./calendar/holidays";
 export {
+  CALENDAR_RANGE_MAX_DAYS,
+  isCalendarDate,
+  isCalendarRange,
+  isLocalDate,
+} from "./calendar/local-date";
+export {
   type LocalDate,
   monthGrid,
   type YearMonth,
@@ -23,14 +29,10 @@ export {
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_MAX_DAYS,
   EVENT_NOTE_MAX_LENGTH,
-  EVENT_RANGE_MAX_DAYS,
   EVENT_TITLE_MAX_LENGTH,
   type EventDraft,
   type EventError,
   type EventProblem,
-  isEventDate,
-  isEventRange,
-  isLocalDate,
   RECURRENCES,
   type Recurrence,
 } from "./events/event-rules";
@@ -52,4 +54,13 @@ export {
   type MemberColor,
   memberColor,
 } from "./groups/member-color";
-export type { ParsedName } from "./groups/parse-name";
+export type { ParsedName } from "./text/parse-text";
+export {
+  checkTodo,
+  isOverdue,
+  TODO_NOTE_MAX_LENGTH,
+  TODO_TITLE_MAX_LENGTH,
+  type TodoDraft,
+  type TodoError,
+  type TodoProblem,
+} from "./todos/todo-rules";

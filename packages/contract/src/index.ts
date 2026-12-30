@@ -3,6 +3,7 @@ export {
   addDays,
   addMonths,
   checkEvent,
+  checkTodo,
   dayOfWeek,
   daysBetween,
   type EventDraft,
@@ -10,8 +11,9 @@ export {
   holidayName,
   hourInJapan,
   INVITATION_TTL_DAYS,
-  isEventDate,
+  isCalendarDate,
   isLocalDate,
+  isOverdue,
   LAST_DATE,
   type LocalDate,
   MAX_GROUP_MEMBERS,
@@ -20,6 +22,9 @@ export {
   occurrencesBetween,
   parseYearMonth,
   type Recurrence,
+  type TodoDraft,
+  type TodoError,
+  type TodoProblem,
   todayInJapan,
   toYearMonth,
   type YearMonth,
@@ -38,13 +43,13 @@ export {
   type MeResponse,
   meResponseSchema,
 } from "./auth";
+export { dateRangeQuerySchema } from "./date-range";
 export {
   type Event,
   type EventsResponse,
   eventDraftSchema,
   eventProblemMessage,
   eventSchema,
-  eventsQuerySchema,
   eventsResponseSchema,
   updateEventRequestSchema,
 } from "./events";
@@ -64,3 +69,15 @@ export {
   previewInvitationRequestSchema,
   previewInvitationResponseSchema,
 } from "./invitations";
+export {
+  type CompletedTodosResponse,
+  completedTodosResponseSchema,
+  type Todo,
+  type TodosResponse,
+  todoCompletionSchema,
+  todoDraftSchema,
+  todoProblemMessage,
+  todoSchema,
+  todosResponseSchema,
+  updateTodoRequestSchema,
+} from "./todos";

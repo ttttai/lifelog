@@ -8,3 +8,15 @@ export function parseName(input: string, maxLength: number): ParsedName {
   if ([...value].length > maxLength) return { ok: false, reason: "too_long" };
   return { ok: true, value };
 }
+
+/** 空ならnullにする。 */
+export function parseOptionalText(
+  input: string | null,
+  maxLength: number,
+): { ok: true; value: string | null } | { ok: false; reason: "too_long" } {
+  const parsed = parseName(input ?? "", maxLength);
+  if (parsed.ok) return parsed;
+  return parsed.reason === "empty"
+    ? { ok: true, value: null }
+    : { ok: false, reason: parsed.reason };
+}

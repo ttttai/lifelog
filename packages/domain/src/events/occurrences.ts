@@ -1,6 +1,7 @@
 import { addDays, daysBetween } from "../calendar/days";
+import { isLocalDate } from "../calendar/local-date";
 import type { LocalDate } from "../calendar/month-grid";
-import { type EventDraft, isLocalDate, type Recurrence } from "./event-rules";
+import type { EventDraft, Recurrence } from "./event-rules";
 
 export type Occurrence = { startDate: LocalDate; endDate: LocalDate };
 
