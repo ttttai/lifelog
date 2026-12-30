@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { logIn } from "./login";
+import { ensureGroup, logIn } from "./login";
 
 const screens = [
   // ログインした人にだけ出るもので確かめる。
@@ -11,7 +11,8 @@ for (const { path, role, name } of screens) {
   test(`${path} を直接開いて再読み込みしても画面が出る`, async ({ page }) => {
     await page.goto(path);
     await logIn(page);
-    await page.reload();
+    // 作成済みにしてから読み直す。
+    await ensureGroup(page);
     await expect(page.getByRole(role, { name })).toBeVisible();
   });
 }

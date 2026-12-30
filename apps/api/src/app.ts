@@ -6,26 +6,40 @@ import {
 import { readLocalLoginEmail } from "./modules/auth/presentation/local-login-cookie";
 import { localLoginRoutes } from "./modules/auth/presentation/local-login-routes";
 import { meRoutes } from "./modules/auth/presentation/me-routes";
+import { findMyGroup } from "./modules/groups/application/get-group";
+import type { GroupRepository } from "./modules/groups/application/group-repository";
+import { groupRoutes } from "./modules/groups/presentation/group-routes";
 import type { DatabasePing } from "./modules/health/application/check-health";
 import { healthRoutes } from "./modules/health/presentation/routes";
+import type { MembershipLookup } from "./shared/application/group-access";
 import {
   errorResponse,
   handleError,
 } from "./shared/presentation/error-response";
+import { requireGroupAccess } from "./shared/presentation/require-group-access";
 import { requireUser } from "./shared/presentation/require-user";
 
 export function createApp(deps: {
   database: DatabasePing;
   users: UserRepository;
+  memberships: MembershipLookup;
+  groups: GroupRepository;
   localLoginEnabled: boolean;
 }) {
   const signedIn = requireUser((c) =>
     identifyUser(deps.users, readLocalLoginEmail(c, deps.localLoginEnabled)),
   );
-  return new Hono()
-    .route("/api/health", healthRoutes(deps))
-    .route("/api/local-login", localLoginRoutes(deps))
-    .route("/api/me", meRoutes({ requireUser: signedIn }))
-    .onError(handleError)
-    .notFound((c) => errorResponse(c, "not_found"));
+  const findGroup = (userId: string) => findMyGroup(deps, userId);
+  return (
+    new Hono()
+      // グループ配下の確認はここだけでかける。下に足すルートも必ず通る。
+      .use("/api/groups/*", signedIn)
+      .use("/api/groups/:groupId/*", requireGroupAccess(deps))
+      .route("/api/health", healthRoutes(deps))
+      .route("/api/local-login", localLoginRoutes(deps))
+      .route("/api/me", meRoutes({ requireUser: signedIn, findGroup }))
+      .route("/api/groups", groupRoutes(deps))
+      .onError(handleError)
+      .notFound((c) => errorResponse(c, "not_found"))
+  );
 }

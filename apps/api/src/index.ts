@@ -1,6 +1,8 @@
 import { createApp } from "./app";
 import { createD1UserRepository } from "./modules/auth/infrastructure/d1-user-repository";
+import { createD1GroupRepository } from "./modules/groups/infrastructure/d1-group-repository";
 import { createD1DatabasePing } from "./modules/health/infrastructure/d1-database-ping";
+import { createD1MembershipLookup } from "./shared/infrastructure/d1-group-access";
 import { randomIdGenerator } from "./shared/infrastructure/random-id-generator";
 import { systemClock } from "./shared/infrastructure/system-clock";
 
@@ -13,6 +15,11 @@ export default {
     const app = createApp({
       database: createD1DatabasePing(env.DB),
       users: createD1UserRepository(env.DB, {
+        clock: systemClock,
+        ids: randomIdGenerator,
+      }),
+      memberships: createD1MembershipLookup(env.DB),
+      groups: createD1GroupRepository(env.DB, {
         clock: systemClock,
         ids: randomIdGenerator,
       }),

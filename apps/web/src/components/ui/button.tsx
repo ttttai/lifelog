@@ -3,12 +3,13 @@ import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
 
 const buttonVariants = cva(
-  "inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center rounded-xl px-4 py-2 font-bold outline-offset-2 disabled:cursor-default disabled:opacity-50",
+  "inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center rounded-xl px-4 py-2 font-bold outline-offset-2 disabled:cursor-default disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50",
   {
     variants: {
       variant: {
         default: "bg-ink text-white",
         outline: "border border-line bg-white text-ink",
+        text: "text-sm font-normal text-sub",
       },
     },
     defaultVariants: { variant: "default" },
