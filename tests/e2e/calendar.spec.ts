@@ -624,9 +624,11 @@ test.describe("Todo", () => {
         );
     const rowsBefore = await rows();
     const sent: boolean[] = [];
+    // 押すのに時間がかかっても、押し終わるまでは最初の保存を終わらせない。
+    const pressed = Promise.withResolvers<void>();
     await page.route("**/completion", async (route) => {
       sent.push(route.request().postDataJSON().completed);
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await pressed.promise;
       await route.continue();
     });
     const saved = page.waitForResponse(
@@ -636,6 +638,7 @@ test.describe("Todo", () => {
 
     await expect(box).toBeChecked();
     expect(await rows()).toEqual(rowsBefore);
+    pressed.resolve();
     await saved;
     // 途中の分は送らない。
     expect(sent).toEqual([true, true]);
