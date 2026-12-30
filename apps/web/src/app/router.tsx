@@ -13,7 +13,12 @@ import {
   validateEditFixedCostSearch,
 } from "./account-book-search";
 import { AppShell } from "./app-shell";
-import { AssetKindDetail, Assets } from "./asset-routes";
+import {
+  AssetKindDetail,
+  AssetRecordForm,
+  Assets,
+  EditAssetAccount,
+} from "./asset-routes";
 import { validateAssetSearch } from "./asset-search";
 import {
   type CalendarSearch,
@@ -149,6 +154,18 @@ const assetKindRoute = createRoute({
   component: AssetKindDetail,
   staticData: subPage,
 });
+const assetRecordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/assets/records/$month",
+  component: AssetRecordForm,
+  staticData: subPage,
+});
+const editAssetAccountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/assets/accounts/$accountId",
+  component: EditAssetAccount,
+  staticData: subPage,
+});
 const invitePartnerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/invite-partner",
@@ -227,6 +244,8 @@ export function createAppRouter() {
       editFixedCostRoute,
       assetsRoute,
       assetKindRoute,
+      assetRecordRoute,
+      editAssetAccountRoute,
       invitePartnerRoute,
       invitationRoute,
       settingsRoute.addChildren([

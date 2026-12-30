@@ -1,7 +1,7 @@
 import type { TransactionKind } from "@lifelog/contract";
 import { TextField } from "../../components/text-field";
 import { cn } from "../../lib/cn";
-import { useYenInput } from "./use-yen-input";
+import { useYenInput } from "../../lib/use-yen-input";
 
 // 標準の大きさでは30px。文字を大きくしても8桁が収まるように、画面の幅で抑える。
 // 記号と数字がずれないように、高さと余白は文字の大きさに合わせる。

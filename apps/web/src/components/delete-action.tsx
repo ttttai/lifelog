@@ -9,6 +9,8 @@ type Props = {
   name: string;
   /** 削除すると何が起きるか。 */
   description?: string;
+  /** ほかの保存と重ならないように、押せなくする。 */
+  disabled?: boolean;
   /** 削除している間と、削除してから画面を離れるまでの間。 */
   pending: boolean;
   failed: boolean;
@@ -23,6 +25,7 @@ export function DeleteAction({
   label,
   name,
   description,
+  disabled,
   pending,
   failed,
   onDelete,
@@ -39,8 +42,9 @@ export function DeleteAction({
       <button
         ref={button}
         type="button"
+        disabled={disabled}
         onClick={() => setConfirming({ description })}
-        className="min-h-11 cursor-pointer px-4 text-sm font-medium text-danger"
+        className="min-h-11 cursor-pointer disabled:cursor-default disabled:opacity-50 px-4 text-sm font-medium text-danger"
       >
         {label}
       </button>

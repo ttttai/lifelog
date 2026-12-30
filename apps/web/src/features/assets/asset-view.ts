@@ -8,7 +8,7 @@ import {
   assetTotal,
   type YearMonth,
 } from "@lifelog/contract";
-import { shortMonthLabel } from "../../lib/date-label";
+import { monthEndLabel } from "../../lib/date-label";
 import { formatSignedYen } from "../../lib/yen";
 
 /** グラフの期間。省略すると1年。 */
@@ -99,7 +99,7 @@ export function assetView(
         since:
           previous.month === addMonths(target, -1)
             ? "前月"
-            : `${shortMonthLabel(previous.month, target)}末`,
+            : monthEndLabel(previous.month, target),
         amount: total - assetTotal(previous, accounts),
       };
     },

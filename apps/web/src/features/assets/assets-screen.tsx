@@ -1,19 +1,25 @@
 import {
   ASSET_KINDS,
+  type AssetAccount,
   type AssetKind,
   type AssetsResponse,
   type Group,
+  type LocalDate,
+  monthToRecord,
+  toYearMonth,
+  type YearMonth,
 } from "@lifelog/contract";
 import { Link } from "@tanstack/react-router";
 import { Chevron } from "../../components/chevron";
 import { MemberSwitch } from "../../components/member-switch";
-import { BackLink } from "../../components/sub-header";
+import { BackLink, headerActionClass } from "../../components/sub-header";
+import { buttonVariants } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
-import { monthLabel } from "../../lib/date-label";
+import { monthEndLabel, monthLabel } from "../../lib/date-label";
 import { shareLabel } from "../../lib/share-label";
 import { formatYen } from "../../lib/yen";
 import { AssetChart } from "./asset-chart";
-import { assetKinds, kindColor } from "./asset-kinds";
+import { accountOwner, assetKinds, kindColor } from "./asset-kinds";
 import { AssetSummary } from "./asset-summary";
 import { type AssetSearch, type AssetView, assetView } from "./asset-view";
 import { AssetsPage } from "./assets-page";
@@ -24,6 +30,7 @@ type Props = {
   /** 省略すると全体。 */
   member?: string;
   search: AssetSearch;
+  today: LocalDate;
   onMemberChange: (member: string | undefined) => void;
   onSearchChange: (change: AssetSearch) => void;
 };
@@ -34,9 +41,53 @@ export function AssetsScreen(props: Props) {
       group={props.group}
       title="資産"
       leading={<BackLink to="/account-book" />}
+      action={(data) => <EditRecordLink data={data} {...props} />}
     >
       {(data) => <Assets data={data} {...props} />}
     </AssetsPage>
+  );
+}
+
+/** 選んでいる月の記録を直す。まだなければ、後から入れる。 */
+function EditRecordLink({
+  data,
+  member,
+  search,
+}: Props & { data: AssetsResponse }) {
+  const view = assetView(data, { ...search, member });
+  if (!view) return null;
+  return (
+    <Link
+      to="/assets/records/$month"
+      params={{ month: view.month }}
+      className={headerActionClass}
+    >
+      {view.isRecorded ? "記録を直す" : "記録する"}
+    </Link>
+  );
+}
+
+/** 次に記録する月があれば、そのボタンを出す。 */
+function RecordLink({
+  data,
+  today,
+}: {
+  data: AssetsResponse;
+  today: LocalDate;
+}) {
+  const month: YearMonth | undefined = monthToRecord(
+    today,
+    data.records.map(({ month }) => month),
+  );
+  if (!month) return null;
+  return (
+    <Link
+      to="/assets/records/$month"
+      params={{ month }}
+      className={buttonVariants()}
+    >
+      {monthEndLabel(month, toYearMonth(today))}の資産を記録
+    </Link>
   );
 }
 
@@ -45,6 +96,7 @@ function Assets({
   group,
   member,
   search,
+  today,
   onMemberChange,
   onSearchChange,
 }: Props & { data: AssetsResponse }) {
@@ -55,6 +107,10 @@ function Assets({
         <p className="text-center text-sm text-balance text-sub">
           月末に口座の金額を記録すると、資産の推移が見られます
         </p>
+        <RecordLink data={data} today={today} />
+        {data.accounts.length > 0 && (
+          <AccountLinks accounts={data.accounts} group={group} />
+        )}
       </div>
     );
   }
@@ -91,7 +147,42 @@ function Assets({
         onChange={(asOf) => onSearchChange({ ...search, asOf })}
       />
       <KindList view={view} />
+      <div className="pt-7">
+        <RecordLink data={data} today={today} />
+      </div>
     </>
+  );
+}
+
+/** 記録がないと種類ごとの画面に進めないので、ここから口座を直したり消したりする。 */
+function AccountLinks({
+  accounts,
+  group,
+}: {
+  accounts: AssetAccount[];
+  group: Group;
+}) {
+  return (
+    <ul
+      aria-label="口座"
+      className="w-full divide-y divide-line border-y border-line"
+    >
+      {accounts.map((account) => (
+        <li key={account.id}>
+          <Link
+            to="/assets/accounts/$accountId"
+            params={{ accountId: account.id }}
+            className="flex min-h-[46px] items-center gap-2 rounded-lg px-1 py-2 text-sm/5 focus-visible:outline-2 focus-visible:outline-link"
+          >
+            <span className="min-w-0 flex-1 wrap-anywhere">{account.name}</span>{" "}
+            <span className="text-xs text-sub">
+              {accountOwner(account, group)}
+            </span>
+            <Chevron />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

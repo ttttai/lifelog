@@ -3,6 +3,7 @@ import { ChoiceField } from "../../components/choice-field";
 import { FieldError, invalidProps } from "../../components/form-row";
 import { cn } from "../../lib/cn";
 import { selfFirst } from "../../lib/member-owner";
+import { useYenInput } from "../../lib/use-yen-input";
 import { formatYen } from "../../lib/yen";
 import {
   customShareTexts,
@@ -10,7 +11,6 @@ import {
   type SplitInput,
   typedShare,
 } from "./split-values";
-import { useYenInput } from "./use-yen-input";
 
 export const SPLIT_OPTIONS: { value: SplitMethod; label: string }[] = [
   { value: "single", label: "一人" },

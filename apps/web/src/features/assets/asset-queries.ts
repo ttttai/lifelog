@@ -1,9 +1,9 @@
-import { assetsResponseSchema } from "@lifelog/contract";
-import { queryOptions } from "@tanstack/react-query";
+import { type AssetsResponse, assetsResponseSchema } from "@lifelog/contract";
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { isNotFound, requestJson } from "../../lib/api-client";
 import { checkGroup } from "../../lib/query-client";
 
-export const assetsKey = (groupId: string) => ["assets", groupId];
+const assetsKey = (groupId: string) => ["assets", groupId];
 
 /** すべての口座と、月ごとの金額。 */
 export const assetsQuery = (groupId: string) =>
@@ -24,3 +24,19 @@ export const assetsQuery = (groupId: string) =>
       }
     },
   });
+
+/** 読み込み済みの資産を、保存できた内容にそろえる。 */
+export async function updateAssets(
+  client: QueryClient,
+  groupId: string,
+  update: (current: AssetsResponse) => AssetsResponse,
+) {
+  const queryKey = assetsKey(groupId);
+  // 保存する前に始まった読み込みに、古い内容で上書きされないようにする。
+  await client.cancelQueries({ queryKey });
+  client.setQueryData<AssetsResponse>(queryKey, (data) => data && update(data));
+}
+
+/** 失敗と伝わっても、サーバーでは済んでいることがあるので、いつも読み直す。 */
+export const reloadAssets = (client: QueryClient, groupId: string) =>
+  void client.invalidateQueries({ queryKey: assetsKey(groupId) });

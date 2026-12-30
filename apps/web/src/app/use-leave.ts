@@ -23,7 +23,12 @@ export function useLeaveLabel(home: "/" | "/account-book") {
  * 家計簿は、固定費を開く。viewを渡すと、そのときのカレンダーはその内容になる。日付を渡すと、その月になる。
  */
 export function useLeave(
-  home: "/" | "/todos" | "/account-book" | "/settings/categories" = "/",
+  home:
+    | "/"
+    | "/todos"
+    | "/account-book"
+    | "/assets"
+    | "/settings/categories" = "/",
   view?: CalendarView,
 ) {
   const router = useRouter();

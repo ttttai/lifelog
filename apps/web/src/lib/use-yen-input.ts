@@ -1,5 +1,5 @@
 import { type ChangeEvent, type CompositionEvent, useRef } from "react";
-import { formatTypedYen } from "../../lib/yen";
+import { formatTypedYen } from "./yen";
 
 // 打つたびに値を書き換えるので、ブラウザの取り消しとやり直しは別の金額を作る。
 // ReactのonBeforeInputには届かないので、要素に直接付ける。
