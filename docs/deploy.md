@@ -33,7 +33,7 @@ LifeLogをCloudflareに公開し、動かし続けるための手順です。仕
 
 ### 2. トークン
 
-作った値は一度しか表示されません。表示されている間に、[5. MacのKeychain](#5-macのkeychain)の手順で登録します。
+作った値は一度しか表示されません。表示されている間に、[4. MacのKeychain](#4-macのkeychain)の手順で登録します。
 
 **状態ファイル用のR2のキー**
 
@@ -67,17 +67,7 @@ LifeLogをCloudflareに公開し、動かし続けるための手順です。仕
 
 Workers Buildsが自動で作るトークンは使いません。D1の権限がなく、状態ファイルとバックアップを読めるR2の権限が付くためです。
 
-### 3. Googleのログイン
-
-1. [Google Cloudの管理画面](https://console.cloud.google.com/)で、新しいプロジェクトを作ります。
-2. **APIs & Services > Credentials > Configure Consent Screen > Get started** を開き、アプリ名と連絡先を入れ、Audienceは **External** を選びます。
-3. **Create OAuth client** を押し、種類は **Web application** を選んで、次の値を入れます。
-   - Authorized JavaScript origins: `https://<チーム名>.cloudflareaccess.com`
-   - Authorized redirect URIs: `https://<チーム名>.cloudflareaccess.com/cdn-cgi/access/callback`
-4. **OAuth Client ID** と **Client secret** を使います。
-5. **Audience** の画面で **Publish app** を押します。テスト中のままだと、Googleに登録したテスト用の利用者しかログインできません。公開しても、LifeLogを開けるのはAccessで許可した3つのアカウントだけです。
-
-### 4. Terraform
+### 3. Terraform
 
 Terraform 1.11以上を入れます。
 
@@ -85,9 +75,9 @@ Terraform 1.11以上を入れます。
 brew install hashicorp/tap/terraform
 ```
 
-### 5. MacのKeychain
+### 4. MacのKeychain
 
-次のコマンドを、名前を変えて8回動かします。値は、動かした後に聞かれたら貼り付けます。コマンドには値を書きません。`-w` は最後に置きます。
+次のコマンドを、名前を変えて5回動かします。値は、動かした後に聞かれたら貼り付けます。コマンドには値を書きません。`-w` は最後に置きます。
 
 ```sh
 security add-generic-password -U -s lifelog-terraform -a <名前> -w
@@ -100,11 +90,8 @@ security add-generic-password -U -s lifelog-terraform -a <名前> -w
 | `state-key-secret` | R2のSecret Access Key |
 | `account-id` | CloudflareのアカウントID。**Workers & Pages** の画面にある |
 | `team-name` | Zero Trustのチーム名。`.cloudflareaccess.com` は付けない |
-| `allowed-emails` | 許可する3つのメールアドレス。コンマで区切る |
-| `google-client-id` | GoogleのOAuth Client ID |
-| `google-client-secret` | GoogleのClient secret |
 
-### 6. 最初の適用
+### 5. 最初の適用
 
 `main` の最新のコミットで行います。
 
@@ -141,6 +128,27 @@ security add-generic-password -U -s lifelog-terraform -a <名前> -w
    scripts/terraform.sh output -raw database_id
    ```
 
+### 6. ログインの値
+
+Terraformが作るのは箱だけなので、値は管理画面で入れます。入れるまでは、だれもログインできません。
+
+**Googleのログイン**
+
+1. [Google Cloudの管理画面](https://console.cloud.google.com/)で、新しいプロジェクトを作ります。
+2. **APIs & Services > Credentials > Configure Consent Screen > Get started** を開き、アプリ名と連絡先を入れ、Audienceは **External** を選びます。
+3. **Create OAuth client** を押し、種類は **Web application** を選んで、次の値を入れます。
+   - Authorized JavaScript origins: `https://<チーム名>.cloudflareaccess.com`
+   - Authorized redirect URIs: `https://<チーム名>.cloudflareaccess.com/cdn-cgi/access/callback`
+4. **Client ID** と **Client secret** を、Cloudflareに直接貼り付けます。**Zero Trust > Integrations > Identity providers** で「Google」を編集し、**App ID** にClient ID、**Client secret** に同じ名前の値を入れて保存します。
+5. **Audience** の画面で **Publish app** を押します。テスト中のままだと、Googleに登録したテスト用の利用者しかログインできません。公開しても、LifeLogを開けるのはAccessで許可した3つのアカウントだけです。
+
+**許可するアカウント**
+
+1. **Zero Trust > Access controls > Policies** で、「LifeLogを使う人」の **Edit** を押します。
+2. **Include** の **Emails** から `nobody@example.com` を消し、許可する3つのメールアドレスを入れて保存します。
+
+最後に `scripts/terraform.sh plan` を動かし、差分がないことを確かめます。
+
 ### 7. Workers Builds
 
 **Workers & Pages > lifelog > Settings > Builds > Connect** で、GitHubとつなぎます。
@@ -162,7 +170,7 @@ security add-generic-password -U -s lifelog-terraform -a <名前> -w
 
 ### 8. 最初の公開
 
-`apps/api/wrangler.jsonc` の `database_id` を、6で調べた値に差し替えるPRをマージします。`apps/backup/wrangler.jsonc` の `DATABASE_ID` も同じ値にします。CIが成功すると、最初の公開が始まります。
+`apps/api/wrangler.jsonc` の `database_id` を、5で調べた値に差し替えるPRをマージします。`apps/backup/wrangler.jsonc` の `DATABASE_ID` も同じ値にします。CIが成功すると、最初の公開が始まります。
 
 公開が終わったら、ログインしていないブラウザでアプリのURLを開き、Googleでのログインに進むことを確かめます。画面が開いてしまったら、すぐに[ログインしなくても開けるとき](#ログインしなくても開けるとき)を行います。
 
@@ -255,7 +263,7 @@ security add-generic-password -U -s lifelog-terraform -a <名前> -w
 
 ## Terraformを適用する
 
-`infra` を変えたPRをマージした後と、許可するアカウントなどの値を変えるときに行います。
+`infra` を変えたPRをマージした後に行います。
 
 ```sh
 git switch main && git pull
@@ -265,15 +273,16 @@ scripts/terraform.sh apply
 
 消すもの（destroy）や作り直すもの（replace）が出たら、適用せずに原因を調べます。
 
+ログイン方法「Google」かポリシー「LifeLogを使う人」が変わる差分を適用した後は、[6. ログインの値](#6-ログインの値)が残っているかを管理画面で確かめます。
+
 トークンの期限が切れていたら、[2. トークン](#2-トークン)のとおりに作り直し、Keychainの `api-token` を登録し直します。
 
 ## 許可するアカウントを変える
 
-1. Keychainの `allowed-emails` を、3つのアドレスで登録し直します（[5. MacのKeychain](#5-macのkeychain)）。
-2. [Terraformを適用する](#terraformを適用する)を行います。
-3. 外したアカウントのログインを切ります。**Zero Trust > Team & Resources > Users** でその人を選び、**Action > Revoke** を押します。
+1. **Zero Trust > Access controls > Policies** で「LifeLogを使う人」の **Edit** を押し、**Emails** を直して保存します。
+2. 外したアカウントのログインを切ります。**Zero Trust > Team & Resources > Users** でその人を選び、**Action > Revoke** を押します。
 
-人数を変えるときは、`infra/variables.tf` の確認も直します。
+この一覧とGoogleの値は、Terraformの差分に出ません。だれを許可しているかは、この画面で確かめます。
 
 ## 前のバージョンに戻す
 

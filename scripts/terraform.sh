@@ -47,9 +47,6 @@ read_secret state-key-secret && export AWS_SECRET_ACCESS_KEY="$value"
 read_secret account-id && export TF_VAR_account_id="$value"
 export AWS_ENDPOINT_URL_S3="https://$value.r2.cloudflarestorage.com"
 read_secret team-name && export TF_VAR_team_name="$value"
-read_secret allowed-emails && export TF_VAR_allowed_emails="$value"
-read_secret google-client-id && export TF_VAR_google_client_id="$value"
-read_secret google-client-secret && export TF_VAR_google_client_secret="$value"
 
 [ -z "$missing" ] || fail "Keychainの「$service」に、次の値がありません:$missing"
 

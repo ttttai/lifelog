@@ -20,9 +20,6 @@ const keychain = {
   "state-key-secret": "secret-key-secret",
   "account-id": "test-account",
   "team-name": "test-team",
-  "allowed-emails": "user1@example.com",
-  "google-client-id": "test-client-id",
-  "google-client-secret": "secret-google",
 };
 
 let bin;
@@ -87,9 +84,6 @@ test("Keychainの値を環境変数で渡し、画面には出さない", () => 
     "AWS_ENDPOINT_URL_S3=https://test-account.r2.cloudflarestorage.com",
     "TF_VAR_account_id=test-account",
     "TF_VAR_team_name=test-team",
-    "TF_VAR_allowed_emails=user1@example.com",
-    "TF_VAR_google_client_id=test-client-id",
-    "TF_VAR_google_client_secret=secret-google",
   ]) {
     assert.ok(result.env.split("\n").includes(line), line.split("=")[0]);
   }
@@ -104,16 +98,33 @@ test("足りない値は名前だけを出し、terraformを動かさない", ()
   assert.equal(result.status, 1);
   assert.match(result.output, /api-token/);
   assert.match(result.output, /team-name/);
-  assert.doesNotMatch(result.output, /secret-|user1@/);
+  assert.doesNotMatch(result.output, /secret-/);
   assert.equal(result.args, undefined);
+});
+
+test("手で入れた値を、適用のたびに仮の値へ戻さない", () => {
+  const access = readFileSync(
+    new URL("../infra/access.tf", import.meta.url),
+    "utf8",
+  );
+  for (const [resource, attribute] of [
+    ["cloudflare_zero_trust_access_identity_provider", "config"],
+    ["cloudflare_zero_trust_access_policy", "include"],
+  ]) {
+    const block = access.slice(access.indexOf(`resource "${resource}"`));
+    assert.match(
+      block.slice(0, block.indexOf("\n}\n")),
+      new RegExp(`ignore_changes = \\[${attribute}\\]`),
+    );
+  }
 });
 
 test("空の値も、足りないものとして扱う", () => {
   const result = run(["plan"], {
-    values: { ...keychain, "allowed-emails": "" },
+    values: { ...keychain, "team-name": "" },
   });
   assert.equal(result.status, 1);
-  assert.match(result.output, /allowed-emails/);
+  assert.match(result.output, /team-name/);
   assert.equal(result.args, undefined);
 });
 

@@ -22,11 +22,8 @@ override_resource {
 }
 
 variables {
-  account_id           = "test-account"
-  team_name            = "test-team"
-  allowed_emails       = "user1@example.com, User2@example.com,user3@example.com"
-  google_client_id     = "test-client-id"
-  google_client_secret = "test-client-secret"
+  account_id = "test-account"
+  team_name  = "test-team"
 }
 
 run "data" {
@@ -83,10 +80,9 @@ run "access" {
   assert {
     condition = (
       cloudflare_zero_trust_access_policy.family.decision == "allow"
-      && length(cloudflare_zero_trust_access_policy.family.include) == 3
-      && toset([for rule in cloudflare_zero_trust_access_policy.family.include : rule.email.email]) == toset(["user1@example.com", "user2@example.com", "user3@example.com"])
+      && [for rule in cloudflare_zero_trust_access_policy.family.include : rule.email.email] == ["nobody@example.com"]
     )
-    error_message = "許可する人が、渡した3つのアドレスだけになっていません。"
+    error_message = "作った直後に、だれもログインできない設定になっていません。"
   }
 
   assert {
@@ -126,30 +122,6 @@ run "access" {
     condition     = nonsensitive(cloudflare_zero_trust_organization.this.auth_domain) == "test-team.cloudflareaccess.com"
     error_message = "組織のドメインが、チーム名と合っていません。"
   }
-}
-
-run "rejects_two_emails" {
-  command = plan
-  variables { allowed_emails = "user1@example.com,user2@example.com" }
-  expect_failures = [var.allowed_emails]
-}
-
-run "rejects_four_emails" {
-  command = plan
-  variables { allowed_emails = "user1@example.com,user2@example.com,user3@example.com,user4@example.com" }
-  expect_failures = [var.allowed_emails]
-}
-
-run "rejects_duplicated_email" {
-  command = plan
-  variables { allowed_emails = "user1@example.com,USER1@example.com,user3@example.com" }
-  expect_failures = [var.allowed_emails]
-}
-
-run "rejects_value_without_at" {
-  command = plan
-  variables { allowed_emails = "user1@example.com,user2@example.com,user3" }
-  expect_failures = [var.allowed_emails]
 }
 
 run "rejects_team_name_with_domain" {

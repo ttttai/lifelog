@@ -19,9 +19,15 @@ resource "cloudflare_zero_trust_access_identity_provider" "google" {
   name       = "Google"
   type       = "google"
 
+  # 箱だけを作る。値は管理画面で入れる（docs/deploy.md）。
+  # ほかの項目を変えて適用すると、仮の値に戻ることがある。そのときは入れ直す。
   config = {
-    client_id     = var.google_client_id
-    client_secret = var.google_client_secret
+    client_id     = "set-in-dashboard"
+    client_secret = "set-in-dashboard"
+  }
+
+  lifecycle {
+    ignore_changes = [config]
   }
 }
 
@@ -29,7 +35,13 @@ resource "cloudflare_zero_trust_access_policy" "family" {
   account_id = var.account_id
   name       = "LifeLogを使う人"
   decision   = "allow"
-  include    = [for email in split(",", var.allowed_emails) : { email = { email = lower(trimspace(email)) } }]
+
+  # 許可するアドレスは管理画面で入れる（docs/deploy.md）。入れるまでは、だれもログインできない。
+  include = [{ email = { email = "nobody@example.com" } }]
+
+  lifecycle {
+    ignore_changes = [include]
+  }
 }
 
 resource "cloudflare_zero_trust_access_application" "lifelog" {
