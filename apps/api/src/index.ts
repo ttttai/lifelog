@@ -1,5 +1,6 @@
 import { createApp } from "./app";
 import { createD1UserRepository } from "./modules/auth/infrastructure/d1-user-repository";
+import { createD1CategoryRepository } from "./modules/categories/infrastructure/d1-category-repository";
 import { createD1EventRepository } from "./modules/events/infrastructure/d1-event-repository";
 import { createD1GroupRepository } from "./modules/groups/infrastructure/d1-group-repository";
 import { createD1InvitationRepository } from "./modules/groups/infrastructure/d1-invitation-repository";
@@ -33,6 +34,10 @@ export default {
       invitationTokens,
       events: createD1EventRepository(env.DB, { ids: randomIdGenerator }),
       todos: createD1TodoRepository(env.DB, {
+        clock: systemClock,
+        ids: randomIdGenerator,
+      }),
+      categories: createD1CategoryRepository(env.DB, {
         clock: systemClock,
         ids: randomIdGenerator,
       }),
