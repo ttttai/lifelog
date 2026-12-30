@@ -27,6 +27,18 @@ const colorNames: Record<CategoryColor, string> = {
   fuchsia: "赤紫",
   pink: "ピンク",
   slate: "グレー",
+  peach: "桃",
+  yellow: "黄",
+  spring: "若草",
+  mint: "ミント",
+  aqua: "明るい水色",
+  lavender: "ラベンダー",
+  wine: "えんじ",
+  brown: "茶",
+  olive: "オリーブ",
+  forest: "深緑",
+  navy: "紺",
+  charcoal: "黒",
 };
 
 type Props = {
@@ -102,8 +114,11 @@ export function CategoryForm({ id, kind, initialValues, onSave }: Props) {
               <span className="pointer-events-none absolute size-[52px] rounded-full border-2 border-transparent outline-offset-2 peer-checked:border-ink peer-focus-visible:outline-2 peer-focus-visible:outline-link" />
               <span
                 className={cn(
-                  "pointer-events-none relative flex size-10 items-center justify-center rounded-full text-transparent peer-checked:text-white",
+                  "pointer-events-none relative flex size-10 items-center justify-center rounded-full",
                   categoryColors[color].dot,
+                  values.color === color
+                    ? categoryColors[color].check
+                    : "text-transparent",
                 )}
               >
                 <CheckMark className="h-2.5 w-3.5" />

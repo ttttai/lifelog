@@ -233,7 +233,7 @@ test("1件もなければ、何に使うかを伝え、そこから追加でき�
   ).toBeInTheDocument();
 });
 
-test("追加では、まだ使っていない一番前の色を選んでおき、12色の名前を読み上げる", async () => {
+test("追加では、まだ使っていない一番前の色を選んでおき、24色の名前を読み上げる", async () => {
   const { user } = renderAt(LIST);
   await openList();
   await user.click(await link("カテゴリを追加"));
@@ -248,11 +248,26 @@ test("追加では、まだ使っていない一番前の色を選んでおき�
       .map((each) => each.getAttribute("aria-label"))
       .join("、"),
   ).toBe(
-    "赤、オレンジ、黄土、黄緑、緑、青緑、水色、青、紫、赤紫、ピンク、グレー",
+    "赤、オレンジ、黄土、黄緑、緑、青緑、水色、青、紫、赤紫、ピンク、グレー、桃、黄、若草、ミント、明るい水色、ラベンダー、えんじ、茶、オリーブ、深緑、紺、黒",
   );
   expect(screen.getByRole("group", { name: "色" })).toHaveAccessibleDescription(
     "選んだ色は、カレンダーの予定に使います。",
   );
+});
+
+test("選んだ色だけにチェックを出し、薄い色では濃い印にする", async () => {
+  const { user } = renderAt(`${LIST}/trip`);
+  await screen.findByLabelText("名前");
+  const mark = (name: string) =>
+    radio(name).parentElement?.querySelector("svg")?.parentElement;
+
+  await user.click(radio("紺"));
+  expect(mark("紺")).toHaveClass("text-white");
+  expect(mark("ラベンダー")).toHaveClass("text-transparent");
+
+  await user.click(radio("ラベンダー"));
+  expect(mark("ラベンダー")).toHaveClass("text-ink");
+  expect(mark("紺")).toHaveClass("text-transparent");
 });
 
 test("名前と色を変えて保存すると、一覧に戻って出る", async () => {

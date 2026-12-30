@@ -85,7 +85,7 @@ export const categories = sqliteTable(
     ),
     check(
       "categories_color",
-      sql`${table.color} IN ('red', 'orange', 'amber', 'lime', 'green', 'teal', 'sky', 'blue', 'violet', 'fuchsia', 'pink', 'slate')`,
+      sql`${table.color} IN ('red', 'orange', 'amber', 'lime', 'green', 'teal', 'sky', 'blue', 'violet', 'fuchsia', 'pink', 'slate', 'peach', 'yellow', 'spring', 'mint', 'aqua', 'lavender', 'wine', 'brown', 'olive', 'forest', 'navy', 'charcoal')`,
     ),
     // ほかのテーブルが、グループの番号と種類を組にして、カテゴリを参照する。
     unique().on(table.groupId, table.id, table.kind),

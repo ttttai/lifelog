@@ -289,14 +289,15 @@ test("長い名前は折り返し、幅320pxでも横にはみ出さない", asy
 
   await shown(page).last().click();
   await expect(page.getByLabel("名前")).toHaveValue("W".repeat(20));
-  // 色は6個ずつ2列に並び、重ならずに44px以上で押せる。
+  // 色は6個ずつ4段に並び、重ならずに44px以上で押せる。
   const radios = await page.getByRole("radio").evaluateAll((elements) =>
     elements.map((element) => {
       const { top, left, width, height } = element.getBoundingClientRect();
       return { top, left, width, height };
     }),
   );
-  expect(new Set(radios.map(({ top }) => top)).size).toBe(2);
+  expect(new Set(radios.map(({ top }) => top)).size).toBe(4);
+  expect(new Set(radios.map(({ left }) => left)).size).toBe(6);
   for (const { width, height } of radios) {
     expect(width).toBeGreaterThanOrEqual(44);
     expect(height).toBeGreaterThanOrEqual(44);
