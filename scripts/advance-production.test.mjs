@@ -84,7 +84,7 @@ esac
   };
 }
 
-test("新しいコミットなら、強制せずにproductionを進める", () => {
+test("新しいコミットなら、強制せずにproductionに反映する", () => {
   const result = run();
   assert.equal(result.status, 0, result.output);
   assert.equal(result.writes.length, 1);

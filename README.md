@@ -87,7 +87,7 @@ E2Eテストは別の場所（`apps/api/.wrangler/e2e`）のデータベース�
 
 ## 公開する
 
-`main` にマージしてCIが成功すると、CIが `production` ブランチを進め、CloudflareのWorkers Buildsがテーブルの変更とWorkerの公開を行います。Workers Buildsをつなぐまでは、マージしても公開されません。
+`main` にマージしてCIが成功すると、CIが `main` の内容を `production` ブランチに反映し、CloudflareのWorkers Buildsがテーブルの変更とWorkerの公開を行います。Workers Buildsをつなぐまでは、マージしても公開されません。
 
 D1、R2、Accessは `infra` のTerraformで管理し、Macから適用します。
 

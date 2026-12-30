@@ -74,7 +74,7 @@ flowchart TB
     subgraph github["GitHub Actions"]
         merge["mainへマージ"] --> test["lint、単体テスト、E2E"]
         test -->|失敗| stop["公開しない"]
-        test -->|成功| push["productionブランチを進める"]
+        test -->|成功| push["mainの内容を<br/>productionブランチに反映する"]
     end
     subgraph builds["Cloudflare Workers Builds"]
         mark["D1の今の位置を記録"] --> migrate["D1のマイグレーション"]
@@ -271,7 +271,7 @@ CloudflareのAPIには、GitHub Actionsから短い期限の認証（OIDC、WIF�
 | テストはGitHub Actions、公開はWorkers Builds（採用） | GitHubにトークンを置かない。公開のログもGitHubに出ない | Cloudflareに、このリポジトリに書き込めるGitHub Appを入れる。アカウントIDがGitHubのチェックに出る |
 | すべてGitHub Actions | テストと公開を1か所で見られる。GitHub Appが要らない | 公開用のトークンをGitHubのシークレットに置く |
 
-Workers Buildsには、GitHubのCIの結果を待つ設定が見つかりませんでした。そのため、公開専用の `production` ブランチを使います。CIがすべて成功したときだけ、CIがこのブランチを進めます。Workers Buildsは `production` だけを見ます。
+Workers Buildsには、GitHubのCIの結果を待つ設定が見つかりませんでした。そのため、公開専用の `production` ブランチを使います。CIがすべて成功したときだけ、CIが `main` の内容をこのブランチに反映します。Workers Buildsは `production` だけを見ます。
 
 採用した案では、次の2点を受け入れることになります。
 
@@ -283,9 +283,9 @@ Workers Buildsには、GitHubのCIの結果を待つ設定が見つかりませ�
 GitHub Actionsで行うこと:
 
 1. lint、単体テスト、E2Eを動かす。同じ内容で成功したCIがあれば省略する。
-2. すべて成功したら、`production` を `main` のそのコミットまで進める。前に進めるだけで、戻さない。古いCIが後から終わっても、前のバージョンは公開されない。
+2. すべて成功したら、`main` のそのコミットまでを `production` に反映する。新しい内容を足すだけで、戻さない。古いCIが後から終わっても、前のバージョンは公開されない。
 
-ブランチを進めるときは、実行のたびにGitHubが作る `GITHUB_TOKEN` を使います。保存しておくシークレットは要りません。`GITHUB_TOKEN` でのpushは[GitHub Actionsのほかの実行を始めません](https://docs.github.com/en/actions/concepts/security/github_token)が、GitHub Appへの通知が止まるとは書かれていません。Workers Buildsが動くことは、最初の公開で確かめます。動かなければ、Workers Buildsが `main` を直接見る形にし、CIが成功しないとマージできないように `main` を保護します。
+ブランチに反映するときは、実行のたびにGitHubが作る `GITHUB_TOKEN` を使います。保存しておくシークレットは要りません。`GITHUB_TOKEN` でのpushは[GitHub Actionsのほかの実行を始めません](https://docs.github.com/en/actions/concepts/security/github_token)が、GitHub Appへの通知が止まるとは書かれていません。Workers Buildsが動くことは、最初の公開で確かめます。動かなければ、Workers Buildsが `main` を直接見る形にし、CIが成功しないとマージできないように `main` を保護します。
 
 Workers Buildsで行うこと:
 
@@ -439,7 +439,7 @@ Accessの設定が先に済むので、最初の公開のときから、許可�
 - 静的アセットのあるWorkerに、`Cf-Access-Jwt-Assertion` が届くこと
 - iPhoneのホーム画面から開いたアプリで、ログインとログインのやり直しができること
 - 許可した人のリクエストで、CPUの時間が10ミリ秒に収まること
-- CIが `production` ブランチを進めると、Workers Buildsが動くこと
+- CIが `main` の内容を `production` ブランチに反映すると、Workers Buildsが動くこと
 - Workers BuildsのCorepackで、pnpm 12が起動すること（0.34.0では起動せず、2026-12-30の最新版では起動した。動かないときの設定は `docs/deploy.md` に書く）
 - 公開用のトークンの権限と、Terraform用のトークンの5つの権限で足りること
 - コードを公開する前のWorkerにAccessを設定でき、最初の公開の直後から働くこと

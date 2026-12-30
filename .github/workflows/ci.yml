@@ -171,9 +171,9 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # Workers Buildsはproductionブランチだけを公開する。設定はdocs/deploy.md。
+  # mainの内容をproductionブランチに反映する。Workers Buildsはproductionだけを公開する。設定はdocs/deploy.md。
   publish:
-    name: productionブランチを進める
+    name: Promote main to production
     needs: [same-tree, lint, test, e2e]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -212,4 +212,4 @@ jobs:
           esac
           # force=falseなので、古いコミットには戻らない。
           gh api -X PATCH "$repo/git/refs/heads/production" -f sha="$GITHUB_SHA" -F force=false --silent
-          echo "productionを進めました: $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "mainの内容をproductionに反映しました: $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"

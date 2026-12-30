@@ -4,7 +4,7 @@
 
 **Goal:** LifeLogを `workers.dev` に公開し、許可した3つのGoogleアカウントだけが使え、`main` へのマージで自動的に更新される状態にする。
 
-**Architecture:** 画面とAPIを1つのWorkerで配信し、その前にCloudflare Accessを置く。APIもAccessの署名を検証する。テストが通ると、CIが `production` ブランチを進め、CloudflareのWorkers Buildsがそれを公開する。D1、R2、Workerの入れ物、AccessはTerraformで定義し、利用者のMacから適用する。Workerのコードと設定はWranglerで公開する。
+**Architecture:** 画面とAPIを1つのWorkerで配信し、その前にCloudflare Accessを置く。APIもAccessの署名を検証する。テストが通ると、CIが `main` の内容を `production` ブランチに反映し、CloudflareのWorkers Buildsがそれを公開する。D1、R2、Workerの入れ物、AccessはTerraformで定義し、利用者のMacから適用する。Workerのコードと設定はWranglerで公開する。
 
 **Tech Stack:** 今の構成に `@hono/cloudflare-access` 0.4.2を足す。バックアップにはCloudflare WorkflowsとR2を使う。Terraformと `cloudflare/cloudflare` プロバイダー5系を足す。
 
@@ -274,7 +274,7 @@ X-Content-Type-Options: nosniff
 
 ```yaml
 publish:
-  name: productionブランチを進める
+  name: Promote main to production
   needs: [same-tree, lint, test, e2e]
   if: >-
     ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -289,7 +289,7 @@ publish:
 
 | `status` | 動き |
 | --- | --- |
-| `ahead` | `force=false` で `production` を進める |
+| `ahead` | `force=false` で `main` の内容を `production` に反映する |
 | `identical`、`behind` | 「新しいコミットが公開済みです」と書いて、成功で終わる |
 | `diverged` | 失敗で終わる |
 
@@ -332,7 +332,7 @@ Workers Buildsに設定する値（`docs/deploy.md` に書く）:
 
 - [ ] **Step 1: 利用者が、仕様書の「利用者が行うこと」の1から9を行う。** Keychainへの登録には、値を画面に出さずに聞く `security add-generic-password -U -s lifelog-terraform -a <名前> -w` を使う。`-w` は最後に置き、値を続けて書かない。適用の前に、Zero Trustの組織を `import` で取り込む。`plan` で、足すのが8つ（D1、R2のバケット、90日の決まり、Workerの入れ物2つ、ログイン方法、ポリシー、アプリ）で、変わるのが組織のセッションの長さだけであることを、利用者が確かめてから適用する。Workers Buildsは、`docs/deploy.md` の値でつなぐ。つないだ時点でビルドが動いても、仮の `database_id` を `pnpm check:deploy` が断るので、公開はされない。GitHub Appに見せるリポジトリがこの1つだけであることを、GitHubの設定画面で確かめる。
 - [ ] **Step 2: `database_id` を差し替えるPRを出し、利用者がマージする。** 値は `scripts/terraform.sh output -raw database_id` で調べる。このマージが最初の公開になる。
-- [ ] **Step 3: 公開を確かめる。** CIが `production` を進めた後に、Workers Buildsが動く。動かなければ、仕様書の「流れ」にある代わりの形を利用者に相談する。 `apps/api/migrations` のすべてのマイグレーションが成功し、GitHubのログとチェックに、URL、メールアドレス、トークンが出ていない。ログインせずに `/` を開くと、Accessのログインに進む。`/` が画面を返したら、Workers Buildsの接続を切り、管理画面で `workers.dev` のURLを止めてから原因を調べる。
+- [ ] **Step 3: 公開を確かめる。** CIが `main` の内容を `production` に反映した後に、Workers Buildsが動く。動かなければ、仕様書の「流れ」にある代わりの形を利用者に相談する。 `apps/api/migrations` のすべてのマイグレーションが成功し、GitHubのログとチェックに、URL、メールアドレス、トークンが出ていない。ログインせずに `/` を開くと、Accessのログインに進む。`/` が画面を返したら、Workers Buildsの接続を切り、管理画面で `workers.dev` のURLを止めてから原因を調べる。
 - [ ] **Step 4: 利用者が、11を行う。** AUDは `scripts/terraform.sh output -raw access_aud` の結果を、表示せずに `wrangler secret put ACCESS_AUD` へ渡す。終わったら `plan` をもう一度動かし、差分がないことを確かめる。Workerに差分が出たら、適用せずに、その項目の持ち主を仕様書の「Workerの分担」で決め直す。
 - [ ] **Step 5: ログインせずに確かめる。** 次のすべてが、記録も画面も返さない: `/`、`/api/me`、`/api/health`、`/manifest.webmanifest`、でたらめな `Cf-Access-Jwt-Assertion` を付けた `/api/me`、`lifelog_local_user` のCookieを付けた `/api/me`。`X-Requested-With: XMLHttpRequest` を付けた `/api/me` は401を返す。
 - [ ] **Step 6: 利用者と一緒に、ログインして確かめる。** テスト用のアカウントを使う。許可した3つで開ける。許可していないアカウントでは開けない。招待リンクをログイン前に開くと、ログインの後に招待の画面が出る。ログアウトすると、ログインの画面に戻る。
