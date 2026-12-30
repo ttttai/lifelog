@@ -100,11 +100,11 @@ describe("fixedCostSections", () => {
     ]);
   });
 
-  test("行には、カテゴリ、毎月の日付、払う人、分け方を並べる", () => {
+  test("行には、カテゴリ、毎月の日付、分け方を並べる", () => {
     const [item] = fixedCostSections([rent], {
       month: "2027-01",
       members: sampleGroup.members,
     }).current;
-    expect(item?.details).toBe("住居・毎月27日・たろうが支払い・割り勘");
+    expect(item?.details).toBe("住居・毎月27日・割り勘");
   });
 });

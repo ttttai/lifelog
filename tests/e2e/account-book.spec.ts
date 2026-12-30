@@ -378,7 +378,6 @@ test("支出を追加すると詳細とマスと月の合計に出て、メン�
       name: "駐車場",
       amount: 9001,
       categoryId: categories[0].id,
-      memberId: group.myMemberId,
       split: { method: "half" },
       dayOfMonth: 22,
       startMonth: inYear("06"),
@@ -705,9 +704,10 @@ test("毎月31日の家賃が、カレンダー、合計、カテゴリ別に入
   await expect(heading(page, "固定費を追加")).toBeVisible();
   await field(page, "名前").fill("家賃");
   await field(page, "金額").fill("98000");
+  // カテゴリを選んだ直後に近くを押すと、ダブルタップの2回目とみなされるので、先に選ぶ。
+  await choice(page, "負担の分け方", "割り勘").check();
   await pickCategory(page, "住居");
   await field(page, "毎月の日付").selectOption("31日");
-  await choice(page, "負担の分け方", "割り勘").check();
   await pickMonth(page, "いつから", inFixedCostYear("01"));
   await pressAndWait(page, "保存", "POST");
   await expect(page).toHaveURL(FIXED_COSTS_TAB);
@@ -790,7 +790,6 @@ test("固定費の一覧とフォームは、幅320pxでも、文字を200%に�
       name: "W".repeat(100),
       amount: 99_999_999,
       categoryId: categories[0].id,
-      memberId: group.myMemberId,
       split: { method: "half" },
       dayOfMonth: 31,
       startMonth: inFixedCostYear("01"),
