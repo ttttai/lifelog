@@ -95,7 +95,7 @@ export const AccountBook = withGroup(function AccountBook({ group }) {
       }
       cards={
         <>
-          <AssetCard group={group} member={member} />
+          <AssetCard group={group} month={month} member={member} />
           <StatisticsCard />
         </>
       }

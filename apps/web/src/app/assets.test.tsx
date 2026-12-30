@@ -172,8 +172,30 @@ test("読み込めなければ、もう一度試せる", async () => {
 
 const card = () => screen.findByRole("link", { name: /^資産/ });
 
-test("家計簿のカードに最後の記録の資産額を出し、資産と統計に進める", async () => {
-  const { user } = renderAt("/account-book?month=2026-06&member=m1");
+test("家計簿のカードに、見ている月か、それより前で一番新しい記録の資産額を出す", async () => {
+  const { user } = renderAt("/account-book?month=2026-12");
+  const shows = (text: string) =>
+    waitFor(async () => expect((await card()).textContent).toBe(text));
+  const previous = () => screen.getByRole("button", { name: "前の月" });
+  await shows("資産（12月末） ￥1,000");
+  await user.click(previous());
+  await shows("資産（11月末） ￥900");
+  // 10月は記録していない。
+  await user.click(previous());
+  await shows("資産（9月末） ￥500");
+  await user.click(previous());
+  await user.click(previous());
+  await shows("資産 記録なし");
+  expect(screen.queryByRole("button", { name: "資産額を隠す" })).toBeNull();
+});
+
+test("1年以上前の記録を出すときは、カードに年も書く", async () => {
+  renderAt("/account-book?month=2027-12");
+  await screen.findByRole("link", { name: "資産 2026/12 ￥1,000" });
+});
+
+test("家計簿のカードから、資産と統計に進める", async () => {
+  const { user } = renderAt("/account-book?month=2026-12&member=m1");
   await waitFor(async () =>
     expect((await card()).textContent).toBe("資産（12月末） ￥500"),
   );
@@ -182,7 +204,7 @@ test("家計簿のカードに最後の記録の資産額を出し、資産と�
   // メンバーは引き継ぐ。
   await month("2026年12月末 ￥500");
   await user.click(screen.getByRole("link", { name: "戻る" }));
-  await heading("2026年6月");
+  await heading("2026年12月");
   await screen.findByRole("link", { name: "統計 月ごとの収支" });
 });
 

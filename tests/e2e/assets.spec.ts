@@ -73,6 +73,12 @@ test("口座を追加して月末の金額を記録し、翌月は変わった�
   await page.goto("/account-book");
   const card = page.getByRole("link", { name: /^資産（2月末）/ });
   await expect(card).toContainText("￥17,000");
+  // 見ている月に合わせて、その月の金額を出す。
+  await button(page, "前の月").click();
+  await expect(
+    page.getByRole("link", { name: "資産（1月末） ￥15,000" }),
+  ).toBeVisible();
+  await button(page, "次の月").click();
   await button(page, "資産額を隠す").click();
   await expect(card).not.toContainText("17,000");
   await page.reload();
