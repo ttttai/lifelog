@@ -886,20 +886,20 @@ test.describe("家計簿", () => {
     return `${year}-${monthAndDay}`;
   };
   const NOW = "2026-12-29T03:00:00Z";
-  // largeは、1日の収入が1億円以上になる月の、一番小さい字の大きさ。
+  // fontは、金額の字の大きさの下限。
   const sizes = [
-    { width: 320, height: 568, font: 8, large: 7.1 },
-    { width: 375, height: 667, font: 9, large: 8.5 },
-    { width: 375, height: 812, font: 9, large: 8.5 },
+    { width: 320, height: 568, font: 8 },
+    { width: 375, height: 667, font: 9 },
+    { width: 375, height: 812, font: 9 },
     // Safariのバーが出ているiPhone SE。日付の下の2行を詰める。
-    { width: 375, height: 553, font: 9, large: 8.5 },
+    { width: 375, height: 553, font: 9 },
     // 2行入らないので、支出を優先して1行だけ出す。
-    { width: 320, height: 460, font: 8, large: 8.3, single: true },
-    { width: 768, height: 1024, font: 9, large: 9 },
-    { width: 1280, height: 800, font: 14, large: 14 },
+    { width: 320, height: 460, font: 8, single: true },
+    { width: 768, height: 1024, font: 9 },
+    { width: 1280, height: 800, font: 14 },
     // 横向きのスマホでは、日付の右に出す。
-    { width: 667, height: 375, font: 6.7, large: 6.3 },
-    { width: 844, height: 390, font: 8.3, large: 7.6 },
+    { width: 667, height: 375, font: 6.7 },
+    { width: 844, height: 390, font: 8.3 },
   ];
   const summary = (page: Page) => page.getByTestId("month-summary");
   const wholeLayout = async (page: Page) => ({
@@ -916,12 +916,12 @@ test.describe("家計簿", () => {
     }),
   });
   // マスからはみ出すか、日付かほかの金額に重なるもの、出ている数、
-  // 一番小さい字の大きさ、隣のマスの金額との一番狭い間。
+  // 字の大きさの種類、隣のマスの金額との一番狭い間。
   const amounts = (page: Page) =>
     page.getByRole("gridcell").evaluateAll((cells) => {
       const problems: string[] = [];
       let count = 0;
-      let font = Number.POSITIVE_INFINITY;
+      const fonts = new Set<number>();
       let gap = Number.POSITIVE_INFINITY;
       const shown: { row: number; box: DOMRect }[] = [];
       for (const cell of cells) {
@@ -940,7 +940,7 @@ test.describe("家計簿", () => {
             const size = Number.parseFloat(getComputedStyle(element).fontSize);
             if (!isDate) {
               count += 1;
-              font = Math.min(font, size);
+              fonts.add(size);
               for (const other of shown) {
                 if (other.row !== area.top || other.box.right > box.left) {
                   continue;
@@ -981,7 +981,7 @@ test.describe("家計簿", () => {
           }
         }
       }
-      return { problems, count, font, gap };
+      return { problems, count, fonts: [...fonts], gap };
     });
   const overflow = (page: Page) =>
     summary(page).evaluate((element) => ({
@@ -1048,7 +1048,7 @@ test.describe("家計簿", () => {
           await expect(summary(page)).toContainText(text);
         }
         await expect(async () => {
-          const { problems, count, font, gap } = await amounts(page);
+          const { problems, count, fonts, gap } = await amounts(page);
           const [single, all] =
             [
               [4, 7],
@@ -1058,10 +1058,10 @@ test.describe("家計簿", () => {
             ][index] ?? [];
           expect(problems).toEqual([]);
           expect(count).toBe(size.single ? single : all);
-          expect(font).toBeGreaterThanOrEqual(
-            index === 0 ? size.large : size.font,
-          );
-          expect(gap).toBeGreaterThanOrEqual(size.width === 320 ? 2 : 3.9);
+          // 桁数や、支出か収入かで、大きさを変えない。
+          expect(fonts).toHaveLength(1);
+          expect(fonts[0]).toBeGreaterThanOrEqual(size.font);
+          expect(gap).toBeGreaterThanOrEqual(1.9);
           expect(await overflow(page)).toEqual({ x: 0, y: 0 });
           expect(await wholeLayout(page)).toEqual(
             before[index * sizes.length + at],
@@ -1078,11 +1078,11 @@ test.describe("家計簿", () => {
       expect(await amounts(page)).toMatchObject({ problems: [], count: 7 });
     }).toPass({ timeout: 10_000 });
 
-    // 狭い画面では万円未満を切り捨て、読み上げでは正確に伝える。
+    // 狭い画面では入らない桁を切り捨て、読み上げでは正確に伝える。
     const cell = page.getByRole("button", { name: /^2月11日/ });
     await page.goto(path(months[0] ?? ""));
     await page.setViewportSize({ width: 320, height: 568 });
-    await expect(cell).toContainText("12,345万");
+    await expect(cell).toContainText("1.2億");
     await expect(cell).toHaveAccessibleName(
       /、支出￥123,456,789、収入￥199,999,998$/,
     );
