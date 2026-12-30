@@ -1,0 +1,103 @@
+import { Dialog } from "radix-ui";
+import { type ReactNode, useRef, useState } from "react";
+import { cn } from "../../lib/cn";
+import { useZoomed } from "../../lib/use-zoomed";
+import { observeOverflow } from "./observe-overflow";
+import { usePullDown } from "./use-pull-down";
+
+type Props = {
+  title: string;
+  /** 閉じる操作が重なっても、1回だけ呼ぶ。 */
+  onClose: () => void;
+  /** 閉じた後に、開く前の場所へフォーカスを戻す。 */
+  onReturnFocus: () => void;
+  children: ReactNode;
+};
+
+/** 置いている間、開いている。スマホは下から、768px以上は中央に出す。 */
+export function Sheet({ title, onClose, onReturnFocus, children }: Props) {
+  const closed = useRef(false);
+  const close = () => {
+    if (closed.current) return;
+    closed.current = true;
+    onClose();
+  };
+  const panel = useRef<HTMLDivElement>(null);
+  const pullDown = usePullDown(panel, close);
+  const [scrolls, setScrolls] = useState(false);
+  // 描くたびに測り直さないように、同じ関数を渡し続ける。
+  const [measure] = useState(() => observeOverflow(setScrolls));
+  // 拡大中は、1本の指で画面をどの向きにも動かせるようにする。
+  const zoomed = useZoomed();
+  const pullArea = (enabled: boolean) => ({
+    "data-pull-area": enabled && !zoomed ? "" : undefined,
+  });
+  const pullTouch = zoomed ? "touch-manipulation" : "max-md:touch-pinch-zoom";
+
+  return (
+    <Dialog.Root open onOpenChange={close}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-20 bg-black/35 motion-safe:animate-dim-in" />
+        <Dialog.Content
+          ref={panel}
+          {...pullDown}
+          aria-describedby={undefined}
+          onOpenAutoFocus={(event) => {
+            // 最初に閉じるボタンではなく、題名を読み上げる。
+            event.preventDefault();
+            panel.current?.focus({ preventScroll: true });
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            onReturnFocus();
+          }}
+          className="fixed inset-x-0 bottom-0 z-20 flex max-h-[90dvh] min-h-[59dvh] flex-col rounded-t-[20px] bg-white pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] outline-none data-pulling:select-none data-pulling:transition-none max-md:motion-safe:animate-sheet-in max-md:motion-safe:transition-transform md:inset-0 md:m-auto md:h-[min(540px,90dvh)] md:min-h-0 md:w-[390px] md:rounded-[18px] md:px-0"
+        >
+          <div
+            {...pullArea(true)}
+            className={cn(
+              "relative flex shrink-0 items-center px-5 pt-6 max-md:select-none md:pt-[18px]",
+              pullTouch,
+            )}
+          >
+            <div
+              data-pull-handle
+              className="absolute top-2.5 left-1/2 h-1 w-10 -translate-x-1/2 rounded-xs bg-line md:hidden"
+            />
+            <Dialog.Title className="text-xl/8 font-bold">{title}</Dialog.Title>
+            {/* スマホの見た目にはないが、読み上げとキーボードでは使えるようにする。 */}
+            <Dialog.Close
+              aria-label="閉じる"
+              className="flex cursor-pointer items-center justify-center text-sub max-md:sr-only max-md:focus-visible:not-sr-only max-md:focus-visible:ml-auto md:absolute md:top-2.5 md:right-[9px] md:size-11"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="-1 -1 14 14"
+                className="size-3.5 fill-none stroke-current stroke-2 [stroke-linecap:round]"
+              >
+                <path d="M0 0 12 12M12 0 0 12" />
+              </svg>
+            </Dialog.Close>
+          </div>
+          {/* スクロールするときは、キーボードでも動かせるようにする。
+              しないときは、ここからも引いて閉じられる。 */}
+          <div
+            ref={measure}
+            {...(scrolls && {
+              role: "region",
+              "aria-label": `${title}の内容`,
+              tabIndex: 0,
+            })}
+            {...pullArea(!scrolls)}
+            className={cn(
+              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link md:rounded-b-[18px] md:pt-4 md:pb-4",
+              !scrolls && pullTouch,
+            )}
+          >
+            <div>{children}</div>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

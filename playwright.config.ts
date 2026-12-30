@@ -13,7 +13,7 @@ const chromium = (width: number, height: number) => ({
 // iPhoneと同じWebKitで、カレンダーの大きさを確かめる。手元ではブラウザの追加が要るので、CIだけで動かす。
 const webkit = (
   name: string,
-  testMatch: string,
+  testMatch: string | string[],
   dependencies: string[] = [],
 ) =>
   process.env.CI
@@ -29,7 +29,10 @@ const webkit = (
         },
       ]
     : [];
-const webkitCalendar = webkit("webkit", "**/calendar.spec.ts");
+const webkitCalendar = webkit("webkit", [
+  "**/calendar.spec.ts",
+  "**/day-sheet.spec.ts",
+]);
 
 export default defineConfig({
   // tests/layer-rulesの*.test.tsは違反の見本なので、実行しない。
