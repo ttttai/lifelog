@@ -292,14 +292,8 @@ describe("Todoの一覧", () => {
     [
       "選んでいない人のTodo",
       todo({ memberId: "m2" }),
-      "/todos?todoMember=m1",
-      "はなこのTodoとして保存しました",
-    ],
-    [
-      "カレンダーでだけ選んでいるメンバーは関係しない",
-      todo({ memberId: "m2" }),
       "/todos?member=m1",
-      undefined,
+      "はなこのTodoとして保存しました",
     ],
     [
       "完了済みを見ているときの、未完了のTodo",
@@ -322,7 +316,7 @@ describe("Todoの一覧", () => {
     [
       "完了済みを見ているときの、選んでいない人の未完了のTodo",
       todo({ memberId: "m2" }),
-      "/todos?status=completed&todoMember=m1",
+      "/todos?status=completed&member=m1",
       "はなこの未完了のTodoとして保存しました",
     ],
     [

@@ -265,7 +265,7 @@ test("知らせが出ている間に1日の詳細を閉じても、カレンダ�
 test.each([
   {
     name: "Todo",
-    from: "/todos?todoMember=m1",
+    from: "/todos?member=m1",
     open: async (user: User) =>
       user.click(await screen.findByRole("link", { name: /書類/ })),
     edit: (user: User) =>

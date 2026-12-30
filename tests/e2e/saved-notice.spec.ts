@@ -168,7 +168,7 @@ test("長い名前は、幅320pxで文字を200%にしても折り返し、ほ�
       json: { ...milk, completedAt: "2027-01-14T00:00:00Z" },
     });
   });
-  await page.goto(`/todos?todoMember=${group.members[0].id}`);
+  await page.goto(`/todos?member=${group.members[0].id}`);
   await hold(page, "html { font-size: 200% }");
   await page.getByRole("link", { name: "追加", exact: true }).click();
   await page.getByLabel("タイトル").fill("電池を買う");

@@ -538,7 +538,9 @@ test("記録のない月に、メニューの追加から支出を足すと、�
     .getByRole("link", { name: "追加" })
     .click();
   await expect(choice(page, "追加するもの", "支出")).toBeChecked();
-  await expect(field(page, "日付")).toHaveValue(inScreenYear("08-01"));
+  // メニューの追加には、見ている月に関わらず今日が入る。
+  await expect(field(page, "日付")).toHaveValue("2027-01-14");
+  await field(page, "日付").fill(inScreenYear("08-01"));
   await field(page, "金額").fill("5000");
   await pickCategory(page, "食費");
   const saved = page.waitForResponse(

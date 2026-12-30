@@ -273,11 +273,12 @@ function hiddenInTodoList(
   search: Screen["search"],
   { group }: Context,
 ) {
-  const { todoMember, status } = validateTodoSearch(search);
+  const { member } = validateCalendarSearch(search);
+  const { status } = validateTodoSearch(search);
   const isCompleted = completedAt !== null;
   const isShownStatus = isCompleted === (status === "completed");
   const owner = hiddenOwner(memberId, {
-    member: knownMember(group, todoMember),
+    member: knownMember(group, member),
     group,
   });
   if (isShownStatus && !owner) return undefined;

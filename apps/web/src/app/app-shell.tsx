@@ -3,8 +3,6 @@ import { Fragment } from "react";
 import { SavedNoticeProvider } from "../components/saved-notice";
 import { useMe } from "../features/auth/use-me";
 import { cn } from "../lib/cn";
-import { useToday } from "../lib/use-today";
-import { dayToAdd } from "./calendar-search";
 
 const items = [
   {
@@ -79,6 +77,8 @@ export function AppShell() {
                 <li className="flex-1 md:flex-none">
                   <Link
                     to={to}
+                    // どの画面から押しても、そのメニューの最初の表示にする。月とメンバーは引き継ぐ。
+                    search={{ view: undefined }}
                     // 1日の詳細を開いてURLにdayが付いても、選んだままにする。
                     activeOptions={{ exact, includeSearch: false }}
                     className="flex h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-sub aria-[current=page]:text-ink md:h-[42px] md:flex-row md:justify-start md:gap-2.5 md:rounded-[10px] md:px-3 md:text-sm md:aria-[current=page]:bg-surface md:aria-[current=page]:font-bold md:aria-[current=page]:text-ink"
@@ -111,19 +111,15 @@ export function AppShell() {
 function AddItem({ className }: { className: string }) {
   const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   // 1日の詳細を開いていれば、その日に追加する。
-  const { day, event, kind, month, todoMember, view } = useSearch({
-    strict: false,
-  });
-  const today = useToday();
+  const { day, event, kind, view } = useSearch({ strict: false });
   const isAddingTransaction = routeId === "/transactions/new";
   const isAdding =
     routeId === "/events/new" ||
     routeId === "/todos/new" ||
     isAddingTransaction;
   // 家計簿を表示中なら、支出を追加する。
-  const isAccountBook = routeId === "/account-book";
   const addsExpense =
-    isAccountBook || (routeId === "/" && view === "account-book");
+    routeId === "/account-book" || (routeId === "/" && view === "account-book");
 
   return (
     <li
@@ -152,16 +148,8 @@ function AddItem({ className }: { className: string }) {
               ? "expense"
               : undefined,
         }}
-        state={
-          // 追加の画面では今と同じ場所になり、入力も履歴も変わらない。
-          isAdding ||
-          // 担当者は、Todoの一覧で選んでいる人にする。
-          (routeId === "/todos"
-            ? { addDraft: { memberId: todoMember ?? null } }
-            : isAccountBook
-              ? { addDraft: { transactionDate: dayToAdd(month, today) } }
-              : {})
-        }
+        // 追加の画面では今と同じ場所になり、入力も履歴も変わらない。
+        state={isAdding || {}}
         activeOptions={{ includeSearch: false }}
         className="flex size-[46px] items-center justify-center gap-1.5 rounded-full bg-ink text-sm font-bold text-white outline-offset-2 md:h-[42px] md:w-full md:rounded-[10px]"
       >
