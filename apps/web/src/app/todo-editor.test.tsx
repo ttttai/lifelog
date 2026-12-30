@@ -205,7 +205,7 @@ function renderAt(
 const heading = (name: string) =>
   screen.findByRole("heading", { level: 1, name });
 const field = (name: string) => screen.getByLabelText(name);
-const DUE = "締切日（なしでもよい）";
+const DUE = "締切日";
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const save = () => button("保存");
 const link = (name: string | RegExp) => screen.findByRole("link", { name });

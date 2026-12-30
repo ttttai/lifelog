@@ -52,7 +52,8 @@ const forms: {
   {
     name: "Todo",
     path: "/todos/new",
-    fill: (page) => page.getByLabel("締切日（").fill("2027-12-28"),
+    fill: (page) =>
+      page.getByLabel("締切日", { exact: true }).fill("2027-12-28"),
   },
   {
     name: "支出",

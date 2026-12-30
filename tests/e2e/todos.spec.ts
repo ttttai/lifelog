@@ -223,7 +223,7 @@ const press = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 const heading = (page: Page, name: string) =>
   page.getByRole("heading", { level: 1, name, exact: true });
-const DUE = "締切日（なしでもよい）";
+const DUE = "締切日";
 
 test("タイトルだけで作り、一覧から編集し、削除する", async ({ page }) => {
   const title = own("電球を買う");

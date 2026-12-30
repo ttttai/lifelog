@@ -210,7 +210,7 @@ test("「紐づく予定」をダブルタップしても、開くだけで何�
   );
   await page.goto("/todos/new");
   await page.getByLabel("タイトル").fill("本を返す");
-  await page.getByLabel("締切日（").fill(inYear("06-10"));
+  await page.getByLabel("締切日", { exact: true }).fill(inYear("06-10"));
   for (const [name, tap] of taps(page)) {
     await test.step(name, async () => {
       const at = await placeOf(page, "紐づく予定");
