@@ -55,20 +55,6 @@ security add-generic-password -U -s lifelog-terraform -a api-token -w
 
 登録するのはこの1つだけです。`scripts/terraform.sh` が、アカウントIDをCloudflareから読み取り、状態ファイルを置くR2のキーを[トークンから求めます](https://developers.cloudflare.com/r2/api/tokens/#get-s3-api-credentials-from-an-api-token)。
 
-**公開用のトークン**
-
-同じ画面で、もう1つ作ります。対象は自分のアカウントだけ、期限は1年にします。使うのは[6. Workers Builds](#6-workers-builds)のときです。
-
-| 種類 | 権限 |
-| --- | --- |
-| Account | Workers Scripts: Edit |
-| Account | D1: Edit |
-| Account | Account Settings: Read |
-| User | User Details: Read |
-| User | Memberships: Read |
-
-Workers Buildsが自動で作るトークンは使いません。D1の権限がなく、状態ファイルとバックアップを読めるR2の権限が付くためです。
-
 ### 3. Terraform
 
 Terraform 1.11以上を入れます。
@@ -131,7 +117,22 @@ Terraformが作るのは箱だけなので、値は管理画面で入れます�
 
 ### 6. Workers Builds
 
-**Workers & Pages > lifelog > Settings > Builds > Connect** で、GitHubとつなぎます。
+Workerに一度もプログラムを入れていない間は、GitHubとつなぐ **Connect** が押せません。先に、404を返すだけの仮のプログラムを入れます。URLは無効のままで、最初の公開のときに本物と置き換わります。
+
+```sh
+pnpm --filter @lifelog/api exec wrangler login
+```
+
+```sh
+dir="$(mktemp -d)"
+echo 'export default { fetch: () => new Response("Not Found", { status: 404 }) };' > "$dir/index.js"
+for name in lifelog lifelog-backup; do
+  echo "{ \"name\": \"$name\", \"main\": \"index.js\", \"compatibility_date\": \"2026-12-01\", \"workers_dev\": false, \"preview_urls\": false }" > "$dir/$name.jsonc"
+  pnpm --filter @lifelog/api exec wrangler deploy --config "$dir/$name.jsonc"
+done
+```
+
+次に、**Workers & Pages > lifelog > Settings > Builds > Connect** で、GitHubとつなぎます。
 
 1. GitHubの画面では **Only select repositories** を選び、`lifelog` だけを見せます。
 2. 次の値を入れます。
@@ -142,11 +143,22 @@ Terraformが作るのは箱だけなので、値は管理画面で入れます�
    | Build command | `pnpm build` |
    | Deploy command | `pnpm deploy:production` |
    | Root directory | `/` |
-   | API token | 上で作った公開用のトークン。**Create new token** は選ばない |
+   | API token | **Create new token**。自分で作ったトークンは、一覧に出なかった |
 
 3. **Settings > Build > Branch control** で、**Enable Preview Builds** を外します。
-4. **Build variables and secrets** に `APP_URL` を足し、アプリのURLを、末尾の `/` なしで入れます。種類はSecretにします。
-5. つないだときにビルドが動いても、`database_id` が仮の値の間は「設定を確かめる」で止まり、公開されません。
+4. **My Profile > API Tokens** で、自動で作られたトークン（`Workers Builds - 日時`）の権限を直します。値が変わる **Roll** は押しません。D1の権限がないと、テーブルを変えられません。R2の権限があると、状態ファイルとバックアップを読めてしまいます。
+
+   | 権限 | すること |
+   | --- | --- |
+   | Account: D1: Edit | 足す |
+   | Account: Workers KV Storage: Edit | 消す |
+   | Account: Workers R2 Storage: Edit | 消す |
+   | Zone: Workers Routes: Edit | 消す |
+   | Account: Workers Scripts: Edit、Account Settings: Read | 残す |
+   | User: User Details: Read、Memberships: Read | 残す |
+
+5. **Settings > Build** の中の **Build variables and secrets** に `APP_URL` を足し、アプリのURLを、末尾の `/` なしで入れます。種類はSecretにします。Buildの外にある **Variables and Secrets** は、アプリが動くときに使う別の欄です。
+6. つないだときにビルドが動いても、`database_id` が仮の値の間は「設定を確かめる」で止まり、公開されません。
 
 ### 7. 最初の公開
 
@@ -158,13 +170,7 @@ Terraformが作るのは箱だけなので、値は管理画面で入れます�
 
 ここまでは、許可したアカウントで開いても、APIがすべてのリクエストを断ります。次の2つを登録すると使えるようになります。
 
-1. MacのWranglerでCloudflareにログインします。ブラウザが開きます。
-
-   ```sh
-   pnpm --filter @lifelog/api exec wrangler login
-   ```
-
-2. チーム名とAUDを、画面に出さずに登録します。
+1. チーム名とAUDを、画面に出さずに登録します。すぐに反映されるので、公開し直す必要はありません。
 
    ```sh
    scripts/terraform.sh output -raw access_team_name | pnpm --filter @lifelog/api exec wrangler secret put ACCESS_TEAM_NAME
@@ -174,7 +180,7 @@ Terraformが作るのは箱だけなので、値は管理画面で入れます�
    scripts/terraform.sh output -raw access_aud | pnpm --filter @lifelog/api exec wrangler secret put ACCESS_AUD
    ```
 
-3. `scripts/terraform.sh plan` をもう一度動かし、差分がないことを確かめます。
+2. `scripts/terraform.sh plan` をもう一度動かし、差分がないことを確かめます。
 
 ### 9. バックアップ
 
@@ -186,6 +192,7 @@ Terraformが作るのは箱だけなので、値は管理画面で入れます�
    | 項目 | 値 |
    | --- | --- |
    | Build command | 空にする |
+   | API token | `lifelog` で使っているトークンを選ぶ |
    | Deploy command | `pnpm --filter @lifelog/backup exec wrangler deploy` |
    | Build watch paths | `apps/backup/*` と `pnpm-lock.yaml` |
 
@@ -300,10 +307,10 @@ scripts/terraform.sh apply
 
 ## 公開用のトークンを作り直す
 
-期限（1年）が切れると、公開だけが止まります。アプリは動き続けます。
+トークンが使えなくなると、公開だけが止まります。アプリは動き続けます。
 
-1. [2. トークン](#2-トークン)の権限で、公開用のトークンを新しく作ります。
-2. **Workers & Pages > lifelog > Settings > Build** の **API token** を、新しいものに変えます。
+1. **Workers & Pages > lifelog > Settings > Build** の **API token** で、**Create new token** を選びます。`lifelog-backup` では、できたトークンを選びます。
+2. できたトークンの権限を、[6. Workers Builds](#6-workers-builds)の4のとおりに直します。
 3. 失敗したビルドをやり直し、成功したら、古いトークンを **My Profile > API Tokens** で消します。
 
 ## 困ったとき

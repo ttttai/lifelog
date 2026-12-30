@@ -320,12 +320,12 @@ Workers Buildsで行うこと:
 
 | 名前 | 置き場所 | 内容 |
 | --- | --- | --- |
-| 公開用のAPIトークン | Workers Buildsの設定 | 権限は「Workers Scripts: Edit」「D1: Edit」「Account Settings: Read」「User Details: Read」「Memberships: Read」だけ。期限は1年 |
+| 公開用のAPIトークン | Workers Buildsの設定 | 権限は「Workers Scripts: Edit」「D1: Edit」「Account Settings: Read」「User Details: Read」「Memberships: Read」だけ |
 | `APP_URL` | Workers Buildsのビルド用の変数（シークレット） | 公開の後の確認に使う。末尾に `/` を付けない |
 | `ACCESS_TEAM_NAME`、`ACCESS_AUD` | Worker「lifelog」のシークレット | 公開し直しても残る |
 | D1の `database_id` | `wrangler.jsonc` | これだけでは読み書きできない値なので、リポジトリに書く |
 
-公開用のトークンは自分で作ります。Workers Buildsが自動で作るトークンは、[D1の権限がなく、R2への書き込みの権限があります](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/#api-token)。R2の権限があると、Terraformの状態ファイルとバックアップを読めてしまいます。
+公開用のトークンは、Workers Buildsが自動で作ったものの権限を直して使います。自分で作ったトークンは、Workers Buildsの一覧に出ませんでした。自動で作られたままだと、[D1の権限がなく、R2への書き込みの権限があります](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/#api-token)。R2の権限があると、Terraformの状態ファイルとバックアップを読めてしまいます。
 
 次の値は、Macか、使うWorkerにだけ置きます。
 
@@ -396,14 +396,14 @@ GitHub Actionsの定期実行は使いません。書き出し用のトークン
 2. `workers.dev` のサブドメインを決める。URLに入るので、氏名やメールアドレスとわかる名前は避ける。
 3. Zero Trustの無料プランに登録し、チーム名を決める。支払い方法の入力が要る。
 4. R2に登録し、状態ファイル用のバケット「lifelog-tfstate」を作る。
-5. Terraform用と公開用のトークンを作る。
+5. Terraform用のトークンを作る。
 6. Terraform用のトークンを、MacのKeychainに入れる。
 
 **手順どおりにコマンドを動かすもの**
 
 7. Terraformを1回適用する。D1、R2のバケット、Workerの入れ物、Googleでのログインと許可の箱がまとめてできる。`database_id` を伝える。
 8. Google CloudでOAuthクライアントを作り、その値と3つのメールアドレスを、Cloudflareの管理画面で入れる。
-9. 管理画面で、Worker「lifelog」とこのリポジトリをつなぐ。見せるリポジトリはこの1つだけにし、`production` ブランチ、公開用のトークン、アプリのURLを設定する。
+9. 2つのWorkerに仮のプログラムを入れてから、管理画面で、Worker「lifelog」とこのリポジトリをつなぐ。見せるリポジトリはこの1つだけにし、`production` ブランチとアプリのURLを設定して、自動で作られた公開用のトークンの権限を直す。
 10. `database_id` を入れるPRをマージする。これが最初の公開になる。
 11. チーム名とAUDを、Workerのシークレットに登録する。
 
