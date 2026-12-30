@@ -1,0 +1,16 @@
+{
+  "name": "@lifelog/backup",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "WRANGLER_HIDE_BANNER=true wrangler types && tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "~1.13.2",
+    "@types/node": "~26.6.12",
+    "typescript": "~7.1.2",
+    "vitest": "~5.1.2",
+    "wrangler": "~4.177.0"
+  }
+}
