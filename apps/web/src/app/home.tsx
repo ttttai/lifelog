@@ -1,15 +1,16 @@
+import { useSearch } from "@tanstack/react-router";
 import { useMe } from "../features/auth/use-me";
-import { GroupHome } from "../features/groups/group-home";
+import { CalendarScreen } from "../features/calendar/calendar-screen";
 import { OnboardingScreen } from "../features/groups/onboarding-screen";
 import { LogoutSection } from "./logout-section";
 
 export function Home() {
   const me = useMe();
+  const { month } = useSearch({ from: "__root__" });
 
   // AuthGateの内側なので、ここではいつもデータがある。
   if (!me.data) return null;
-  const { group } = me.data;
-  if (!group) {
+  if (!me.data.group) {
     return (
       <OnboardingScreen>
         <LogoutSection />
@@ -17,5 +18,5 @@ export function Home() {
     );
   }
 
-  return <GroupHome group={group} />;
+  return <CalendarScreen month={month} />;
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { clearGroups } from "./clear-groups";
+import { homeHeading } from "./home";
 import { logIn } from "./login";
 
 // グループを消すので、ほかのテストの後に1つずつ動かすように、
@@ -22,7 +23,7 @@ test("招待リンクを開いた人がログインして参加でき、使っ�
   const link = await page.getByText("/invite/").innerText();
   expect(link).toMatch(/^http:\/\/localhost:8787\/invite\/[A-Za-z0-9_-]{43}$/);
   await page.getByRole("button", { name: "カレンダーへ進む" }).click();
-  await expect(page.getByRole("heading", { name: "ふたりの家" })).toBeVisible();
+  await expect(homeHeading(page)).toBeVisible();
 
   const partner = await openAs();
   await partner.goto(link);
@@ -38,10 +39,12 @@ test("招待リンクを開いた人がログインして参加でき、使っ�
   await partner.getByRole("button", { name: "参加する" }).click();
 
   await expect(partner).toHaveURL("/");
+  await expect(homeHeading(partner)).toBeVisible();
+  await partner.goto("/settings/members");
   for (const name of ["たろう", "はなこ"]) {
     await expect(partner.getByText(name)).toBeVisible();
   }
-  await page.reload();
+  await page.goto("/settings/members");
   await expect(page.getByText("はなこ")).toBeVisible();
 
   const stranger = await openAs();

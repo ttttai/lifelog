@@ -1,7 +1,9 @@
+import { parseYearMonth, type YearMonth } from "@lifelog/contract";
 import {
   createRootRoute,
   createRoute,
   createRouter,
+  retainSearchParams,
 } from "@tanstack/react-router";
 import { Loading } from "../components/loading";
 import { InvitePartnerProvider } from "../features/groups/invite-partner";
@@ -20,6 +22,16 @@ import {
 } from "./settings-routes";
 
 const rootRoute = createRootRoute({
+  // 表示中の月は、どの画面に移っても引き継ぐ。正しくない値はないものとして扱う。
+  validateSearch: (search): { month?: YearMonth } => ({
+    month:
+      typeof search.month === "string"
+        ? parseYearMonth(search.month)
+        : undefined,
+  }),
+  search: {
+    middlewares: [retainSearchParams<{ month?: YearMonth }>(["month"])],
+  },
   component: () => (
     <InvitePartnerProvider>
       <AppShell />
