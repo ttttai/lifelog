@@ -66,6 +66,7 @@ export {
   accountsFor,
   assetAmountProblem,
   assetTotal,
+  balanceToRecord,
   monthToRecord,
 } from "./assets/asset-records";
 export { addDays, daysBetween } from "./calendar/days";

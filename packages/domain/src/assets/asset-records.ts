@@ -42,6 +42,39 @@ export function assetTotal(
     .reduce((sum, { amount }) => sum + amount, 0);
 }
 
+/** その月の金額を入れるときに使う、1つの口座の金額と、空のままにできるか。 */
+export function balanceToRecord(
+  records: AssetRecord[],
+  accountId: string,
+  month: YearMonth,
+): {
+  /** その月の記録の金額。 */
+  current?: number;
+  /** 1つ前の記録の金額。 */
+  previous?: number;
+  /** その月の記録はあるのに、この口座の金額だけがまだない。 */
+  isMissing: boolean;
+  /** その月より後にできた口座なので、金額を入れなくてもよい。 */
+  canOmit: boolean;
+} {
+  const amounts = records.flatMap((record) => {
+    const balance = record.balances.find(
+      (each) => each.accountId === accountId,
+    );
+    return balance ? [{ month: record.month, amount: balance.amount }] : [];
+  });
+  const current = amounts.find((each) => each.month === month)?.amount;
+  const previous = amounts.findLast((each) => each.month < month)?.amount;
+  return {
+    current,
+    previous,
+    isMissing:
+      current === undefined && records.some((record) => record.month === month),
+    canOmit:
+      current === undefined && previous === undefined && amounts.length > 0,
+  };
+}
+
 /** 月の前半は、まだ先月末の分を入れることが多い。 */
 const LAST_DAY_FOR_PREVIOUS_MONTH = 15;
 

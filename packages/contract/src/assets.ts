@@ -58,6 +58,23 @@ export const assetAccountSchema = accountFields.extend({ id: z.string() });
 
 export type AssetAccount = z.infer<typeof assetAccountSchema>;
 
+/** 月末の1つの口座の金額。 */
+export const assetAmountSchema = z
+  .number({
+    error: ({ input }) =>
+      input === undefined
+        ? "金額を入力してください"
+        : assetAmountProblemMessage("not_integer"),
+  })
+  .superRefine((amount, context) => {
+    const reason = assetAmountProblem(amount);
+    if (!reason) return;
+    context.addIssue({
+      code: "custom",
+      message: assetAmountProblemMessage(reason),
+    });
+  });
+
 const balancesError = "口座ごとの金額を正しく指定してください";
 
 export const assetRecordRequestSchema = z.object({
@@ -65,16 +82,7 @@ export const assetRecordRequestSchema = z.object({
     .array(
       z.object({
         accountId: z.string({ error: balancesError }),
-        amount: z
-          .number({ error: "金額を入力してください" })
-          .superRefine((amount, context) => {
-            const reason = assetAmountProblem(amount);
-            if (!reason) return;
-            context.addIssue({
-              code: "custom",
-              message: assetAmountProblemMessage(reason),
-            });
-          }),
+        amount: assetAmountSchema,
       }),
       { error: balancesError },
     )

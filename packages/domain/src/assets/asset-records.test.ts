@@ -3,6 +3,7 @@ import {
   accountsFor,
   assetAmountProblem,
   assetTotal,
+  balanceToRecord,
   monthToRecord,
 } from "./asset-records";
 
@@ -55,4 +56,39 @@ test.each([
   ["2027-01-31", ["2027-01"], undefined],
 ])("%sに、%jまで記録があれば、次は%s", (today, recorded, expected) => {
   expect(monthToRecord(today, recorded)).toBe(expected);
+});
+
+test("口座の金額は、その月と1つ前の記録から読み、後からできた口座は省ける", () => {
+  const of = (month: string, amounts: Record<string, number>) => ({
+    month,
+    balances: Object.entries(amounts).map(([accountId, amount]) => ({
+      accountId,
+      amount,
+    })),
+  });
+  const records = [
+    of("2026-10", { a: 1 }),
+    of("2026-11", { a: 2, b: 7 }),
+    of("2026-12", { a: 3 }),
+  ];
+  expect(balanceToRecord(records, "a", "2026-12")).toEqual({
+    current: 3,
+    previous: 2,
+    isMissing: false,
+    canOmit: false,
+  });
+  expect(balanceToRecord(records, "b", "2026-12")).toEqual({
+    previous: 7,
+    isMissing: true,
+    canOmit: false,
+  });
+  expect(balanceToRecord(records, "b", "2026-10")).toEqual({
+    isMissing: true,
+    canOmit: true,
+  });
+  // まだ1度も記録していない口座は、省けない。
+  expect(balanceToRecord(records, "new", "2027-01")).toEqual({
+    isMissing: false,
+    canOmit: false,
+  });
 });

@@ -1,8 +1,10 @@
 import type { AssetKind, AssetsResponse, Group } from "@lifelog/contract";
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { Chevron } from "../../components/chevron";
 import { BackLink } from "../../components/sub-header";
 import { cn } from "../../lib/cn";
-import { monthLabel, shortMonthLabel } from "../../lib/date-label";
+import { monthEndLabel, monthLabel } from "../../lib/date-label";
 import { ownerName } from "../../lib/member-owner";
 import { formatSignedYen, formatYen } from "../../lib/yen";
 import { AssetChart } from "./asset-chart";
@@ -82,33 +84,39 @@ function Kind({
         {view.accounts.map((account) => {
           const { amount, change } = view.accountAmount(account);
           return (
-            <li
-              key={account.id}
-              className="flex min-h-[60px] items-center gap-2 py-2 text-sm/5"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "size-3 shrink-0 rounded-[3px]",
-                      accountColor(account, data.accounts),
-                    )}
-                  />
-                  <span className="min-w-0 wrap-anywhere">{account.name}</span>
+            <li key={account.id}>
+              <Link
+                to="/assets/accounts/$accountId"
+                params={{ accountId: account.id }}
+                className={cn(rowClass, "min-h-[60px]")}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3 shrink-0 rounded-[3px]",
+                        accountColor(account, data.accounts),
+                      )}
+                    />
+                    <span className="min-w-0 wrap-anywhere">
+                      {account.name}
+                    </span>
+                  </span>
+                  <span className="block text-xs/5 text-sub">
+                    {accountOwner(account, group)}
+                  </span>
+                </span>{" "}
+                <span className="text-right tabular-nums">
+                  <span className="block font-bold">
+                    {amount === undefined ? "–" : formatYen(amount)}
+                  </span>
+                  <span className="block text-xs/5 text-sub">
+                    {change !== undefined && formatSignedYen(change)}
+                  </span>
                 </span>
-                <span className="block text-xs/5 text-sub">
-                  {accountOwner(account, group)}
-                </span>
-              </span>{" "}
-              <span className="text-right tabular-nums">
-                <span className="block font-bold">
-                  {amount === undefined ? "–" : formatYen(amount)}
-                </span>
-                <span className="block text-xs/5 text-sub">
-                  {change !== undefined && formatSignedYen(change)}
-                </span>
-              </span>
+                <Chevron className="ml-1" />
+              </Link>
             </li>
           );
         })}
@@ -119,6 +127,9 @@ function Kind({
     </>
   );
 }
+
+const rowClass =
+  "flex items-center gap-2 rounded-lg py-2 text-sm/5 focus-visible:outline-2 focus-visible:outline-link";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -137,17 +148,21 @@ function MonthRows({ view }: { view: AssetView }) {
     if (total === undefined) return null;
     const change = view.changeOf(month);
     return (
-      <li
-        key={month}
-        className="flex min-h-[43px] items-center gap-2 py-2 text-sm/5 tabular-nums"
-      >
-        <span className="flex-1">{shortMonthLabel(month, newest)}末</span>{" "}
-        <span className="text-[13px] text-sub">
-          {change && formatSignedYen(change.amount)}
-        </span>{" "}
-        <span className="min-w-[110px] text-right font-bold">
-          {formatYen(total)}
-        </span>
+      <li key={month}>
+        <Link
+          to="/assets/records/$month"
+          params={{ month }}
+          className={cn(rowClass, "min-h-11 tabular-nums")}
+        >
+          <span className="flex-1">{monthEndLabel(month, newest)}</span>{" "}
+          <span className="text-[13px] text-sub">
+            {change && formatSignedYen(change.amount)}
+          </span>{" "}
+          <span className="min-w-[110px] text-right font-bold">
+            {formatYen(total)}
+          </span>
+          <Chevron className="ml-1" />
+        </Link>
       </li>
     );
   });

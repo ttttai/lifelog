@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { useRef } from "react";
 
-type SheetName = "event" | "category" | "newCategory";
+type SheetName = "event" | "category" | "newCategory" | "assetAccount";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
