@@ -42,6 +42,7 @@ import {
   Settings,
   SettingsLayout,
 } from "./settings-routes";
+import { Statistics, validateStatisticsSearch } from "./statistics-route";
 import { AddTodo, EditTodo } from "./todo-routes";
 import { validateTodoSearch } from "./todo-search";
 import { Todos } from "./todos-page";
@@ -166,6 +167,13 @@ const editAssetAccountRoute = createRoute({
   component: EditAssetAccount,
   staticData: subPage,
 });
+const statisticsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/statistics",
+  validateSearch: validateStatisticsSearch,
+  component: Statistics,
+  staticData: subPage,
+});
 const invitePartnerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/invite-partner",
@@ -246,6 +254,7 @@ export function createAppRouter() {
       assetKindRoute,
       assetRecordRoute,
       editAssetAccountRoute,
+      statisticsRoute,
       invitePartnerRoute,
       invitationRoute,
       settingsRoute.addChildren([

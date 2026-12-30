@@ -13,13 +13,16 @@ const directions = {
 // 押せないときもフォーカスが外れないように、disabledではなくaria-disabledにする。
 export function MonthArrow({
   direction,
+  label = directions[direction].label,
   onClick,
 }: {
   direction: keyof typeof directions;
+  /** 省略すると、前か次の月。 */
+  label?: string;
   /** 省略すると、その先の月はない。 */
   onClick?: () => void;
 }) {
-  const { label, path } = directions[direction];
+  const { path } = directions[direction];
   return (
     <button
       type="button"
