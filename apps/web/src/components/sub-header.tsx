@@ -42,10 +42,11 @@ export function BackIcon() {
 }
 
 /** 履歴を戻ると、直接開いたときにアプリの外へ出るので、行き先を決める。 */
-export function BackLink({ to }: { to: LinkProps["to"] }) {
+export function BackLink({ to, search }: Pick<LinkProps, "to" | "search">) {
   return (
     <Link
       to={to}
+      search={search}
       // 親の画面への戻りは、今の画面として扱わない。
       activeOptions={{ exact: true }}
       aria-label="戻る"

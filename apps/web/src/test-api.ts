@@ -1,5 +1,6 @@
 import type {
   AccountBookEntry,
+  AssetsResponse,
   Category,
   Event,
   FixedCost,
@@ -192,3 +193,34 @@ export const sampleFixedCost = (cost: Partial<FixedCost> = {}): FixedCost => ({
   revisions: [sampleRevision()],
   ...cost,
 });
+
+/** 10月の記録はない。二人の口座と、金額が0円の現金を含む。 */
+export const sampleAssets: AssetsResponse = {
+  accounts: [
+    { id: "a", name: "A銀行", kind: "bank", memberId: "m1" },
+    { id: "shared", name: "共同口座", kind: "bank", memberId: null },
+    { id: "b", name: "B証券", kind: "securities", memberId: "m2" },
+    { id: "cash", name: "財布", kind: "cash", memberId: "m1" },
+  ],
+  records: [
+    { month: "2026-09", balances: [{ accountId: "a", amount: 500 }] },
+    {
+      month: "2026-11",
+      balances: [
+        { accountId: "a", amount: 450 },
+        { accountId: "shared", amount: 150 },
+        { accountId: "b", amount: 300 },
+        { accountId: "cash", amount: 0 },
+      ],
+    },
+    {
+      month: "2026-12",
+      balances: [
+        { accountId: "a", amount: 500 },
+        { accountId: "shared", amount: 100 },
+        { accountId: "b", amount: 400 },
+        { accountId: "cash", amount: 0 },
+      ],
+    },
+  ],
+};
