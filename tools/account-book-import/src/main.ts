@@ -135,7 +135,8 @@ export function prepare(dir: string): "ready" | "needs_settings" | "stopped" {
     return "stopped" as const;
   };
 
-  const converted = convert(old, readCurrent(db, settings.groupId), settings);
+  const current = readCurrent(db, settings.groupId);
+  const converted = convert(old, current, settings);
   if (!converted.ok) return stop(converted.problems);
   const { rows, categoryIds } = converted;
   const duplicates = findDuplicates(db, settings.groupId, old, rows);
@@ -176,6 +177,7 @@ export function prepare(dir: string): "ready" | "needs_settings" | "stopped" {
     }),
   );
   console.log("手元で試した結果は、「わが家計」と一致しました。");
+  console.log(`LifeLogに前からある家計簿の記録: ${current.recordIds.size}件`);
   for (const kind of ["expense", "income"] as const) {
     const count = rows.transactions.filter((row) => row.kind === kind).length;
     console.log(`${KIND_NAMES[kind]}: ${count}件`);

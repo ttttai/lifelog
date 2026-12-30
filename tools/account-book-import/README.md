@@ -7,6 +7,7 @@
 ## 始める前に
 
 - 二人とも、LifeLogのグループに参加しておきます。
+- 5が終わるまで、二人ともLifeLogと「わが家計」に入力しません。
 - 「わが家計」のフォルダの `.env` に、`PROD_DB_URL` があることを確かめます。
 - Docker Desktopを起動します。
 - このリポジトリの `main` を最新にして、`pnpm install` を動かします。
@@ -46,21 +47,22 @@ node tools/account-book-import/run.mjs prepare
 | `members` | 「わが家計」のメンバーの番号ごとに、LifeLogの同じ人の番号。二人だけを残す |
 | `categories` | 別のカテゴリに移すものだけ。例: `"expense:外食": "食費"` |
 
+「LifeLogに前からある家計簿の記録」が0件かを確かめます。0件でなければ、試しに入れたものかを確かめ、要らなければアプリで消します。
+
 「一致しました」と出たら、`report.md` を開いて、月ごとの合計、カテゴリの移す先、重複の候補を確かめます。合計は「わが家計」の画面と一人ずつ比べます。`members` を逆に書いていても、「一致しました」と出るためです。`settings.json` を直したら3を、LifeLogの記録を直したら2と3をやり直します。
 
-ここまでは、入力を止めずに何度でも試せます。ただし、2の書き出しの間は、LifeLogを少しの間使えないことがあります。
+ここまでは、何度でもやり直せます。2の書き出しの間は、LifeLogを少しの間使えないことがあります。
 
 ## 4. 本番に入れる
 
-1. 二人とも、LifeLogと「わが家計」の入力を止めます。
-2. 1から3をもう一度行い、`report.md` を確かめます。
-3. 戻すときに使う、D1の今の位置を控えます。
+1. 1の取り出しの後にどちらかのアプリに入力していれば、1から3をもう一度行います。
+2. 戻すときに使う、D1の今の位置を控えます。
 
    ```bash
    pnpm --filter @lifelog/api exec wrangler d1 time-travel info lifelog > ~/lifelog-import/lifelog-before.txt
    ```
 
-4. 本番に入れます。
+3. 本番に入れます。
 
    ```bash
    pnpm --filter @lifelog/api exec wrangler d1 execute lifelog --remote --file ~/lifelog-import/import.sql
@@ -80,6 +82,6 @@ pnpm --filter @lifelog/api exec wrangler d1 export lifelog --remote --no-schema 
 node tools/account-book-import/run.mjs verify
 ```
 
-合計が一致し、前からある記録が変わっていなければ、アプリで今月、先月、最初の月を開いて見え方を確かめます。確かめたら入力を再開します。
+合計が一致し、前からある記録が変わっていなければ、アプリで今月、先月、最初の月を開いて見え方を確かめます。確かめたら、LifeLogに入力を始めます。
 
-合わないときは、入力を止めたまま、[公開の手順](../../docs/deploy.md)の「データを戻す」で、控えた位置に戻します。
+合わないときは、入力しないまま、[公開の手順](../../docs/deploy.md)の「データを戻す」で、控えた位置に戻します。

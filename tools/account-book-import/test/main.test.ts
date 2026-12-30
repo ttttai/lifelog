@@ -107,6 +107,7 @@ test("合計が合うと、import.sqlとreport.mdができる", () => {
   expect(read("import.sql")).toContain("INSERT INTO transactions");
   expect(read("report.md")).toContain("| 2026-10 | 12,502 | 6,500 | 6,002 |");
   expect(screen.join("\n")).toContain("一致しました");
+  expect(screen.join("\n")).toContain("LifeLogに前からある家計簿の記録: 1件");
 });
 
 test("変換できない記録があると、前のimport.sqlを消し、理由をreport.mdに書く", () => {
