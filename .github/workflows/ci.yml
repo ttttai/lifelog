@@ -101,22 +101,25 @@ jobs:
       - run: pnpm test
 
   e2e:
-    name: E2E（${{ matrix.name }}）
+    # 飛ばしたときは、matrixの値が決まらずに式のまま表示されるので、名前に式を使わない。
+    # 実行したときは、GitHubが「E2E (スマホ, phone, chromium)」のように値を付ける。
+    name: E2E
     strategy:
       # 1つが失敗しても、残りの結果も一度にわかるようにする。
       fail-fast: false
       matrix:
         # partは、playwright.parts.config.tsのPARTSのキーとothers。
+        # WebKitは要るパッケージが多いので、使うジョブだけに入れる。
         include:
-          - { name: スマホ, part: phone }
-          - { name: PC, part: pc }
-          - { name: WebKit, part: webkit }
-          - { name: 受け入れ条件, part: acceptance }
-          - { name: そのほか, part: others }
+          - { name: スマホ, part: phone, browsers: chromium }
+          - { name: PC, part: pc, browsers: chromium }
+          - { name: WebKit, part: webkit, browsers: chromium webkit }
+          - { name: 受け入れ条件, part: acceptance, browsers: chromium webkit }
+          - { name: そのほか, part: others, browsers: chromium webkit }
     needs: same-tree
     if: ${{ !cancelled() && needs.same-tree.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
-    # Ubuntuの配布元が遅い日は、ブラウザに要るパッケージの取得だけで10分を超える。
+    # パッケージの取得に最大12分、テストに約8分かかる。
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -127,7 +130,23 @@ jobs:
         with:
           cache: true
           require-lockfile: true
-      - run: pnpm exec playwright install --with-deps chromium webkit
+      # Ubuntuの配布元が遅いときは、打ち切って別の配布元につなぎ直す。取得した分は、次の回で使われる。
+      # aptはrootで動くので、打ち切る側もrootで動かす。
+      - name: ブラウザに要るパッケージを入れる
+        run: |
+          for attempt in 1 2 3; do
+            # 打ち切った後もaptとdpkgがしばらく動いていることがあるので、終わるのを待つ。
+            for _ in {1..60}; do pgrep -x 'apt-get|dpkg' > /dev/null || break; sleep 1; done
+            sudo dpkg --configure -a || true
+            if sudo env "PATH=$PATH" timeout --kill-after=10 "$LIMIT" node_modules/.bin/playwright install-deps ${{ matrix.browsers }}; then exit 0; fi
+            echo "::warning::${attempt}回目は${LIMIT}以内に終わりませんでした"
+            # 最初の配布元（Azure）を外し、Ubuntuの公式の配布元を使う。
+            sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+          done
+          exit 1
+        env:
+          LIMIT: 4m
+      - run: pnpm exec playwright install ${{ matrix.browsers }}
       - run: pnpm build
       # まだテストがない部分は、何も動かさずに成功にする。
       - run: pnpm test:e2e -c playwright.parts.config.ts --pass-with-no-tests
