@@ -1,5 +1,11 @@
 import type { AssetsResponse, Group } from "@lifelog/contract";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
@@ -12,6 +18,7 @@ import {
 import { App } from "./app";
 
 beforeEach(() => {
+  localStorage.clear();
   vi.useFakeTimers({
     now: new Date("2027-01-05T12:00:00+09:00"),
     toFake: ["Date", "setTimeout", "clearTimeout"],
@@ -162,3 +169,44 @@ test("読み込めなければ、もう一度試せる", async () => {
   await user.click(screen.getByRole("button", { name: "もう一度試す" }));
   await month("2026年12月末 ￥1,000");
 }, 15_000);
+
+const card = () => screen.findByRole("link", { name: /^資産/ });
+
+test("家計簿のカードに最後の記録の資産額を出し、資産と統計に進める", async () => {
+  const { user } = renderAt("/account-book?month=2026-06&member=m1");
+  await waitFor(async () =>
+    expect((await card()).textContent).toBe("資産（12月末） ￥500"),
+  );
+  await user.click(await card());
+  await heading("資産");
+  // メンバーは引き継ぐ。
+  await month("2026年12月末 ￥500");
+  await user.click(screen.getByRole("link", { name: "戻る" }));
+  await heading("2026年6月");
+  await screen.findByRole("link", { name: "統計 月ごとの収支" });
+});
+
+test("カードの資産額を隠すと、開き直しても隠れたままになる", async () => {
+  const { user } = renderAt("/account-book");
+  const eye = () => screen.findByRole("button", { name: "資産額を隠す" });
+  expect((await eye()).getAttribute("aria-pressed")).toBe("false");
+  await user.click(await eye());
+  expect((await card()).textContent).not.toContain("1,000");
+
+  cleanup();
+  renderAt("/account-book");
+  expect((await eye()).getAttribute("aria-pressed")).toBe("true");
+  expect((await card()).textContent).not.toContain("1,000");
+  // 資産の画面では隠さない。
+  await user.click(await card());
+  await month("2026年12月末 ￥1,000");
+  await user.click(screen.getByRole("link", { name: "戻る" }));
+  await user.click(await eye());
+  expect((await card()).textContent).toContain("￥1,000");
+});
+
+test("記録がなければ、カードに金額と目のマークを出さない", async () => {
+  renderAt("/account-book", { accounts: [], records: [] });
+  await screen.findByRole("link", { name: "資産 月末の金額を記録" });
+  expect(screen.queryByRole("button", { name: "資産額を隠す" })).toBeNull();
+});
