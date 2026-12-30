@@ -40,6 +40,7 @@ export function AddCategoryScreen({ group, kind, onCancel, onSaved }: Props) {
       {query.data ? (
         <CategoryForm
           id={formId}
+          kind={kind}
           initialValues={newValues(query.data.categories)}
           onSave={(draft, onError) =>
             create.mutate(draft, { onSuccess: () => onSaved(), onError })

@@ -188,6 +188,7 @@ function NewCategory({
     <>
       <CategoryForm
         id={formId}
+        kind={kind}
         initialValues={newValues(categories)}
         onSave={(draft, onError) =>
           create.mutate(draft, {

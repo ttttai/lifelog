@@ -47,6 +47,15 @@ const old = sampleCategory({
   hidden: true,
 });
 const hospital = sampleCategory({ id: "hospital", name: "通院" });
+const food = sampleCategory({ id: "food", kind: "expense", name: "食費" });
+const rent = sampleCategory({
+  id: "rent",
+  kind: "expense",
+  name: "住居",
+  color: "blue",
+});
+const salary = sampleCategory({ id: "salary", kind: "income", name: "給与" });
+const ALL = [trip, food, salary, work, rent];
 
 // カテゴリを並び順で覚えて返す、小さなサーバー。
 function renderAt(
@@ -57,6 +66,8 @@ function renderAt(
   const api = stubSession("user1@example.com", sampleGroup);
   const { routes } = api;
   const server = { categories: initial };
+  const ofKind = (kind: unknown) =>
+    server.categories.filter((each) => each.kind === kind);
   const put =
     (id: string, update: (current: Category, body: never) => Category) =>
     (body: unknown) => {
@@ -80,8 +91,7 @@ function renderAt(
   };
   for (const { id } of initial) addRoutes(id);
   routes[`GET ${CATEGORIES}`] = (_, url) => {
-    expect(url.searchParams.get("kind")).toBe("event");
-    return json({ categories: server.categories });
+    return json({ categories: ofKind(url.searchParams.get("kind")) });
   };
   routes[`POST ${CATEGORIES}`] = (body) => {
     const created = { ...(body as Category), id: "new", hidden: false };
@@ -90,18 +100,20 @@ function renderAt(
     return json(created, 201);
   };
   routes[ORDER] = (body) => {
-    const { categoryIds } = body as { categoryIds: string[] };
+    const { kind, categoryIds } = body as {
+      kind: string;
+      categoryIds: string[];
+    };
     const ids = new Set(categoryIds);
-    if (
-      ids.size !== server.categories.length ||
-      server.categories.some(({ id }) => !ids.has(id))
-    ) {
+    const current = ofKind(kind);
+    if (ids.size !== current.length || current.some(({ id }) => !ids.has(id))) {
       return apiError("version_conflict", 409);
     }
-    server.categories = categoryIds.flatMap((id) =>
-      server.categories.filter((each) => each.id === id),
-    );
-    return json({ categories: server.categories });
+    server.categories = [
+      ...server.categories.filter((each) => each.kind !== kind),
+      ...categoryIds.flatMap((id) => current.filter((each) => each.id === id)),
+    ];
+    return json({ categories: ofKind(kind) });
   };
   render(<App />);
   return {
@@ -168,13 +180,15 @@ function hold(routes: ReturnType<typeof renderAt>["routes"], key: string) {
     });
 }
 
-test("設定の「予定」の「カテゴリ」から、並び順の一覧を開いて戻れる", async () => {
+test("設定の「予定と家計簿」の「カテゴリ」から、並び順の一覧を開いて戻れる", async () => {
   const { user } = renderAt("/settings");
   await heading("設定");
   expect(
-    screen.getByRole("heading", { level: 2, name: "予定" }),
+    screen.getByRole("heading", { level: 2, name: "予定と家計簿" }),
   ).toBeInTheDocument();
-  await user.click(await link("カテゴリ"));
+  const row = await link(/^カテゴリ/);
+  expect(row).toHaveTextContent("カテゴリ予定、支出、収入");
+  await user.click(row);
   await openList();
 
   expect(names()).toEqual(["旅行", "仕事", "通院", "*習い事"]);
@@ -268,6 +282,34 @@ test("保存を待たずにカレンダーへ移っても、済んだら予定�
 
   await waitFor(() => expect(eventReads()).toBeGreaterThan(before));
 });
+
+test.each(["food", "salary"])(
+  "支出や収入のカテゴリ（%s）を変えても、予定は読み直さない",
+  async (id) => {
+    const kind = id === "food" ? "expense" : "income";
+    const { user, routes, fetch, server } = renderAt(
+      `${LIST}/${id}?kind=${kind}`,
+      ALL,
+    );
+    const eventReads = () =>
+      fetch.mock.calls.filter(([url]) => url.includes("/events?")).length;
+    await user.type(await screen.findByLabelText("名前"), "2");
+    const finish = hold(routes, `PUT ${CATEGORIES}/${id}`);
+    await user.click(button("保存"));
+    await user.click(await link("カレンダー"));
+    await findHome();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    const before = eventReads();
+    expect(before).toBeGreaterThan(0);
+    await finish();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(server.categories.find((each) => each.id === id)?.name).toMatch(
+      /2$/,
+    );
+    expect(eventReads()).toBe(before);
+  },
+);
 
 test("保存を待たずに開いていた予定へ戻っても、済んだらその予定を読み直す", async () => {
   window.history.pushState(null, "", "/events/e1");
@@ -392,7 +434,7 @@ test("保存を待たずに戻ると、画面は移らず、済んだら一覧�
 
   expect(await heading("設定")).toBeInTheDocument();
   expect(screen.queryByText("保存しました")).not.toBeInTheDocument();
-  await user.click(await link("カテゴリ"));
+  await user.click(await link(/^カテゴリ/));
   await openList();
   expect(names()).toContain("仕事2");
 });
@@ -632,6 +674,271 @@ test("先の並び替えに失敗しても、後の並びを保存できれば�
 
   expect(server.categories.at(-1)?.id).toBe("trip");
   expect(names()).toEqual(["仕事", "通院", "旅行", "*習い事"]);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+const kindSwitch = () => screen.getByRole("group", { name: "カテゴリの種類" });
+const kindOf = () => within(kindSwitch()).getByRole("radio", { checked: true });
+const location = () => window.location.pathname + window.location.search;
+
+test("予定、支出、収入を切り替えると、URLも変わり、フォーカスは残り、履歴は増えない", async () => {
+  window.history.pushState(null, "", "/settings");
+  const { user } = renderAt(LIST, ALL);
+  await openList();
+  expect(
+    within(kindSwitch())
+      .getAllByRole("radio")
+      .map((each) => (each as HTMLInputElement).labels?.[0]?.textContent),
+  ).toEqual(["予定", "支出", "収入"]);
+  expect(kindOf()).toBe(radio("予定"));
+  expect(names()).toEqual(["旅行", "仕事"]);
+
+  const before = window.history.length;
+  await user.click(radio("支出"));
+  await waitFor(() => expect(names()).toEqual(["食費", "住居"]));
+  expect(location()).toBe(`${LIST}?kind=expense`);
+  expect(kindOf()).toBe(radio("支出"));
+  expect(radio("支出")).toHaveFocus();
+  await user.keyboard("{ArrowRight}");
+  await waitFor(() => expect(names()).toEqual(["給与"]));
+  expect(location()).toBe(`${LIST}?kind=income`);
+  expect(radio("収入")).toHaveFocus();
+  await user.click(radio("予定"));
+  await waitFor(() => expect(names()).toEqual(["旅行", "仕事"]));
+  expect(location()).toBe(LIST);
+  expect(window.history.length).toBe(before);
+
+  await user.click(radio("支出"));
+  await waitFor(() => expect(names()).toEqual(["食費", "住居"]));
+  act(() => window.history.back());
+  await heading("設定");
+});
+
+test.each(["event", "todo", ""])(
+  "知らない種類や予定を指定したURL（kind=%s）は、予定の一覧を出す",
+  async (kind) => {
+    renderAt(`${LIST}?kind=${kind}`, ALL);
+    await openList();
+    expect(kindOf()).toBe(radio("予定"));
+    expect(names()).toEqual(["旅行", "仕事"]);
+  },
+);
+
+test("1件もない種類でも、読み込めない種類でも、ほかの種類に切り替えられる", async () => {
+  const { user, routes } = renderAt(LIST, [food]);
+  await screen.findByText(/^予定に付けるカテゴリを作ると/);
+  await user.click(radio("支出"));
+  await openList();
+  const get = routes[`GET ${CATEGORIES}`] ?? offline;
+  routes[`GET ${CATEGORIES}`] = (body, url) =>
+    url.searchParams.get("kind") === "income"
+      ? offline(body, url)
+      : get(body, url);
+  await user.click(radio("収入"));
+  await skipRetries();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "カテゴリを読み込めませんでした",
+  );
+  await user.click(radio("支出"));
+  await openList();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+const RECORDS = "選んだ色は、カテゴリ別の集計と一覧に使います。";
+test.each([
+  [
+    "expense",
+    "支出に付けるカテゴリを作ると、何に使ったかを集計で見分けられます",
+    "食費",
+  ],
+  [
+    "income",
+    "収入に付けるカテゴリを作ると、何の収入かを集計で見分けられます",
+    "給与",
+  ],
+])(
+  "%sの説明は、空の画面でも、追加でも、一覧の下でも、その種類に合う",
+  async (kind, empty, name) => {
+    const { user, sent } = renderAt(`${LIST}?kind=${kind}`, []);
+    expect(await screen.findByText(empty)).toBeInTheDocument();
+    await user.click(await link("カテゴリを追加"));
+    await user.type(await screen.findByLabelText("名前"), name);
+    expect(
+      screen.getByRole("group", { name: "色" }),
+    ).toHaveAccessibleDescription(RECORDS);
+    await user.click(button("保存"));
+
+    await openList();
+    expect(location()).toBe(`${LIST}?kind=${kind}`);
+    expect(names()).toEqual([name]);
+    expect(sent("POST")).toEqual([{ kind, name, color: "red" }]);
+    expect(
+      screen.getByText(/非表示にしても、過去の記録は残ります。$/),
+    ).toBeInTheDocument();
+  },
+);
+
+test("追加と並び替えは、開いている種類だけに効く", async () => {
+  const { user, sent, server } = renderAt(`${LIST}?kind=expense`, ALL);
+  await openList();
+  act(() => handle("食費").focus());
+  await user.keyboard("{ArrowDown}");
+  expect(said()).toBe("食費を2件中2番目に移しました");
+  await waitFor(() =>
+    expect(sent("PUT", "/order")).toEqual([
+      { kind: "expense", categoryIds: ["rent", "food"] },
+    ]),
+  );
+  await user.click(await link("カテゴリを追加"));
+  await user.type(await screen.findByLabelText("名前"), "外食");
+  // 緑と青は支出で使っている。予定だけで使っている赤は選べる。
+  expect(radio("赤")).toBeChecked();
+  await user.click(button("保存"));
+  await openList();
+  await waitFor(() => expect(names()).toEqual(["住居", "食費", "外食"]));
+
+  // 前の種類の読み上げは残らない。
+  await user.click(radio("予定"));
+  await waitFor(() => expect(names()).toEqual(["旅行", "仕事"]));
+  expect(said()).not.toContain("移しました");
+  expect(server.categories.filter(({ kind }) => kind === "event")).toEqual([
+    trip,
+    work,
+  ]);
+});
+
+test.each([
+  ["new", "キャンセル"],
+  ["new", "保存"],
+  ["food", "キャンセル"],
+  ["food", "保存"],
+])(
+  "支出の%sを一覧から開いて「%s」を押すと、支出の一覧に戻る",
+  async (page, press) => {
+    const { user } = renderAt(`${LIST}?kind=expense`, ALL);
+    await openList();
+    const opener = page === "new" ? "カテゴリを追加" : "食費";
+    await user.click(await link(opener));
+    await user.type(await screen.findByLabelText("名前"), "a");
+    expect(location()).toBe(`${LIST}/${page}?kind=expense`);
+    await user.click(button(press));
+    await openList();
+    expect(location()).toBe(`${LIST}?kind=expense`);
+    expect(kindOf()).toBe(radio("支出"));
+  },
+);
+
+test.each([
+  ["new", "キャンセル"],
+  ["new", "保存"],
+  ["food", "キャンセル"],
+  ["food", "保存"],
+])(
+  "支出の%sをURLで直接開いて「%s」を押すと、支出の一覧に移る",
+  async (page, press) => {
+    const { user } = renderAt(`${LIST}/${page}?kind=expense`, ALL);
+    await user.type(await screen.findByLabelText("名前"), "a");
+    await user.click(button(press));
+    await openList();
+    expect(location()).toBe(`${LIST}?kind=expense`);
+  },
+);
+
+test.each(["", "?kind=income", "?kind=todo"])(
+  "支出のカテゴリを種類の違うURL（%s）で開くと、支出として直せて、支出の一覧に戻る",
+  async (search) => {
+    const { user, sent } = renderAt(`${LIST}/food${search}`, ALL);
+    expect(await screen.findByLabelText("名前")).toHaveValue("食費");
+    expect(location()).toBe(`${LIST}/food?kind=expense`);
+    expect(
+      screen.getByRole("group", { name: "色" }),
+    ).toHaveAccessibleDescription(RECORDS);
+    await user.type(field("名前"), "2");
+    await user.click(button("保存"));
+
+    await openList();
+    expect(location()).toBe(`${LIST}?kind=expense`);
+    expect(names()).toEqual(["食費2", "住居"]);
+    expect(sent("PUT")).toEqual([{ name: "食費2", color: "green" }]);
+  },
+);
+
+test("ほかの種類から探せなかったときは、ないとは言わずに、試し直せる", async () => {
+  const { user, routes } = renderAt(`${LIST}/food`, ALL);
+  const get = routes[`GET ${CATEGORIES}`] ?? offline;
+  routes[`GET ${CATEGORIES}`] = (body, url) =>
+    url.searchParams.get("kind") === "expense"
+      ? offline(body, url)
+      : get(body, url);
+  await skipRetries();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "カテゴリを読み込めませんでした",
+  );
+  routes[`GET ${CATEGORIES}`] = get;
+  await user.click(button("もう一度試す"));
+  expect(await screen.findByLabelText("名前")).toHaveValue("食費");
+});
+
+test.each([
+  [
+    "並び替え",
+    ORDER,
+    "並び替えを保存できませんでした。もう一度お試しください",
+    async (user: ReturnType<typeof userEvent.setup>) => {
+      act(() => handle("食費").focus());
+      await user.keyboard("{ArrowDown}");
+    },
+  ],
+  [
+    "非表示",
+    `PUT ${CATEGORIES}/food/visibility`,
+    "「食費」を非表示にできませんでした。もう一度お試しください",
+    (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(button("食費を非表示にする")),
+  ],
+])(
+  "%sの保存を待つ間に種類を切り替えても、失敗した理由を、その種類に戻ったときに出す",
+  async (_, key, reason, press) => {
+    const { user, routes } = renderAt(`${LIST}?kind=expense`, ALL);
+    await openList();
+    const saveChange = routes[key] ?? offline;
+    routes[key] = offline;
+    const finish = hold(routes, key);
+    await press(user);
+    await user.click(radio("収入"));
+    await waitFor(() => expect(names()).toEqual(["給与"]));
+    await finish();
+    // ほかの種類の一覧には出さない。
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await user.click(radio("支出"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(reason);
+    expect(names()).toEqual(["食費", "住居"]);
+
+    // 次に変えると消える。
+    routes[key] = saveChange;
+    await vi.advanceTimersByTimeAsync(1000);
+    await press(user);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  },
+);
+
+test("種類を切り替えた後に画面を離れたら、失敗した理由は残らない", async () => {
+  const { user, routes } = renderAt(`${LIST}?kind=expense`, ALL);
+  await openList();
+  routes[ORDER] = offline;
+  const finish = hold(routes, ORDER);
+  act(() => handle("食費").focus());
+  await user.keyboard("{ArrowDown}");
+  await user.click(radio("収入"));
+  await waitFor(() => expect(names()).toEqual(["給与"]));
+  await finish();
+  await user.click(await link("戻る"));
+  await heading("設定");
+  await user.click(await link(/^カテゴリ/));
+  await openList();
+  await user.click(radio("支出"));
+  await waitFor(() => expect(names()).toEqual(["食費", "住居"]));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 

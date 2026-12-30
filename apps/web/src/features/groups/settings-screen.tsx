@@ -30,8 +30,12 @@ export function SettingsScreen({
         value={group.name}
         suffix={`・${group.members.length}人`}
       />
-      <h2 className="mt-6 text-xs font-bold text-sub">予定</h2>
-      <SettingRow to="/settings/categories" label="カテゴリ" />
+      <h2 className="mt-6 text-xs font-bold text-sub">予定と家計簿</h2>
+      <SettingRow
+        to="/settings/categories"
+        label="カテゴリ"
+        value="予定、支出、収入"
+      />
       <div className="mt-8 text-center">
         {logout}
         <p className="mt-1 text-xs text-sub wrap-anywhere">{email}</p>

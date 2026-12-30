@@ -14,12 +14,12 @@ export function createD1GroupRepository(
 ): GroupRepository {
   const orm = drizzle(db);
   return {
-    create: ({ userId, name, displayName, color }) =>
+    create: ({ userId, name, displayName, color, categories }) =>
       withDbErrorLog(FAILED, async () => {
         const groupId = deps.ids.next();
         const now = deps.clock.now().toISOString();
         // 1人1グループはDBの制約にないので、追加と同じトランザクションで確かめる。
-        // メンバーは、直前の文でグループを作れたときだけ入る。
+        // メンバーとカテゴリは、最初の文でグループを作れたときだけ入る。
         const [, joined] = await db.batch([
           db
             .prepare(
@@ -31,6 +31,16 @@ export function createD1GroupRepository(
               "INSERT INTO memberships (id, group_id, user_id, display_name, color, created_at) SELECT ?, id, ?, ?, ?, ? FROM groups WHERE id = ?",
             )
             .bind(deps.ids.next(), userId, displayName, color, now, groupId),
+          db
+            .prepare(
+              "INSERT INTO categories (id, group_id, kind, name, color, sort_order) SELECT value ->> 'id', groups.id, value ->> 'kind', value ->> 'name', value ->> 'color', row_number() OVER (PARTITION BY value ->> 'kind' ORDER BY key) - 1 FROM groups, json_each(?) WHERE groups.id = ?",
+            )
+            .bind(
+              JSON.stringify(
+                categories.map((each) => ({ ...each, id: deps.ids.next() })),
+              ),
+              groupId,
+            ),
         ]);
         return joined?.meta.changes === 1 ? { groupId } : undefined;
       }),
