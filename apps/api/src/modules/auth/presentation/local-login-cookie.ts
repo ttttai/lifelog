@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { CookieOptions } from "hono/utils/cookie";
+import { findLocalLoginUser } from "../application/local-login";
 
 const NAME = "lifelog_local_user";
 const OPTIONS: CookieOptions = {
@@ -15,9 +16,9 @@ export function isLocalLoginUsable(c: Context, enabled: boolean) {
   return enabled && LOCAL_HOSTNAMES.includes(new URL(c.req.url).hostname);
 }
 
-// 使えないときは、Cookieを読まない。
-export function readLocalLoginEmail(c: Context, enabled: boolean) {
-  return isLocalLoginUsable(c, enabled) ? getCookie(c, NAME) : undefined;
+// 候補にないメールアドレスは、ログインしていないとみなす。
+export function readLocalLoginEmail(c: Context) {
+  return findLocalLoginUser(getCookie(c, NAME) ?? "")?.email;
 }
 
 export function writeLocalLoginCookie(c: Context, email: string) {

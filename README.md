@@ -65,7 +65,7 @@ pnpm dev
 
 ログイン画面で、`user1@example.com`、`user2@example.com`、`user3@example.com` の3人から選びます。パスワードはありません。招待を試すときは、別のブラウザかプライベートウィンドウで2人目にログインし、招待リンクを開きます。
 
-このログインは、`pnpm dev` と `pnpm preview`（E2Eテスト用を含む）で起動し、`localhost` か `127.0.0.1` で開いたときだけ使えます。本番のログインはまだありません。
+このログインは、`pnpm dev` と `pnpm preview`（E2Eテスト用を含む）で起動し、`localhost` か `127.0.0.1` で開いたときだけ使えます。それ以外の場所では、Cloudflare Accessの署名がないリクエストをAPIがすべて断ります。
 
 ビルドした画面をAPIと同じWorkerから配信して確かめるには、次を実行して http://localhost:8787 を開きます。
 

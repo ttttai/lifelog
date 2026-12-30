@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@hono/cloudflare-access": "~0.4.2",
     "@lifelog/contract": "workspace:*",
     "@lifelog/domain": "workspace:*",
     "drizzle-orm": "~0.45.4",

@@ -206,6 +206,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@hono/cloudflare-access':
+        specifier: ~0.4.2
+        version: 0.4.2(hono@5.0.6)
       '@lifelog/contract':
         specifier: workspace:*
         version: link:../../packages/contract
@@ -967,6 +970,11 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+
+  '@hono/cloudflare-access@0.4.2':
+    resolution: {integrity: sha512-v16N0axj4XFBj7JwF+BRNqQg+mBVkk6uq/KbERA/r4DcIeWdMtXFOAhtKGRpw9/4q/CEnWyFer+x4i03SfOYFg==}
+    peerDependencies:
+      hono: '>=4.0.0'
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -3628,6 +3636,10 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.13': {}
+
+  '@hono/cloudflare-access@0.4.2(hono@5.0.6)':
+    dependencies:
+      hono: 5.0.6
 
   '@img/colour@1.1.0': {}
 

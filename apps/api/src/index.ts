@@ -2,6 +2,11 @@ import { createApp } from "./app";
 import { createD1FixedCostRepository } from "./modules/account-book/infrastructure/d1-fixed-cost-repository";
 import { createD1TransactionRepository } from "./modules/account-book/infrastructure/d1-transaction-repository";
 import { createD1UserRepository } from "./modules/auth/infrastructure/d1-user-repository";
+import {
+  type AccessConfig,
+  createAccessVerifier,
+  type VerifyAccess,
+} from "./modules/auth/presentation/access-login";
 import { createD1CategoryRepository } from "./modules/categories/infrastructure/d1-category-repository";
 import { createD1EventRepository } from "./modules/events/infrastructure/d1-event-repository";
 import { createD1GroupRepository } from "./modules/groups/infrastructure/d1-group-repository";
@@ -15,7 +20,27 @@ import { systemClock } from "./shared/infrastructure/system-clock";
 
 // LOCAL_LOGINは公開する設定に残さないためにwrangler.jsoncに書かず、
 // devとpreviewのスクリプトで渡す。
-type LocalEnv = Env & { LOCAL_LOGIN?: string };
+// ACCESS_*は公開した環境のシークレット。どれも、あるとは限らない。
+type AppEnv = Env & {
+  LOCAL_LOGIN?: string;
+  ACCESS_TEAM_NAME?: string;
+  ACCESS_AUD?: string;
+};
+
+// 公開鍵を毎回取りに行かないように、Workerが動いている間は使い回す。
+// 設定は公開し直すまで変わらないので、作り直すのはテストで変えたときだけ。
+let access: { config: AccessConfig; verify: VerifyAccess } | undefined;
+
+function accessVerifier(config: AccessConfig): VerifyAccess {
+  if (
+    access?.config.teamName !== config.teamName ||
+    access?.config.aud !== config.aud ||
+    access === undefined
+  ) {
+    access = { config, verify: createAccessVerifier(config) };
+  }
+  return access.verify;
+}
 
 export default {
   fetch(request, env, ctx) {
@@ -48,7 +73,11 @@ export default {
       }),
       clock: systemClock,
       localLoginEnabled: env.LOCAL_LOGIN === "enabled",
+      verifyAccess: accessVerifier({
+        teamName: env.ACCESS_TEAM_NAME,
+        aud: env.ACCESS_AUD,
+      }),
     });
     return app.fetch(request, env, ctx);
   },
-} satisfies ExportedHandler<LocalEnv>;
+} satisfies ExportedHandler<AppEnv>;
