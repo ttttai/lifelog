@@ -12,10 +12,18 @@ type Props = {
   /** 閉じた後に、開く前の場所へフォーカスを戻す。 */
   onReturnFocus: () => void;
   children: ReactNode;
+  /** スクロールしても動かない、下の操作。 */
+  footer?: ReactNode;
 };
 
 /** 置いている間、開いている。スマホは下から、768px以上は中央に出す。 */
-export function Sheet({ title, onClose, onReturnFocus, children }: Props) {
+export function Sheet({
+  title,
+  onClose,
+  onReturnFocus,
+  children,
+  footer,
+}: Props) {
   const closed = useRef(false);
   const close = () => {
     if (closed.current) return;
@@ -90,11 +98,14 @@ export function Sheet({ title, onClose, onReturnFocus, children }: Props) {
             })}
             {...pullArea(!scrolls)}
             className={cn(
-              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link md:rounded-b-[18px] md:pt-4 md:pb-4",
+              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-4 -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link md:pt-4",
               !scrolls && pullTouch,
             )}
           >
             <div>{children}</div>
+          </div>
+          <div className="shrink-0 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4">
+            {footer}
           </div>
         </Dialog.Content>
       </Dialog.Portal>

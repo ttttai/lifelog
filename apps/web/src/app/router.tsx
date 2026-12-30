@@ -13,6 +13,7 @@ import {
   validateCalendarSearch,
   validateDaySearch,
 } from "./calendar-search";
+import { AddEvent, EditEvent, EventDetail } from "./event-routes";
 import { focusHeadingOnNavigation } from "./focus-heading";
 import { Home } from "./home";
 import { Invitation } from "./invitation-routes";
@@ -39,12 +40,33 @@ const rootRoute = createRootRoute({
     </InvitePartnerProvider>
   ),
 });
+// 開く前の画面に戻る画面は、スマホでは下のメニューを出さない。
+const subPage = { hideBottomMenu: true };
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  // ほかの画面には引き継がない。
+  // 予定の追加のほかの画面には引き継がない。
   validateSearch: validateDaySearch,
   component: Home,
+});
+const addEventRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/events/new",
+  validateSearch: validateDaySearch,
+  component: AddEvent,
+  staticData: subPage,
+});
+const eventRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/events/$eventId",
+  component: EventDetail,
+  staticData: subPage,
+});
+const editEventRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/events/$eventId/edit",
+  component: EditEvent,
+  staticData: subPage,
 });
 const invitePartnerRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -67,8 +89,6 @@ const settingsIndexRoute = createRoute({
   path: "/",
   component: Settings,
 });
-// 設定の下の画面は、スマホでは下のメニューを出さない。
-const subPage = { hideBottomMenu: true };
 const displayNameRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "display-name",
@@ -92,6 +112,9 @@ export function createAppRouter() {
   const router = createRouter({
     routeTree: rootRoute.addChildren([
       homeRoute,
+      addEventRoute,
+      eventRoute,
+      editEventRoute,
       invitePartnerRoute,
       invitationRoute,
       settingsRoute.addChildren([

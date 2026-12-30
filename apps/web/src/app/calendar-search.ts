@@ -1,5 +1,7 @@
 import {
+  FIRST_DATE,
   isLocalDate,
+  LAST_DATE,
   type LocalDate,
   monthGrid,
   parseYearMonth,
@@ -15,9 +17,9 @@ export type CalendarSearch = {
   view?: CalendarView;
 };
 
-/** カレンダーの画面だけで使う検索パラメータ。 */
+/** カレンダーと、予定の追加の画面だけで使う検索パラメータ。 */
 export type DaySearch = {
-  /** 詳細を開いている日。 */
+  /** 詳細を開いている日。追加の画面では、最初に入れておく日。 */
   day?: LocalDate;
 };
 
@@ -32,8 +34,8 @@ export const validateCalendarSearch = (
 });
 
 // 表示できる最初と最後の月。その表に出る前後の月の日付も開ける。
-const FIRST_MONTH: YearMonth = "2000-01";
-const LAST_MONTH: YearMonth = "2099-12";
+const FIRST_MONTH = toYearMonth(FIRST_DATE);
+const LAST_MONTH = toYearMonth(LAST_DATE);
 const FIRST_DAY = monthGrid(FIRST_MONTH)[0] as LocalDate;
 const LAST_DAY = monthGrid(LAST_MONTH).at(-1) as LocalDate;
 
@@ -49,11 +51,17 @@ export const validateDaySearch = ({
       : undefined,
 });
 
+// 表示できる範囲の外の日付では、端の月。
+const displayableMonth = (date: LocalDate): YearMonth =>
+  parseYearMonth(toYearMonth(date)) ??
+  (date < FIRST_MONTH ? FIRST_MONTH : LAST_MONTH);
+
 /** 詳細を開いている日が表に出る月。monthの表に出ていれば、monthのまま。 */
-export function monthWithDay(month: YearMonth, day?: LocalDate): YearMonth {
-  if (!day || monthGrid(month).includes(day)) return month;
-  return (
-    parseYearMonth(toYearMonth(day)) ??
-    (day < FIRST_MONTH ? FIRST_MONTH : LAST_MONTH)
-  );
+export const monthWithDay = (month: YearMonth, day?: LocalDate): YearMonth =>
+  !day || monthGrid(month).includes(day) ? month : displayableMonth(day);
+
+/** その日付の月を出す、URLの指定。当月は指定しない。 */
+export function calendarMonth(date: LocalDate, today: LocalDate) {
+  const month = displayableMonth(date);
+  return month === toYearMonth(today) ? undefined : month;
 }

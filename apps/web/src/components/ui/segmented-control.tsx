@@ -2,8 +2,12 @@ import { useId } from "react";
 import { cn } from "../../lib/cn";
 
 type Props<T extends string> = {
-  /** 画面には出さない、グループの名前。 */
+  /** グループの名前。 */
   label: string;
+  /** 名前を画面に出すときの見た目。省略すると出さない。 */
+  labelClassName?: string;
+  /** 選んだ値が正しくない理由の要素のid。 */
+  errorId?: string;
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
@@ -13,6 +17,8 @@ type Props<T extends string> = {
 // ラジオボタンなので、矢印キーでも選べる。
 export function SegmentedControl<T extends string>({
   label,
+  labelClassName = "sr-only",
+  errorId,
   options,
   value,
   onChange,
@@ -23,8 +29,12 @@ export function SegmentedControl<T extends string>({
   return (
     // fieldsetの中では高さを割合や配置で引き継げないので、見た目は内側のdivに持たせる。
     // fieldsetは中身より狭くならないため、min-w-0で長い名前を省略できるようにする。
-    <fieldset className="min-w-0">
-      <legend className="sr-only">{label}</legend>
+    <fieldset
+      className="min-w-0"
+      aria-describedby={errorId}
+      data-invalid={errorId ? "" : undefined}
+    >
+      <legend className={labelClassName}>{label}</legend>
       <div
         className={cn(
           "flex h-[34px] rounded-full bg-surface px-[3px]",

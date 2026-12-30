@@ -5,10 +5,14 @@ import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { z } from "zod";
 import { Screen } from "../../components/screen";
+import {
+  BackLink,
+  headerActionClass,
+  SubHeader,
+} from "../../components/sub-header";
 import { TextField } from "../../components/text-field";
 import { rejectedField, requestJson } from "../../lib/api-client";
 import { useShowSavedNotice } from "./saved-notice";
-import { SubHeader } from "./sub-header";
 import { useSetMyGroup } from "./use-set-my-group";
 
 // 名前を1つだけ変える画面。保存できたら親の画面に戻る。
@@ -78,13 +82,13 @@ export function NameFormScreen<Body extends Record<string, string>>({
       <form onSubmit={submit}>
         <SubHeader
           title={title}
-          backTo={parentPath}
+          leading={<BackLink to={parentPath} />}
           action={
             // disabledにするとフォーカスが外れる。二重の送信はsubmitで防ぐ。
             <button
               type="submit"
               aria-disabled={save.isPending || undefined}
-              className="min-h-11 cursor-pointer text-right text-sm font-bold text-link aria-disabled:cursor-default aria-disabled:opacity-50"
+              className={headerActionClass}
             >
               保存
             </button>

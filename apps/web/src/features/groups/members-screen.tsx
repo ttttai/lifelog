@@ -1,13 +1,13 @@
 import { type Group, MAX_GROUP_MEMBERS } from "@lifelog/contract";
 import { Screen } from "../../components/screen";
+import { BackLink, SubHeader } from "../../components/sub-header";
 import { InvitationSection } from "./invitation-section";
 import { SettingRow } from "./setting-row";
-import { SubHeader } from "./sub-header";
 
 export function MembersScreen({ group }: { group: Group }) {
   return (
     <Screen className="px-5 pt-1">
-      <SubHeader title="メンバーと招待" backTo="/settings" />
+      <SubHeader title="メンバーと招待" leading={<BackLink to="/settings" />} />
       <div>
         <SettingRow
           className="min-h-[52px]"

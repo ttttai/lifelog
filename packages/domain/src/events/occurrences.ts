@@ -4,8 +4,6 @@ import { type EventDraft, isLocalDate, type Recurrence } from "./event-rules";
 
 export type Occurrence = { startDate: LocalDate; endDate: LocalDate };
 
-const LAST_DATE: LocalDate = "9999-12-31";
-
 const INTERVALS: Record<
   Exclude<Recurrence, "none">,
   { unit: "day" | "month"; step: number }
@@ -45,10 +43,7 @@ export function occurrencesBetween(
   return starts
     .map((start) => ({
       startDate: start,
-      endDate:
-        daysBetween(start, LAST_DATE) < length
-          ? LAST_DATE
-          : addDays(start, length),
+      endDate: addDays(start, length),
     }))
     .filter((occurrence) => occurrence.endDate >= from);
 }

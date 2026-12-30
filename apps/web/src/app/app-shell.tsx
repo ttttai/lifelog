@@ -1,8 +1,10 @@
-import { Link, Outlet, useMatches } from "@tanstack/react-router";
+import type { LocalDate } from "@lifelog/contract";
+import { Link, Outlet, useMatches, useSearch } from "@tanstack/react-router";
+import { Fragment } from "react";
 import { useMe } from "../features/auth/use-me";
 import { cn } from "../lib/cn";
 
-// 画面を作る段階で項目を足す。
+// 画面を作る段階で項目を足す。スマホでは「追加」が真ん中になるように並べる。
 const items = [
   {
     to: "/",
@@ -28,6 +30,8 @@ export function AppShell() {
   const hideMenu = useMatches({
     select: (matches) => matches.some((match) => match.staticData.hideMenu),
   });
+  // 1日の詳細を開いていれば、その日に追加する。追加の画面では同じURLになり、履歴は増えない。
+  const day = useSearch({ strict: false, select: ({ day }) => day });
   // グループがなければ、移れる画面がない。
   const showMenu = group && !hideMenu;
 
@@ -53,24 +57,31 @@ export function AppShell() {
         >
           <p className="hidden px-2 text-xl font-bold md:block">LifeLog</p>
           <ul className="flex md:mt-5 md:flex-col md:gap-1.5">
-            {items.map(({ to, label, exact, icon }) => (
-              <li key={to} className="flex-1 md:flex-none">
-                <Link
-                  to={to}
-                  // 1日の詳細を開いてURLにdayが付いても、選んだままにする。
-                  activeOptions={{ exact, includeSearch: false }}
-                  className="flex h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-faint aria-[current=page]:text-ink md:h-[42px] md:flex-row md:justify-start md:gap-2.5 md:rounded-[10px] md:px-3 md:text-sm md:text-sub md:aria-[current=page]:bg-surface md:aria-[current=page]:font-bold md:aria-[current=page]:text-ink"
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 22 22"
-                    className="size-[22px] fill-none stroke-current stroke-[1.8] [stroke-linecap:round] [stroke-linejoin:round]"
+            {/* 見た目とTabの順がそろうように、並べ替えずに、幅ごとの位置に置く。 */}
+            <AddItem day={day} className="max-md:hidden" />
+            {items.map(({ to, label, exact, icon }, index) => (
+              <Fragment key={to}>
+                {index === items.length / 2 && (
+                  <AddItem day={day} className="md:hidden" />
+                )}
+                <li className="flex-1 md:flex-none">
+                  <Link
+                    to={to}
+                    // 1日の詳細を開いてURLにdayが付いても、選んだままにする。
+                    activeOptions={{ exact, includeSearch: false }}
+                    className="flex h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-medium text-faint aria-[current=page]:text-ink md:h-[42px] md:flex-row md:justify-start md:gap-2.5 md:rounded-[10px] md:px-3 md:text-sm md:text-sub md:aria-[current=page]:bg-surface md:aria-[current=page]:font-bold md:aria-[current=page]:text-ink"
                   >
-                    <path d={icon} />
-                  </svg>
-                  {label}
-                </Link>
-              </li>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 22 22"
+                      className="size-[22px] fill-none stroke-current stroke-[1.8] [stroke-linecap:round] [stroke-linejoin:round]"
+                    >
+                      <path d={icon} />
+                    </svg>
+                    {label}
+                  </Link>
+                </li>
+              </Fragment>
             ))}
           </ul>
         </nav>
@@ -79,5 +90,32 @@ export function AppShell() {
         <Outlet />
       </div>
     </div>
+  );
+}
+
+function AddItem({ day, className }: { day?: LocalDate; className: string }) {
+  return (
+    <li
+      className={cn(
+        "flex flex-1 items-center justify-center md:mb-2.5 md:flex-none",
+        className,
+      )}
+    >
+      <Link
+        to="/events/new"
+        search={{ day }}
+        activeOptions={{ includeSearch: false }}
+        className="flex size-[46px] items-center justify-center gap-1.5 rounded-full bg-ink text-sm font-bold text-white outline-offset-2 md:h-[42px] md:w-full md:rounded-[10px]"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="size-4 overflow-visible fill-none stroke-current stroke-[2.2] [stroke-linecap:round] md:size-2.5 md:stroke-[3]"
+        >
+          <path d="M8 0V16M0 8H16" />
+        </svg>
+        <span className="max-md:sr-only">追加</span>
+      </Link>
+    </li>
   );
 }

@@ -5,10 +5,16 @@ export {
   monthGrid,
   type YearMonth,
 } from "./calendar/month-grid";
-export { msUntilNextDayInJapan, todayInJapan } from "./calendar/today";
+export {
+  hourInJapan,
+  msUntilNextDayInJapan,
+  todayInJapan,
+} from "./calendar/today";
 export {
   addMonths,
   dayOfWeek,
+  FIRST_DATE,
+  LAST_DATE,
   parseYearMonth,
   toYearMonth,
 } from "./calendar/year-month";
@@ -22,6 +28,7 @@ export {
   type EventDraft,
   type EventError,
   type EventProblem,
+  isEventDate,
   isEventRange,
   isLocalDate,
   RECURRENCES,

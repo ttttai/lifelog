@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { msUntilNextDayInJapan, todayInJapan } from "./today";
+import { hourInJapan, msUntilNextDayInJapan, todayInJapan } from "./today";
 
 describe("todayInJapan", () => {
   test.each([
@@ -7,6 +7,16 @@ describe("todayInJapan", () => {
     ["2026-12-31T15:00:00Z", "2027-01-01"],
   ])("日本時間の0時に日付が変わる（%s は %s）", (now, expected) => {
     expect(todayInJapan(new Date(now))).toBe(expected);
+  });
+});
+
+describe("hourInJapan", () => {
+  test.each([
+    ["2026-12-31T14:59:59Z", 23],
+    ["2026-12-31T15:00:00Z", 0],
+    ["2027-01-14T03:00:00Z", 12],
+  ])("日本時間の「時」を返す（%s は %i時）", (now, expected) => {
+    expect(hourInJapan(new Date(now))).toBe(expected);
   });
 });
 

@@ -152,32 +152,32 @@ test("ずっと前に始まった毎月と毎年の予定も、前から続く�
   ).toEqual(["9999-01-31"]);
 });
 
-test.each(RECURRENCES.filter((r) => r !== "none"))(
-  "9999年12月31日で終わり、それより後の日付を作らない（%s）",
-  (recurrence) => {
-    const last = event({
-      startDate: "9999-12-31",
-      endDate: "9999-12-31",
-      recurrence,
-    });
+// 予定に使える最後の日は2099-12-31で、2099年12月の表は2100-01-09まで。
+test("表示できる範囲の終わりでも、範囲を越えて続く回を含めて返す", () => {
+  const lastYear = { startDate: "2098-12-31", endDate: "2099-12-31" };
+  const until = { recurrenceUntil: "2099-12-31" };
+  const range = ["2099-11-29", "2100-01-09"] as const;
 
-    expect(occurrencesBetween(last, "9999-12-01", "9999-12-31")).toEqual([
-      { startDate: "9999-12-31", endDate: "9999-12-31" },
-    ]);
-  },
-);
-
-test("9999年を越えて続く回の終了日は、9999年12月31日にする", () => {
-  const daily = event({
-    startDate: "9999-12-30",
-    endDate: "9999-12-31",
-    recurrence: "daily",
-  });
-
-  expect(occurrencesBetween(daily, "9999-12-31", "9999-12-31")).toEqual([
-    { startDate: "9999-12-30", endDate: "9999-12-31" },
-    { startDate: "9999-12-31", endDate: "9999-12-31" },
+  expect(occurrencesBetween(event(lastYear), ...range)).toEqual([lastYear]);
+  const monthly = occurrencesBetween(
+    event({ ...lastYear, ...until, recurrence: "monthly" }),
+    ...range,
+  );
+  expect(starts(monthly)).toEqual([
+    "2098-12-31",
+    "2099-01-31",
+    "2099-03-31",
+    "2099-05-31",
+    "2099-07-31",
+    "2099-08-31",
+    "2099-10-31",
+    "2099-12-31",
   ]);
+  expect(monthly.at(-1)?.endDate).toBe("2100-12-31");
+  // 終わりを決めていない繰り返しは、表の最後の日まで出る。
+  expect(
+    occurrencesBetween(event({ recurrence: "daily" }), ...range),
+  ).toHaveLength(42);
 });
 
 describe("1日ずつ数える方法と同じ結果になる", () => {

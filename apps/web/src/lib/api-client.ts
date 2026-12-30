@@ -38,7 +38,7 @@ export async function requestJson<T>(
     body,
   }: {
     schema: z.ZodType<T>;
-    method?: "GET" | "POST" | "PATCH" | "DELETE";
+    method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
     body?: unknown;
   },
 ): Promise<T> {
