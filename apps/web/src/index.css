@@ -173,6 +173,10 @@
   body {
     color: var(--color-ink);
   }
+  /* 画面全体の動きには、htmlの指定だけが効く。 */
+  html:has([data-fixed-screen]) {
+    overscroll-behavior-y: none;
+  }
   /* viewport-fit=coverで横向きにすると、切り欠きの下に入るのを防ぐ。
      bodyの余白は、シートを開いている間radix-uiが0にするので使わない。 */
   #root {
