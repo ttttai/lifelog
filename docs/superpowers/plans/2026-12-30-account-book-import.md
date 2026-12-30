@@ -209,7 +209,7 @@ git commit -m "feat: 「わが家計」の記録をLifeLogの形に変換する"
 決めておくこと:
 
 - `export-old.sql` は `BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` で始め、`to_jsonb` と `jsonb_agg` で1つのJSONを出す。`OldExport` の項目のほかに、予算の2つの表と、資産の3つの表を同じ名前で入れる。表示名は `profiles` から取る。`auth.users`、招待、LINEの表、`app_private` は読まない。`deleted_at` のある記録は出さない。
-- `export-old.sh` は、接続文字列をコマンドの引数と画面に出さず、Dockerには `-e PROD_DB_URL` と名前だけを渡す。`psql` は `--no-psqlrc --tuples-only --no-align --set ON_ERROR_STOP=1` で動かす。一時的な名前に書き、成功したときだけ `old.json` にする。`umask 077` にする。
+- `export-old.sh` は、接続文字列をコマンドの引数と画面に出さず、Dockerには `-e PROD_DB_URL` と名前だけを渡す。`psql` は `--no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1` で動かす。`--quiet` がないと、`BEGIN` などの表示がJSONに混ざる。一時的な名前に書き、成功したときだけ `old.json` にする。`umask 077` にする。
 - `settings.json` がなければ、`prepare` は、両方のグループとメンバーの表示名と番号を並べたひな形を `settings.json` に書き、`needs_settings` を返す。`members` の値は空にする。
 - `prepare` は、変換 → 手元のSQLiteに入れる → 合計を比べる、の順に行う。1つでも合わなければ `report.md` に理由を書き、前に作った `import.sql` があれば消して `stopped` を返す。
 - 重複の候補は、日付、種類、金額、カテゴリが同じ支出と収入と、名前が同じ固定費。候補があっても止めない。
@@ -237,7 +237,7 @@ Expected: すべて成功する。
 
 - [ ] **Step 3: 作ったデータで、取り出しから確認までを通して試す**
 
-「わが家計」のマイグレーションをDockerの空の `postgres:17` に当て、作ったデータを入れて `export-old.sql` を動かす。Supabaseの `auth` スキーマが要るものは、「わが家計」の `compose.yaml` の構成を使う。できた `old.json` で `prepare` を動かし、手元のD1（`--local`）に入れて `verify` が成功することを確かめる。
+「わが家計」のマイグレーションをDockerの空の `postgres:17` に当て、作ったデータを入れて `export-old.sql` を動かす。Supabaseの `auth` スキーマが要るものは、「わが家計」の `compose.yaml` の構成を使う。できた `old.json` が1つのJSONとして読めることを確かめてから `prepare` を動かし、手元のD1（`--local`）に入れて `verify` が成功することを確かめる。
 
 - [ ] **Step 4: `README.md` にTask 3の手順を書き、すべての確認コマンドを通して、コミットする**
 
@@ -258,8 +258,8 @@ pnpm --filter @lifelog/api exec wrangler d1 export lifelog --remote --no-schema 
 ```
 
 - [ ] **Step 3: `prepare` を動かし、`settings.json` を埋めて、もう一度動かす。** Expected: 件数と「一致しました」が出る。
-- [ ] **Step 4: 利用者が `report.md` を見る。** 月ごとの合計を「わが家計」の画面と2か月分くらべ、カテゴリの移す先と、重複の候補を決める。直す点があれば `settings.json` を直してStep 3に戻る。
-- [ ] **Step 5: 切り替える日に、二人とも両方のアプリの入力を止め、Step 1から3をもう一度行う。** 重複の候補が残っていないことを確かめる。
+- [ ] **Step 4: 利用者が `report.md` を見る。** 月ごとの合計を「わが家計」の画面と2か月分くらべ、カテゴリの移す先を決める。違っていれば `settings.json` を直してStep 3に戻る。重複の候補が同じ記録なら、LifeLogに入力したほうを利用者がアプリで消し、Step 2に戻る。
+- [ ] **Step 5: 切り替える日に、二人とも両方のアプリの入力を止め、Step 1から3をもう一度行う。** 残っている重複の候補が、別々の記録であることを利用者が確かめる。
 - [ ] **Step 6: 利用者から、本番に入れる了承をもらう。** 件数と、戻し方を伝える。
 - [ ] **Step 7: 今の位置を控え、入れる。** `lifelog-before.txt` の位置は、戻すときに使う。
 
