@@ -23,6 +23,12 @@ export const hasFailed = (
   query: Pick<UseQueryResult, "isError" | "isPending" | "isFetchedAfterMount">,
 ) => query.isError || (query.isPending && query.isFetchedAfterMount);
 
+/** まとめて読み直す。1つでも読めなければ、isErrorはtrue。 */
+export async function refetchAll(queries: Pick<UseQueryResult, "refetch">[]) {
+  const results = await Promise.all(queries.map(({ refetch }) => refetch()));
+  return { isError: results.some(({ isError }) => isError) };
+}
+
 export function createQueryClient() {
   // ログインが切れていたら自分の情報を取り直し、ログイン画面に切り替える。
   const checkSession = (error: unknown) => {

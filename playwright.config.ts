@@ -7,13 +7,15 @@ const EVENT_CATEGORIES = "**/event-categories.spec.ts";
 const INVITATION = "**/invitation.spec.ts";
 const SWITCHES = "**/calendar-switches.spec.ts";
 const ACCOUNT_BOOK = "**/account-book.spec.ts";
+const ACCEPTANCE = "**/acceptance.spec.ts";
 
 const chromium = (width: number, height: number) => ({
   ...devices["Desktop Chrome"],
   viewport: { width, height },
 });
 
-// iPhoneと同じWebKitで、カレンダーの大きさ、ダブルタップ、日付の欄を確かめる。手元ではブラウザの追加が要るので、CIだけで動かす。
+// iPhoneと同じWebKitで、ブラウザによって違いが出やすい、画面の大きさ、押し方、入力欄と、
+// 仕様書の受け入れ条件を確かめる。手元ではブラウザの追加が要るので、CIだけで動かす。
 const webkit = (
   name: string,
   testMatch: string | string[],
@@ -61,6 +63,7 @@ export default defineConfig({
         INVITATION,
         SWITCHES,
         ACCOUNT_BOOK,
+        ACCEPTANCE,
       ],
       use: chromium(375, 812),
     },
@@ -73,6 +76,7 @@ export default defineConfig({
         INVITATION,
         SWITCHES,
         ACCOUNT_BOOK,
+        ACCEPTANCE,
       ],
       use: chromium(1280, 800),
     },
@@ -154,6 +158,20 @@ export default defineConfig({
       dependencies: ["mobile-account-book"],
       use: chromium(1280, 800),
     },
+    // 受け入れ条件のテストもグループを作り直すので、最後に1つずつ動かす。
+    {
+      name: "mobile-acceptance",
+      testMatch: ACCEPTANCE,
+      dependencies: ["desktop-account-book"],
+      use: chromium(375, 812),
+    },
+    {
+      name: "desktop-acceptance",
+      testMatch: ACCEPTANCE,
+      dependencies: ["mobile-acceptance"],
+      use: chromium(1280, 800),
+    },
+    ...webkit("webkit-acceptance", ACCEPTANCE, ["desktop-acceptance"]),
   ],
   webServer: {
     // 手元のデータを消さないように、専用の場所のDBを毎回作り直す。

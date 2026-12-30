@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { flushSync } from "react-dom";
 import { ItemLoading } from "../../components/item-placeholders";
 import { LoadErrorNotice } from "../../components/load-error";
+import { NoticeStack } from "../../components/saved-notice";
 import { Screen } from "../../components/screen";
 import {
   BackLink,
@@ -225,13 +226,12 @@ function CategoryList({ group, kind, failure, onFailureChange }: ListProps) {
             {kindTexts[kind].keeps}。
           </p>
           {/* 長い一覧の途中でも見え、最後までスクロールすれば行に重ならない。 */}
-          <div className="sticky bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 mt-auto flex flex-col gap-2">
+          <NoticeStack className="sticky bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 mt-auto">
             {loadFailed && (
               <LoadErrorNotice
                 retrying={query.isFetching}
                 onRetry={() => query.refetch()}
                 buttonRef={focus.ref("retry")}
-                className="static w-full"
               />
             )}
             {failure && (
@@ -242,7 +242,7 @@ function CategoryList({ group, kind, failure, onFailureChange }: ListProps) {
                 {failure}
               </p>
             )}
-          </div>
+          </NoticeStack>
         </>
       )}
     </div>

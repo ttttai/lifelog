@@ -273,7 +273,6 @@ export function TodoListScreen({
               retrying={query.isFetching}
               onRetry={retry}
               buttonRef={focus.buttonRef}
-              className="static w-full"
             />
           )}
           {completion.failures.length > 0 && (
