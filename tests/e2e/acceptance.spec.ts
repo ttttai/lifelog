@@ -4,6 +4,7 @@ import { makeGroupOfTwo } from "./group-of-two";
 import { homeHeading } from "./home";
 import { headingLayout, layout } from "./layout";
 import { logIn } from "./login";
+import { skipRetryWaits } from "./skip-retry-waits";
 
 // 仕様書とissue #8の受け入れ条件を、条件の文をそのままテストの名前にして、上から順に確かめる。
 // グループを作り直すので、ほかのテストの後に、1つずつ動かす。
@@ -703,15 +704,39 @@ test.describe("仕様書の受け入れ条件", () => {
   });
 });
 
+/** 端末に負担をかけすぎないように、5つずつ同時に行う。 */
+async function fiveAtATime<T>(items: T[], run: (item: T) => Promise<void>) {
+  const rest = [...items];
+  const next = async (): Promise<void> => {
+    const item = rest.shift();
+    if (item === undefined) return;
+    await run(item);
+    await next();
+  };
+  await Promise.all(Array.from({ length: 5 }, next));
+}
+
 const FAILED = /サーバーにつながりません|読み込めませんでした/;
 const RETRY = "もう一度試す";
 const messages = (page: Page) =>
   page.getByRole("alert").or(page.getByRole("status"));
 
+/** 同じ人として開く。時計を進めても、ほかの画面の時計は進まない。 */
+async function openAsSame(from: Page) {
+  const context = from.context();
+  const other = await context.browser()?.newContext({
+    storageState: await context.storageState(),
+    viewport: from.viewportSize(),
+  });
+  if (!other) throw new Error("ブラウザがありません");
+  const page = await other.newPage();
+  await setClock(page);
+  return page;
+}
+
 /** 途中で通信を切れる画面を、同じ人として開く。画面そのものは読み込める。 */
 async function openCuttable(from: Page) {
-  const page = await from.context().newPage();
-  await setClock(page);
+  const page = await openAsSame(from);
   let connected = true;
   await page.route("**/api/**", (route) =>
     connected ? route.continue() : route.abort(),
@@ -742,10 +767,7 @@ async function expectRecovery(
   path: string,
   content: string | RegExp,
 ) {
-  // 読み込みは、3回試し直してから失敗になる。
-  await expect(messages(page).filter({ hasText: FAILED }), path).toBeVisible({
-    timeout: 20_000,
-  });
+  await skipRetryWaits(page, messages(page).filter({ hasText: FAILED }), path);
   setConnected(true);
   await button(page, RETRY).click();
   await expect(button(page, RETRY), path).toHaveCount(0);
@@ -811,16 +833,15 @@ test.describe("issue #8の受け入れ条件", () => {
         [`/settings/categories/${records.trip.id}`, "選んだ色は"],
         [`/invite/${"a".repeat(43)}`, /招待リンク/],
       ];
-      await Promise.all(
-        screens.map(async ([path, content]) => {
-          const target = await openCuttable(page);
-          await target.page.goto("/settings");
-          await expect(button(target.page, "ログアウト")).toBeVisible();
-          target.setConnected(false);
-          await moveTo(target.page, path);
-          await expectRecovery(target, path, content);
-        }),
-      );
+      await fiveAtATime(screens, async ([path, content]) => {
+        const target = await openCuttable(page);
+        await target.page.goto("/settings");
+        await expect(button(target.page, "ログアウト")).toBeVisible();
+        target.setConnected(false);
+        await moveTo(target.page, path);
+        await expectRecovery(target, path, content);
+        await target.page.context().close();
+      });
     });
 
     test("内容が出ている間に切れたとき", async ({ browser, page }) => {
@@ -832,25 +853,25 @@ test.describe("issue #8の受け入れ条件", () => {
         ["/settings", "ふたりの家"],
         ["/settings/members", "ふたりの家"],
       ];
-      await Promise.all(
-        screens.map(async ([path, content]) => {
-          const target = await openCuttable(page);
-          await target.page.goto(path);
-          await expect(target.page.getByText(content).first()).toBeVisible();
-          target.setConnected(false);
-          // 切れる前に始まった読み込みは成功することがあるので、知らせが出るまで戻り直す。
-          await expect(async () => {
-            await returnToApp(target.page);
-            await expect(
-              messages(target.page).filter({ hasText: FAILED }),
-              path,
-            ).toBeVisible({ timeout: 12_000 });
-          }).toPass({ timeout: 40_000 });
-          // 出ていた内容は消えない。
-          await expect(target.page.getByText(content).first()).toBeVisible();
-          await expectRecovery(target, path, content);
-        }),
-      );
+      await fiveAtATime(screens, async ([path, content]) => {
+        const target = await openCuttable(page);
+        await target.page.goto(path);
+        await expect(target.page.getByText(content).first()).toBeVisible();
+        target.setConnected(false);
+        // 切れる前に始まった読み込みは成功することがあるので、知らせが出るまで戻り直す。
+        await expect(async () => {
+          await returnToApp(target.page);
+          await target.page.clock.fastForward(4000);
+          await expect(
+            messages(target.page).filter({ hasText: FAILED }),
+            path,
+          ).toBeVisible({ timeout: 200 });
+        }).toPass({ timeout: 40_000, intervals: [50] });
+        // 出ていた内容は消えない。
+        await expect(target.page.getByText(content).first()).toBeVisible();
+        await expectRecovery(target, path, content);
+        await target.page.context().close();
+      });
     });
 
     test("保存するときに切れたとき", async ({ browser, page: first }) => {
@@ -1163,8 +1184,7 @@ test.describe("issue #8の受け入れ条件", () => {
         name: long,
         amount: 99_999_999,
       });
-      await page.setViewportSize(size);
-      for (const path of [
+      const paths = [
         "/",
         "/?view=account-book",
         `/?day=${inYear("06-22")}`,
@@ -1190,14 +1210,18 @@ test.describe("issue #8の受け入れ条件", () => {
         "/settings/categories?kind=expense",
         "/settings/categories/new",
         `/settings/categories/${trip.id}`,
-      ]) {
-        await page.goto(path);
-        await expect(page.locator("h1").first()).toBeVisible();
-        await page.waitForLoadState("networkidle");
-        await expect(page.getByText("読み込み中…")).toHaveCount(0);
+      ];
+      await fiveAtATime(paths, async (path) => {
+        const tab = await page.context().newPage();
+        await tab.setViewportSize(size);
+        await tab.goto(path);
+        await expect(tab.locator("h1").first()).toBeVisible();
+        await tab.waitForLoadState("networkidle");
+        await expect(tab.getByText("読み込み中…")).toHaveCount(0);
         // 崩れた画面がほかにもあれば、一度にわかるようにする。
-        expect.soft(await collisions(page), path).toEqual([]);
-      }
+        expect.soft(await collisions(tab), path).toEqual([]);
+        await tab.close();
+      });
     });
   }
 

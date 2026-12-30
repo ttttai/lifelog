@@ -4,6 +4,7 @@ import { homeHeading } from "./home";
 import { headingLayout, layout } from "./layout";
 import { openCalendar } from "./open-calendar";
 import { scrolledToEnd } from "./scrolled-to-end";
+import { skipRetryWaits } from "./skip-retry-waits";
 import { fingerDrag } from "./touch";
 
 test.use({ hasTouch: true });
@@ -273,7 +274,9 @@ test("家計簿で読み込みに失敗しても、カレンダーを動かさ�
   await page.goto(`/?month=${month}&view=account-book&day=${month}-15`);
 
   const retry = sheet(page).getByRole("button", { name: "もう一度試す" });
-  await expect(retry).toBeVisible({ timeout: 20_000 });
+  // 開く前に時計を進めると、ログインの確認が時間切れになる。
+  await expect(sheet(page)).toBeVisible();
+  await skipRetryWaits(page, retry);
   expect(await wholeLayout(page)).toEqual(first);
   offline = false;
   await retry.click();

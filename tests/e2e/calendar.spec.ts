@@ -6,6 +6,7 @@ import { homeHeading } from "./home";
 import { headingLayout, layout } from "./layout";
 import { openCalendar } from "./open-calendar";
 import { scrolledToEnd } from "./scrolled-to-end";
+import { skipRetryWaits } from "./skip-retry-waits";
 import { fingerDrag } from "./touch";
 
 const SIZES = [
@@ -426,8 +427,6 @@ test.describe("予定", () => {
   });
 
   test("読み込み中も失敗しても、カレンダーは動かない", async ({ page }) => {
-    // 再試行が終わるのを2回待つ。
-    test.slow();
     await openCalendar(page, "2026-12-29T03:00:00Z", `/?month=${inYear("08")}`);
     await expect(summary(page)).toContainText("予定0件");
     const todos = summary(page).getByText("未完了のTodo");
@@ -438,6 +437,12 @@ test.describe("予定", () => {
     const first = await wholeWithTodos();
 
     // 失敗は、再試行がすべて終わってから伝わる。
+    const expectFailed = async () => {
+      const alert = page.getByRole("alert");
+      const message = "サーバーにつながりません";
+      await skipRetryWaits(page, alert.filter({ hasText: message }));
+      await expect(alert).toHaveText(message);
+    };
     let offline = true;
     for (const path of ["events", "todos/due"]) {
       await page.route(`**/api/groups/*/${path}?*`, (route) =>
@@ -447,10 +452,7 @@ test.describe("予定", () => {
     await page.reload();
     await expect(summary(page)).toHaveText("予定–件未完了のTodo–件");
     expect(await wholeWithTodos()).toEqual(first);
-    await expect(page.getByRole("alert")).toHaveText(
-      "サーバーにつながりません",
-      { timeout: 20_000 },
-    );
+    await expectFailed();
     expect(await wholeWithTodos()).toEqual(first);
 
     // 試し直している間、知らせは文だけが変わり、大きさは変わらない。
@@ -462,10 +464,7 @@ test.describe("予定", () => {
       "もう一度読み込んでいます",
     );
     expect(await notice.boundingBox()).toEqual(noticeBox);
-    await expect(page.getByRole("alert")).toHaveText(
-      "サーバーにつながりません",
-      { timeout: 20_000 },
-    );
+    await expectFailed();
 
     offline = false;
     await retry.click();
