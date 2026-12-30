@@ -4,8 +4,8 @@ import type { TransactionKind } from "./transaction-rules";
 type Entry = {
   kind: TransactionKind;
   amount: number;
-  /** 受け取った人。支出はnull。 */
-  memberId: string | null;
+  /** 受け取った人。支出にはない。 */
+  memberId?: string | null;
   /** 収入は空。 */
   shares: Share[];
 };
