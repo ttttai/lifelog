@@ -130,8 +130,7 @@ const sections = () =>
   within(screen.getByRole("main"))
     .queryAllByRole("region")
     .map((region) => [
-      within(region).queryByRole("heading", { level: 2 })?.textContent ??
-        region.getAttribute("aria-label"),
+      within(region).getByRole("heading", { level: 2 }).textContent,
       ...within(region)
         .getAllByRole("listitem")
         .map(({ textContent }) => textContent?.replace(/\s+/g, " ").trim()),
@@ -169,11 +168,43 @@ test("円グラフは、支出を一覧と同じ順に並べ、選んだメン�
   await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
   expect(slices()).toEqual(["住居 ￥98,000（95%）", "外食 ￥5,601（5%）"]);
 
+  // 一覧と同じ色で、前のものが終わる位置から始める。
+  const [first, second] = screen
+    .getByTestId("category-chart")
+    .querySelectorAll("circle");
+  const share = (98_000 / 103_601) * 100;
+  expect(first).toHaveClass("stroke-category-blue");
+  expect(second).toHaveClass("stroke-category-orange");
+  expect(Number(first?.getAttribute("stroke-dashoffset"))).toBeCloseTo(0);
+  expect(Number(second?.getAttribute("stroke-dashoffset"))).toBeCloseTo(-share);
+  // 隣との間を少し空ける。
+  const length = Number.parseFloat(
+    first?.getAttribute("stroke-dasharray") ?? "",
+  );
+  expect(length).toBeLessThan(share);
+  expect(length).toBeGreaterThan(share - 1);
+
   await user.click(radio("たろう"));
   await waitFor(() =>
     expect(slices()).toEqual(["住居 ￥49,000（94%）", "外食 ￥3,101（6%）"]),
   );
 });
+
+test.each([
+  [9_999_999, null],
+  [10_000_000, "118"],
+])(
+  "円グラフの中の合計は、輪に重なる桁数なら縮める: %i",
+  async (amount, width) => {
+    renderAt("/account-book", [sampleEntry({ date: "2027-01-10", amount })]);
+    const total = await waitFor(() =>
+      within(screen.getByTestId("category-chart")).getByText(/^￥[\d,]+$/, {
+        selector: "text",
+      }),
+    );
+    expect(total.getAttribute("textLength")).toBe(width);
+  },
+);
 
 test("収入だけの月は、カテゴリ別には支出がないことを、明細には収入を出す", async () => {
   const { user } = renderAt("/account-book", [pay]);

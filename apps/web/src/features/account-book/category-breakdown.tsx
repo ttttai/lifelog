@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useId } from "react";
 import { CategoryLabel } from "../../components/category-label";
 import { Chevron } from "../../components/chevron";
 import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
@@ -8,13 +9,18 @@ import { CategoryChart } from "./category-chart";
 
 /** カテゴリ別の支出。押すと、そのカテゴリの明細に進む。 */
 export function CategoryBreakdown({ items }: { items: CategoryAmount[] }) {
+  const headingId = useId();
   if (items.length === 0) return null;
   const total = items.reduce((sum, { amount }) => sum + amount, 0);
   return (
     <section
-      aria-label="支出"
-      className="md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:items-start md:gap-x-8"
+      aria-labelledby={headingId}
+      className="md:grid md:grid-cols-[min(13rem,40%)_minmax(0,1fr)] md:items-start md:gap-x-8"
     >
+      {/* 円グラフの中に出ているので、見出しは読み上げだけにする。 */}
+      <h2 id={headingId} className="sr-only">
+        支出
+      </h2>
       <CategoryChart items={items} total={total} />
       <ul className="divide-y divide-line">
         {items.map((item) => (

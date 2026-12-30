@@ -1,4 +1,4 @@
-import { type AccountBookEntry, amountFor } from "@lifelog/contract";
+import { type AccountBookEntry, totalsOf } from "@lifelog/contract";
 import { compareText } from "../../lib/compare-text";
 
 export type CategoryAmount = {
@@ -21,9 +21,10 @@ export function expenseBreakdown(
   return [...categories.values()]
     .map((category) => ({
       category,
-      amount: expenses
-        .filter((entry) => entry.category.id === category.id)
-        .reduce((sum, entry) => sum + amountFor(entry, memberId), 0),
+      amount: totalsOf(
+        expenses.filter((entry) => entry.category.id === category.id),
+        memberId,
+      ).expense,
     }))
     .filter(({ amount }) => amount > 0)
     .sort(
