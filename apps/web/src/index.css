@@ -108,6 +108,16 @@
       transform: translateY(100%);
     }
   }
+  /* 指を離した位置（--slide-from）から、元の位置へ動かす。 */
+  --animate-slide-back: slide-back 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  @keyframes slide-back {
+    from {
+      transform: var(--slide-from);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
   --animate-dim-in: dim-in 0.2s ease-out;
   @keyframes dim-in {
     from {

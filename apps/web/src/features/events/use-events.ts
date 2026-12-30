@@ -15,6 +15,13 @@ export function useMonthEvents(groupId: string, month: YearMonth) {
   return useQuery(monthEventsQuery(groupId, month));
 }
 
+/** 先に読んでおいた、前後の月の予定。消えているときだけ読む。 */
+export const useNeighborMonthEvents = (groupId: string, month: YearMonth) =>
+  useQuery({
+    ...monthEventsQuery(groupId, month),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
 /** 1件の予定。dataは、削除されていればnull。eventIdを省略すると、読み込まない。 */
 export const useEvent = (groupId: string, eventId: string | undefined) =>
   useQuery({

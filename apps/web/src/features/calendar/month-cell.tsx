@@ -20,7 +20,8 @@ type Props = {
   /** Tabで止まるマスだけに渡す。 */
   stopRef?: RefCallback<HTMLButtonElement>;
   onFocus: () => void;
-  onPress: () => void;
+  /** 省略すると、見るだけのマスになる。 */
+  onPress?: () => void;
 };
 
 const buttonId = (date: LocalDate) => `day-${date}`;
@@ -62,7 +63,8 @@ export function MonthCell({
       <button
         ref={stopRef}
         type="button"
-        id={buttonId(date)}
+        // 隣の月の表にも同じ日があるので、見るだけのマスには付けない。
+        id={onPress && buttonId(date)}
         aria-label={name}
         aria-describedby={items.length > 0 ? labelsId : undefined}
         aria-current={isToday ? "date" : undefined}

@@ -24,6 +24,7 @@ import {
   shownMonth,
 } from "./calendar-search";
 import { DayDetails } from "./day-details";
+import { NeighborMonth } from "./neighbor-month";
 import { useDaySheet } from "./use-day-sheet";
 
 // URLと日付から表示するものを決めて、カレンダーに渡す。
@@ -110,6 +111,16 @@ export function CalendarPage({ group }: { group: Group }) {
             {!search.day && completionNotice}
           </NoticeStack>
         }
+        renderNeighbor={(month) => (
+          <NeighborMonth
+            group={group}
+            month={month}
+            today={today}
+            member={member}
+            view={search.view}
+            withPress={completion.withPress}
+          />
+        )}
         onMonthChange={(update) =>
           change((current) => ({ month: update(current.month) }))
         }
