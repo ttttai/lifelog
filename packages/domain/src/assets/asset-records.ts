@@ -42,6 +42,21 @@ export function assetTotal(
     .reduce((sum, { amount }) => sum + amount, 0);
 }
 
+/** その月か、なければそれより前で一番新しい記録の、渡した口座の合計。その口座の金額がない記録は使わない。 */
+export function latestAssetTotal(
+  records: AssetRecord[],
+  accounts: { id: string }[],
+  month: YearMonth,
+): { month: YearMonth; total: number } | undefined {
+  const ids = new Set(accounts.map(({ id }) => id));
+  const record = records.findLast(
+    (each) =>
+      each.month <= month &&
+      each.balances.some(({ accountId }) => ids.has(accountId)),
+  );
+  return record && { month: record.month, total: assetTotal(record, accounts) };
+}
+
 /** その月の金額を入れるときに使う、1つの口座の金額と、空のままにできるか。 */
 export function balanceToRecord(
   records: AssetRecord[],

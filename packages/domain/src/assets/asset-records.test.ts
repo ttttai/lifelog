@@ -4,6 +4,7 @@ import {
   assetAmountProblem,
   assetTotal,
   balanceToRecord,
+  latestAssetTotal,
   monthToRecord,
 } from "./asset-records";
 
@@ -91,4 +92,32 @@ test("口座の金額は、その月と1つ前の記録から読み、後から�
     isMissing: false,
     canOmit: false,
   });
+});
+
+test("その月の記録がなければ、それより前で一番新しい記録の合計を使う", () => {
+  const records = [
+    { month: "2026-09", balances: [{ accountId: "a", amount: 100 }] },
+    {
+      month: "2026-11",
+      balances: [
+        { accountId: "a", amount: 150 },
+        { accountId: "b", amount: 7 },
+      ],
+    },
+    { month: "2026-12", balances: [{ accountId: "b", amount: 8 }] },
+  ];
+  const all = [{ id: "a" }, { id: "b" }];
+  const at = (month: string, accounts = all) =>
+    latestAssetTotal(records, accounts, month);
+  expect(at("2026-11")).toEqual({ month: "2026-11", total: 157 });
+  expect(at("2026-10")).toEqual({ month: "2026-09", total: 100 });
+  expect(at("2027-03")).toEqual({ month: "2026-12", total: 8 });
+  // ほかの口座の金額しかない記録は使わない。
+  expect(at("2027-03", [{ id: "a" }])).toEqual({
+    month: "2026-11",
+    total: 150,
+  });
+  // 後の月の記録は使わない。
+  expect(at("2026-08")).toBeUndefined();
+  expect(at("2026-10", [{ id: "b" }])).toBeUndefined();
 });

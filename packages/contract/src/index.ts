@@ -43,6 +43,7 @@ export {
   isOverdue,
   LAST_DATE,
   type LocalDate,
+  latestAssetTotal,
   MAX_GROUP_MEMBERS,
   type MonthTotal,
   monthGrid,

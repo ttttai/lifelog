@@ -1,31 +1,45 @@
-import type { Group } from "@lifelog/contract";
+import {
+  accountsFor,
+  addMonths,
+  type Group,
+  latestAssetTotal,
+  type YearMonth,
+} from "@lifelog/contract";
 import { useQuery } from "@tanstack/react-query";
 import { SummaryCard } from "../../components/summary-card";
 import { formatYen } from "../../lib/yen";
 import { assetsQuery } from "./asset-queries";
-import { assetView } from "./asset-view";
 import { useAmountHidden } from "./use-amount-hidden";
 
-/** 最後に記録した月の資産額。家計簿で見ている月では変わらない。 */
+/** 1年以上前の月には年も付ける。幅320pxでも目のマークと重ならないように、短く書く。 */
+const cardLabel = (recorded: YearMonth, month: YearMonth) =>
+  recorded > addMonths(month, -12)
+    ? `資産（${Number(recorded.slice(5))}月末）`
+    : `資産 ${recorded.replace("-", "/")}`;
+
+/** 家計簿で見ている月の資産額。記録がなければ、それより前で一番新しい記録の金額。 */
 export function AssetCard({
   group,
+  month,
   member,
 }: {
   group: Group;
+  month: YearMonth;
   /** 省略すると全体。 */
   member?: string;
 }) {
   const { data } = useQuery(assetsQuery(group.id));
   const { hidden, toggle } = useAmountHidden();
-  const view = data && assetView(data, { member });
-  const total = view?.totalOf(view.month);
+  const latest =
+    data &&
+    latestAssetTotal(data.records, accountsFor(data.accounts, member), month);
 
   return (
     <SummaryCard
       to="/assets"
-      label={view ? `資産（${Number(view.month.slice(5))}月末）` : "資産"}
+      label={latest ? cardLabel(latest.month, month) : "資産"}
       action={
-        total !== undefined && (
+        latest && (
           <button
             type="button"
             aria-pressed={hidden}
@@ -40,9 +54,13 @@ export function AssetCard({
       }
     >
       <span className="block text-[min(14px,4vw)]/5 font-bold tabular-nums">
-        {total === undefined ? (
+        {!latest ? (
           <span className="text-xs font-medium">
-            {data ? "月末の金額を記録" : "–"}
+            {!data
+              ? "–"
+              : data.records.length === 0
+                ? "月末の金額を記録"
+                : "記録なし"}
           </span>
         ) : hidden ? (
           <>
@@ -50,7 +68,7 @@ export function AssetCard({
             <span className="sr-only">隠しています</span>
           </>
         ) : (
-          formatYen(total)
+          formatYen(latest.total)
         )}
       </span>
     </SummaryCard>
