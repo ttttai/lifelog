@@ -28,9 +28,15 @@ LifeLogのURLを入れると、ブラウザが開きます。いつものGoogle�
 | --- | --- |
 | `get_overview` | 今日の日付、メンバー、カテゴリ |
 | `list_events` | 期間内の予定 |
+| `add_events`、`update_event`、`delete_events` | 予定の追加、変更、削除 |
 | `list_todos` | 未完了のTodo、完了済みのTodo、期間内に締切があるTodo |
+| `add_todos`、`update_todo`、`delete_todos` | Todoの追加、変更、完了、削除 |
 | `list_account_book` | 期間内の支出、収入、固定費 |
 | `list_fixed_costs` | 固定費の設定 |
+
+追加と削除は、1回に100件までです。追加は、頼むとすぐに保存します。削除では、1件でもAIが先に内容を見せ、了承すると実行します。**削除した記録は元に戻せません。**
+
+ほかのアプリから移すときは、元の記録の番号を `sourceId` に付けるように頼みます。同じ記録をもう一度入れても増えず、LifeLogで直した内容も変わりません。
 
 ## ログインし直す
 

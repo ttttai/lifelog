@@ -208,7 +208,8 @@ const MCP_CAN_LOAD = {
   lifelog: ["mcp/src/lifelog"],
 };
 // 機能ごとの道具から、共通に使うもの。
-const MCP_SHARED_TOOL = /^mcp\/src\/tools\/(tool-result|date-range)$/;
+const MCP_SHARED_TOOL =
+  /^mcp\/src\/tools\/(tool-result|date-range|record-input)$/;
 const WEB_SHARED = /^apps\/web\/src\/(components|lib)\//;
 const LAYERED = /^(packages\/domain|apps\/api\/src|mcp\/src)\//;
 const API_APPLICATION = /^apps\/api\/src\/(.*\/)?application\//;

@@ -16,7 +16,7 @@
 - 記録の中身、氏名、メールアドレス、トークン、LifeLogのURLを、コード、テスト、文書、issue、PR、ログに書かない。
 - 標準出力はMCPの通信だけに使う。
 - URLは `https` だけ。例外は `localhost` と `127.0.0.1` の `http`。転送には従わない（`redirect: "manual"`）。
-- 追加と削除は1回に100件まで。2件以上の追加、1件以上の削除、過去の月か後の月の変更に影響する固定費の変更は、`confirmed: true` がなければ何も変えない。
+- 追加と削除は1回に100件まで。1件以上の削除と、過去の月か後の月の変更に影響する固定費の変更は、`confirmed: true` がなければ何も変えない。
 - 自動でのやり直しは作らない。
 - 文字数や金額の上限を書き写さず、`@lifelog/contract` のスキーマで確かめる。
 - まとめたファイルはNode.js 22以上で動かす。
@@ -143,8 +143,7 @@ export function addRecords<Request>(options: {
   /** /api/groups/:groupId/ の後ろ。 */ path: "events" | "todos" | "transactions" | "fixed-costs";
   items: { sourceId?: string | undefined; draft: object }[];
   schema: ZodType<Request>; // create*RequestSchema
-  confirmed: boolean;
-}): Promise<{ status: "invalid" | "needs_confirmation" | "done"; results?: RecordResult[]; errors?: { index: number; path: string; message: string }[] }>;
+}): Promise<{ status: "invalid" | "done"; results?: RecordResult[]; errors?: { index: number; path: string; message: string }[] }>;
 
 // records/update-record.ts。undefinedの項目は今のまま、nullは消す。
 export function mergeDraft<Draft extends object>(current: Draft, changes: Partial<Draft>): Draft;
@@ -158,7 +157,7 @@ export function deleteRecords(options: {
 
 - [ ] **Step 1: 番号のテストを書く**: 同じ入力は同じ番号になり、グループ、種類、`sourceId` のどれかが違えば別の番号になる。`createEventRequestSchema` の `id` の確認を通る。
 - [ ] **Step 2: 追加のテストを書く**
-  - 1件は `confirmed` なしで保存する。2件は `needs_confirmation` になり、POSTは0回。`confirmed: true` でPOSTは2回。
+  - 1件でも2件以上でも、確かめずに保存する。
   - 2件目の予定名が空なら `invalid` になり、`errors[0]` は `{ index: 1, path: "title" }` を含み、POSTは0回。
   - `sourceId` の記録をGETで読めたら `already_exists` になり、POSTは0回。GETが404なら保存する。
   - 同じ `sourceId` が2つあれば `invalid`。101件は入力の確認で断る。

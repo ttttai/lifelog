@@ -64,7 +64,7 @@ pnpm lint:layers  # Biomeで表せないルール（scripts/）
 | `apps/web/src/components`、`apps/web/src/lib` | `features/`、`app/` | 共通コードを経由して、機能どうしがつながってしまう | 機能に必要なものは引数で受け取る |
 | `mcp` | `apps/*`、`packages/domain` | APIと別々に変えられるようにする | HTTPで呼び、型は`packages/contract`から読み込む |
 | `mcp/src/records`、`mcp/src/lifelog` | `mcp/src/tools`、`server.ts`、MCPのSDK。`lifelog`からは`records`も | 保存の決まりと通信を、MCPの形式から切り離す | 必要なものは引数で受け取る |
-| `mcp/src/tools`の機能ごとのファイル | ほかの機能の道具 | 機能を独立して変えられるようにする | 共通のものは`tool-result.ts`、`date-range.ts`、`records`に置く |
+| `mcp/src/tools`の機能ごとのファイル | ほかの機能の道具 | 機能を独立して変えられるようにする | 共通のものは`tool-result.ts`、`date-range.ts`、`record-input.ts`、`records`に置く |
 | `apps/*`、`packages/*` | `mcp` | アプリをMCPに依存させない | 共有する形は`packages/contract`に置く |
 
 `apps/api/src/modules/` のファイルは、`<機能>/presentation`、`<機能>/application`、`<機能>/infrastructure` のどれかに置きます。`apps/api/src/shared/` のファイルは、`shared/presentation`、`shared/application`、`shared/infrastructure` のどれかに置きます。ほかの場所にはどの層のルールもかからないため、エラーにします。
