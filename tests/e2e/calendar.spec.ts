@@ -742,6 +742,11 @@ test.describe("Todo", () => {
     if (!at) throw new Error("チェック欄がありません");
     const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
 
+    // 1つめが消えるのを待つ間に、ダブルクリックとみなす時間を過ぎることがある。
+    // 待った時間によらず、2回とも同じ時刻に押したことにする。
+    await page.evaluate(() => {
+      Object.defineProperty(Event.prototype, "timeStamp", { value: 1000 });
+    });
     await page.mouse.click(x, y);
     await expect(sheet(page).getByRole("listitem")).toHaveCount(1);
     await page.mouse.click(x, y);

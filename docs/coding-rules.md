@@ -14,6 +14,12 @@ APIは機能ごとにフォルダを分け、その中を3層にします。
 
 割り勘の計算などの業務ルールは `packages/domain` に置きます。
 
+AIエージェントから使うMCPサーバーは `mcp/` に置きます。APIをHTTPSで呼ぶだけで、業務ルールは持ちません。中は次の3つに分けます。
+
+- `tools`: AIに見せる道具の名前、説明、入力を決め、結果を返す。機能ごとに1ファイルにする
+- `records`: 追加、編集、削除に共通の決まりを守る
+- `lifelog`: ログインと、APIとの通信を行う
+
 ほかのグループのデータを読み書きできないように、次の2つを守ります。
 
 - グループのデータを扱うAPIは、`/api/groups/:groupId` の下に置きます。所属の確認は、この下のルートだけにかかります。例外は、所属する前に使うAPI（グループの作成、招待の確認と参加）と、ログイン中の本人の情報を返す `/api/me` です。
@@ -56,6 +62,10 @@ pnpm lint:layers  # Biomeで表せないルール（scripts/）
 | `apps/api/src/shared` | `apps/api/src/modules` | 共通コードを経由して、機能どうしがつながってしまう | 機能に必要なものは引数で受け取る |
 | `apps/web/src/features/<機能>` | ほかの機能のフォルダ、`app/` | 同上 | 共通の部品は`components/`か`lib/`へ移す。組み合わせは`app/`で行う |
 | `apps/web/src/components`、`apps/web/src/lib` | `features/`、`app/` | 共通コードを経由して、機能どうしがつながってしまう | 機能に必要なものは引数で受け取る |
+| `mcp` | `apps/*`、`packages/domain` | APIと別々に変えられるようにする | HTTPで呼び、型は`packages/contract`から読み込む |
+| `mcp/src/records`、`mcp/src/lifelog` | `mcp/src/tools`、`server.ts`、MCPのSDK。`lifelog`からは`records`も | 保存の決まりと通信を、MCPの形式から切り離す | 必要なものは引数で受け取る |
+| `mcp/src/tools`の機能ごとのファイル | ほかの機能の道具 | 機能を独立して変えられるようにする | 共通のものは`tool-result.ts`、`date-range.ts`、`records`に置く |
+| `apps/*`、`packages/*` | `mcp` | アプリをMCPに依存させない | 共有する形は`packages/contract`に置く |
 
 `apps/api/src/modules/` のファイルは、`<機能>/presentation`、`<機能>/application`、`<機能>/infrastructure` のどれかに置きます。`apps/api/src/shared/` のファイルは、`shared/presentation`、`shared/application`、`shared/infrastructure` のどれかに置きます。ほかの場所にはどの層のルールもかからないため、エラーにします。
 
