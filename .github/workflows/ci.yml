@@ -112,20 +112,17 @@ jobs:
 
   e2e:
     # 飛ばしたときは、matrixの値が決まらずに式のまま表示されるので、名前に式を使わない。
-    # 実行したときは、GitHubが「E2E (Phone, phone, chromium)」のように値を付ける。
+    # 実行したときは、GitHubが「E2E (Phone)」のように値を付ける。値を増やすと、かっこの中も増える。
     name: E2E
     strategy:
       # 1つが失敗しても、残りの結果も一度にわかるようにする。
       fail-fast: false
       matrix:
-        # partは、playwright.parts.config.tsのPARTSのキーとothers。
-        # WebKitは要るパッケージが多いので、使うジョブだけに入れる。
-        include:
-          - { name: Phone, part: phone, browsers: chromium }
-          - { name: PC, part: pc, browsers: chromium }
-          - { name: WebKit, part: webkit, browsers: chromium webkit }
-          - { name: Acceptance, part: acceptance, browsers: chromium webkit }
-          - { name: Others, part: others, browsers: chromium webkit }
+        # playwright.parts.config.tsのPARTSのキーとOthers。
+        part: [Phone, PC, WebKit, Acceptance, Others]
+    env:
+      # WebKitは要るパッケージが多いので、使うジョブだけに入れる。
+      BROWSERS: ${{ contains(fromJSON('["Phone", "PC"]'), matrix.part) && 'chromium' || 'chromium webkit' }}
     needs: same-tree
     if: ${{ !cancelled() && needs.same-tree.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
@@ -148,7 +145,7 @@ jobs:
             # 打ち切った後もaptとdpkgがしばらく動いていることがあるので、終わるのを待つ。
             for _ in {1..60}; do pgrep -x 'apt-get|dpkg' > /dev/null || break; sleep 1; done
             sudo dpkg --configure -a || true
-            if sudo env "PATH=$PATH" timeout --kill-after=10 "$LIMIT" node_modules/.bin/playwright install-deps ${{ matrix.browsers }}; then exit 0; fi
+            if sudo env "PATH=$PATH" timeout --kill-after=10 "$LIMIT" node_modules/.bin/playwright install-deps $BROWSERS; then exit 0; fi
             echo "::warning::${attempt}回目は${LIMIT}以内に終わりませんでした"
             # 最初の配布元（Azure）を外し、Ubuntuの公式の配布元を使う。
             sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
@@ -156,7 +153,7 @@ jobs:
           exit 1
         env:
           LIMIT: 4m
-      - run: pnpm exec playwright install ${{ matrix.browsers }}
+      - run: pnpm exec playwright install $BROWSERS
       - run: pnpm build
       # まだテストがない部分は、何も動かさずに成功にする。
       - run: pnpm test:e2e -c playwright.parts.config.ts --pass-with-no-tests
