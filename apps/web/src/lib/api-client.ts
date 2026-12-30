@@ -47,16 +47,24 @@ export async function requestJson<T>(
   try {
     response = await fetch(path, {
       method,
-      ...(body !== undefined && {
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }),
+      headers: {
+        // Cloudflare Accessの期限が切れたときに、ログイン画面への転送ではなく401を受け取る。
+        "X-Requested-With": "XMLHttpRequest",
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+      },
+      redirect: "manual",
+      ...(body !== undefined && { body: JSON.stringify(body) }),
       // 本文を読み終わるまでを打ち切りの対象にする。
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     text = response.status === 204 ? undefined : await response.text();
   } catch (cause) {
     throw new ApiError(`通信に失敗しました: ${path}`, { cause });
+  }
+
+  // APIは転送を返さないので、転送されたらログインが切れている。
+  if (response.type === "opaqueredirect") {
+    throw new ApiError(`ログインが切れています: ${path}`, { status: 401 });
   }
 
   const { status } = response;
