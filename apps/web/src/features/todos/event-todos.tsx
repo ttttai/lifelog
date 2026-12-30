@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 import { RETRYING, RetryButton } from "../../components/load-error";
 import { dateLabel, weekdayName } from "../../lib/date-label";
-import { ownerOf } from "../../lib/member-owner";
+import { ownerName } from "../../lib/member-owner";
 import { hasFailed } from "../../lib/query-client";
 import { retryWithFocus } from "../../lib/retry-with-focus";
 import { CompletionFailureNotice } from "./completion-notice";
@@ -64,10 +64,9 @@ export function EventTodos({ group, eventId, today }: Props) {
       {todos && todos.length > 0 && (
         <TodoCards
           todos={todos}
-          members={group.members}
           details={({ dueDate, memberId }) => [
             dueDate && `${dateLabel(dueDate, today)}(${weekdayName(dueDate)})`,
-            ownerOf(memberId, group.members).name,
+            ownerName(memberId, group.members),
           ]}
           focus={focus}
           onChange={completion.setCompleted}

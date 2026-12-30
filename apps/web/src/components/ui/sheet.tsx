@@ -2,12 +2,15 @@ import { Dialog } from "radix-ui";
 import { type ReactNode, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import { observeHeight } from "../../lib/observe-height";
+import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
 import { useZoomed } from "../../lib/use-zoomed";
 import { observeOverflow } from "./observe-overflow";
 import { usePullDown } from "./use-pull-down";
 
 type Props = {
   title: string;
+  /** 題名の左に置く操作。 */
+  leading?: ReactNode;
   /** 閉じる操作が重なっても、1回だけ呼ぶ。 */
   onClose: () => void;
   /** 閉じた後に、開く前の場所へフォーカスを戻す。 */
@@ -24,6 +27,7 @@ type Props = {
 /** 置いている間、開いている。スマホは下から、768px以上は中央に出す。 */
 export function Sheet({
   title,
+  leading,
   onClose,
   onReturnFocus,
   children,
@@ -59,7 +63,15 @@ export function Sheet({
   return (
     <Dialog.Root open onOpenChange={close}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-20 bg-black/35 motion-safe:animate-dim-in" />
+        <Dialog.Overlay
+          // Radixは、開いた直後の外側のタップでは閉じないことがある。閉じずに次のタップを
+          // 無視しないように、ここでも閉じる。
+          onClick={(event) => {
+            ignoreRepeatedTap(event);
+            close();
+          }}
+          className="fixed inset-0 z-20 bg-black/35 motion-safe:animate-dim-in"
+        />
         <Dialog.Content
           ref={panel}
           {...pullDown}
@@ -89,10 +101,13 @@ export function Sheet({
               data-pull-handle
               className="absolute top-2.5 left-1/2 h-1 w-10 -translate-x-1/2 rounded-xs bg-line md:hidden"
             />
+            {/* 押せる範囲は広いまま、題名の高さと間隔を変えない。 */}
+            {leading && <div className="-my-1.5 -mr-4">{leading}</div>}
             <Dialog.Title className="text-xl/8 font-bold">{title}</Dialog.Title>
             {/* スマホの見た目にはないが、読み上げとキーボードでは使えるようにする。 */}
             <Dialog.Close
               aria-label="閉じる"
+              onClick={ignoreRepeatedTap}
               className="flex cursor-pointer items-center justify-center text-sub max-md:sr-only max-md:focus-visible:not-sr-only max-md:focus-visible:ml-auto md:absolute md:top-2.5 md:right-[9px] md:size-11"
             >
               <svg

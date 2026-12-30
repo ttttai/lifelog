@@ -8,7 +8,7 @@ import { SubHeader } from "../../components/sub-header";
 import { hasFailed } from "../../lib/query-client";
 import { useEditing } from "../../lib/use-editing";
 import { EventDeleted } from "./event-deleted";
-import { EventForm } from "./event-form";
+import { type CategoryPickerSlot, EventForm } from "./event-form";
 import { editValues } from "./event-form-values";
 import { useUpdateEvent } from "./use-event-mutations";
 import { useEvent } from "./use-events";
@@ -16,13 +16,20 @@ import { useEvent } from "./use-events";
 type Props = {
   group: Group;
   eventId: string;
+  categoryPicker: CategoryPickerSlot;
   /** 紐づくTodoを読み直すために、予定が変わったかもしれないときに呼ぶ。 */
   onChange: () => void;
   /** 予定の日付がわかっていれば渡す。 */
   onClose: (startDate?: LocalDate) => void;
 };
 
-export function EditEventScreen({ group, eventId, onChange, onClose }: Props) {
+export function EditEventScreen({
+  group,
+  eventId,
+  categoryPicker,
+  onChange,
+  onClose,
+}: Props) {
   const formId = useId();
   const query = useEvent(group.id, eventId);
   const update = useUpdateEvent(group.id, eventId, onChange);
@@ -67,6 +74,7 @@ export function EditEventScreen({ group, eventId, onChange, onClose }: Props) {
           id={formId}
           group={group}
           initialValues={editValues(opened, hourInJapan(new Date()))}
+          categoryPicker={categoryPicker}
           onSave={(draft, onError) =>
             update.mutate(
               { ...draft, version: opened.version },

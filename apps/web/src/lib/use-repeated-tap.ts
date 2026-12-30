@@ -26,7 +26,8 @@ const isSamePlace = (tap: Tap | undefined, before: Tap | undefined) =>
 
 /**
  * 重ねて出したものを消すボタンで呼ぶ。下にあるものが同じ場所に出てくるので、
- * ダブルタップの2回目を、何にも届けない。
+ * ダブルタップの2回目を、何にも届けない。フォーカスはclickより前のmousedownで移り、
+ * 入力欄や選択欄はそこで開くので、それも止める。
  */
 export function ignoreRepeatedTap(event: MouseEvent) {
   let before = tapOf(event);
@@ -37,8 +38,12 @@ export function ignoreRepeatedTap(event: MouseEvent) {
       before = tap;
       next.preventDefault();
       next.stopPropagation();
-    } else window.removeEventListener("click", ignore, true);
+      return;
+    }
+    window.removeEventListener("mousedown", ignore, true);
+    window.removeEventListener("click", ignore, true);
   };
+  window.addEventListener("mousedown", ignore, true);
   window.addEventListener("click", ignore, true);
 }
 

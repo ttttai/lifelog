@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const BASE_URL = "http://localhost:8787";
 const SETTINGS = "**/settings.spec.ts";
 const CATEGORIES = "**/categories.spec.ts";
+const EVENT_CATEGORIES = "**/event-categories.spec.ts";
 const INVITATION = "**/invitation.spec.ts";
 const SWITCHES = "**/calendar-switches.spec.ts";
 
@@ -47,12 +48,24 @@ export default defineConfig({
   projects: [
     {
       name: "mobile",
-      testIgnore: [SETTINGS, CATEGORIES, INVITATION, SWITCHES],
+      testIgnore: [
+        SETTINGS,
+        CATEGORIES,
+        EVENT_CATEGORIES,
+        INVITATION,
+        SWITCHES,
+      ],
       use: chromium(375, 812),
     },
     {
       name: "desktop",
-      testIgnore: [SETTINGS, CATEGORIES, INVITATION, SWITCHES],
+      testIgnore: [
+        SETTINGS,
+        CATEGORIES,
+        EVENT_CATEGORIES,
+        INVITATION,
+        SWITCHES,
+      ],
       use: chromium(1280, 800),
     },
     ...webkitCalendar,
@@ -80,6 +93,19 @@ export default defineConfig({
       dependencies: ["mobile-categories"],
       use: chromium(1280, 800),
     },
+    // カテゴリを足すので、並び替えのテストとは重ねない。
+    {
+      name: "mobile-event-categories",
+      testMatch: EVENT_CATEGORIES,
+      dependencies: ["desktop-categories"],
+      use: chromium(375, 812),
+    },
+    {
+      name: "desktop-event-categories",
+      testMatch: EVENT_CATEGORIES,
+      dependencies: ["mobile-event-categories"],
+      use: chromium(1280, 800),
+    },
     // 招待のテストはグループを消すので、ほかのテストがすべて終わってから動かす。
     {
       name: "mobile-invitation",
@@ -88,7 +114,7 @@ export default defineConfig({
         "mobile",
         "desktop",
         "desktop-settings",
-        "desktop-categories",
+        "desktop-event-categories",
         ...webkitCalendar.map(({ name }) => name),
       ],
       use: chromium(375, 812),

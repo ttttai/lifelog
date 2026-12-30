@@ -50,7 +50,11 @@ export function AddKindSwitch({ kind, draft, saving }: Props) {
           navigate({
             to,
             search: (current) => current,
-            state: { addDraft: draft, switchedKind: true },
+            state: ({ addDraft }) => ({
+              // Todoにはない項目も、予定に戻したときのために残す。
+              addDraft: { ...addDraft, ...draft },
+              switchedKind: true,
+            }),
             replace: true,
           });
         }}
@@ -61,10 +65,14 @@ export function AddKindSwitch({ kind, draft, saving }: Props) {
 
 /** 最初に入れておくもの。引き継いだものがなければ、カレンダーで選んでいるメンバーにする。 */
 export function useAddDraft(group: Group, member?: string): AddDraft {
-  const { title = "", memberId = member } =
-    useLocation({ select: ({ state }) => state.addDraft }) ?? {};
+  const {
+    title = "",
+    memberId = member,
+    category = null,
+  } = useLocation({ select: ({ state }) => state.addDraft }) ?? {};
   return {
     title,
+    category,
     // 知らないメンバーは、カレンダーと同じく全体として扱う。
     memberId: group.members.find(({ id }) => id === memberId)?.id ?? null,
   };

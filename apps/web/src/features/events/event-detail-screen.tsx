@@ -1,17 +1,18 @@
 import type { Event, Group, LocalDate } from "@lifelog/contract";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { CategoryLabel } from "../../components/category-label";
 import { DeleteAction } from "../../components/delete-action";
 import { BackButton, ItemLoading } from "../../components/item-placeholders";
 import { Screen } from "../../components/screen";
 import { headerActionClass, SubHeader } from "../../components/sub-header";
 import { cn } from "../../lib/cn";
-import { ownerOf } from "../../lib/member-owner";
+import { eventColor } from "../../lib/event-color";
+import { ownerName } from "../../lib/member-owner";
 import { hasFailed } from "../../lib/query-client";
 import { EventDeleted } from "./event-deleted";
 import { fullPeriodLabel } from "./period-label";
 import { recurrenceLabel } from "./recurrence-label";
-import { barClasses } from "./tone-classes";
 import { useDeleteEvent } from "./use-event-mutations";
 import { useEvent } from "./use-events";
 
@@ -114,14 +115,13 @@ function EventContent({
   members: Group["members"];
   today: LocalDate;
 }) {
-  const { tone, name } = ownerOf(event.memberId, members);
   return (
     <>
       <div className="mt-5 flex gap-[11px]">
         <span
           className={cn(
             "my-0.5 w-[5px] shrink-0 rounded-[2.5px]",
-            barClasses[tone],
+            eventColor(event.category).dot,
           )}
         />
         <div className="min-w-0 flex-1">
@@ -134,7 +134,10 @@ function EventContent({
         </div>
       </div>
       <dl className="mt-3.5 text-sm">
-        <Row label="誰の予定">{name ?? "–"}</Row>
+        <Row label="誰の予定">{ownerName(event.memberId, members) ?? "–"}</Row>
+        <Row label="カテゴリ">
+          <CategoryLabel category={event.category} />
+        </Row>
         <Row label="繰り返し">{recurrenceLabel(event)}</Row>
         {event.location && <Row label="場所">{event.location}</Row>}
         {event.note && <Row label="メモ">{event.note}</Row>}

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import type { Event, Group } from "@lifelog/contract";
+import type { Category, Event, Group } from "@lifelog/contract";
 import { beforeEach, expect, test, vi } from "vitest";
 import { send } from "./send";
 
@@ -9,6 +9,7 @@ const USER2 = "lifelog_local_user=user2%40example.com";
 const draft = {
   title: "温泉旅行",
   memberId: null,
+  categoryId: null,
   startDate: "2027-01-10",
   endDate: "2027-01-10",
   startTime: null,
@@ -45,6 +46,25 @@ const put = (event: Event, change: object = {}) =>
     cookie: USER1,
     body: { ...event, ...change },
   });
+const createCategory = async (
+  change: Partial<Category> = {},
+  { cookie = USER1, groupId = group.id } = {},
+) => {
+  const res = await send(`/api/groups/${groupId}/categories`, {
+    method: "POST",
+    cookie,
+    body: { kind: "event", name: "旅行", color: "sky", ...change },
+  });
+  expect(res.status).toBe(201);
+  return res.json<Category>();
+};
+const setHidden = async ({ id }: Category, hidden: boolean) => {
+  const res = await send(
+    `/api/groups/${group.id}/categories/${id}/visibility`,
+    { method: "PUT", cookie: USER1, body: { hidden } },
+  );
+  expect(res.status).toBe(200);
+};
 const read = (id: string) => send(path(`/${id}`), { cookie: USER1 });
 const list = (from: string, to: string) =>
   send(path(`?from=${from}&to=${to}`), { cookie: USER1 });
@@ -58,7 +78,13 @@ const count = () =>
   env.DB.prepare("SELECT count(*) AS n FROM events").first("n");
 
 beforeEach(async () => {
-  for (const table of ["events", "memberships", "groups", "users"]) {
+  for (const table of [
+    "events",
+    "categories",
+    "memberships",
+    "groups",
+    "users",
+  ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
   group = await createGroup(USER1);
@@ -89,6 +115,7 @@ test("終日、時刻あり、複数日、繰り返しの予定を作成して�
     expect(created).toEqual({
       ...draft,
       ...change,
+      category: null,
       id: expect.any(String),
       version: 1,
     });
@@ -203,9 +230,11 @@ test("今は保存できない日付の繰り返しも、保存済みなら読�
 
 test("更新するとversionが上がり、全部の項目が変わる", async () => {
   const created = await create({ recurrence: "daily" });
+  const trip = await createCategory({ name: "旅行", color: "sky" });
   const change = {
     title: "変更後",
     memberId: group.myMemberId,
+    categoryId: trip.id,
     startDate: "2027-03-01",
     endDate: "2027-03-02",
     startTime: "23:00",
@@ -220,7 +249,12 @@ test("更新するとversionが上がり、全部の項目が変わる", async (
 
   expect(res.status).toBe(200);
   const updated = await res.json<Event>();
-  expect(updated).toEqual({ ...change, id: created.id, version: 2 });
+  expect(updated).toEqual({
+    ...change,
+    category: { name: "旅行", color: "sky" },
+    id: created.id,
+    version: 2,
+  });
   expect(await (await read(created.id)).json()).toEqual(updated);
 });
 
@@ -316,6 +350,117 @@ test("ほかのグループのメンバーは指定できない", async () => {
   }
   expect(await count()).toBe(1);
   expect(await (await read(created.id)).json()).toEqual(created);
+});
+
+test("カテゴリの今の名前と色を、作成、一覧、1件、更新のどれでも返す", async () => {
+  const trip = await createCategory({ name: "旅行", color: "sky" });
+  const created = await create({ categoryId: trip.id });
+  expect(created).toMatchObject({
+    categoryId: trip.id,
+    category: { name: "旅行", color: "sky" },
+  });
+
+  await send(`/api/groups/${group.id}/categories/${trip.id}`, {
+    method: "PUT",
+    cookie: USER1,
+    body: { name: "遠出", color: "red" },
+  });
+
+  // カテゴリを変えても、予定のversionは変わらない。
+  const renamed = { ...created, category: { name: "遠出", color: "red" } };
+  expect(await (await read(created.id)).json()).toEqual(renamed);
+  expect(await (await list("2027-01-01", "2027-01-31")).json()).toEqual({
+    events: [renamed],
+  });
+  const res = await put(created, { title: "変更後" });
+  expect(await res.json()).toEqual({
+    ...renamed,
+    title: "変更後",
+    version: 2,
+  });
+  expect(
+    await (await put(created, { version: 2, categoryId: null })).json(),
+  ).toMatchObject({ categoryId: null, category: null, version: 3 });
+});
+
+const categoryRefused = {
+  error: {
+    code: "validation_failed",
+    fields: [
+      {
+        path: "categoryId",
+        message: "このカテゴリは使えません。選び直してください",
+      },
+    ],
+  },
+};
+
+test("ほかのグループ、ほかの種類、非表示、ないカテゴリは選べない", async () => {
+  const created = await create();
+  const other = await createGroup(USER2);
+  const hidden = await createCategory();
+  await setHidden(hidden, true);
+  const refused = [
+    await createCategory({}, { cookie: USER2, groupId: other.id }),
+    await createCategory({ kind: "expense" }),
+    hidden,
+    { id: "no-such-category" },
+  ];
+
+  for (const { id: categoryId } of refused) {
+    for (const res of [
+      await post({ categoryId }),
+      await put(created, { categoryId }),
+    ]) {
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual(categoryRefused);
+    }
+  }
+  expect(await count()).toBe(1);
+  expect(await (await read(created.id)).json()).toEqual(created);
+});
+
+test("付いているカテゴリが非表示になっても、そのまま保存できる。外すと、もう付けられない", async () => {
+  const trip = await createCategory({ name: "旅行", color: "sky" });
+  const created = await create({ categoryId: trip.id });
+  await setHidden(trip, true);
+
+  const kept = await put(created, { title: "変更後" });
+  expect(kept.status).toBe(200);
+  expect(await kept.json()).toMatchObject({
+    title: "変更後",
+    categoryId: trip.id,
+    category: { name: "旅行", color: "sky" },
+    version: 2,
+  });
+
+  const removed = await put(created, { version: 2, categoryId: null });
+  expect(removed.status).toBe(200);
+  const again = await put(created, { version: 3 });
+  expect(again.status).toBe(400);
+  expect(await again.json()).toEqual(categoryRefused);
+});
+
+test("メンバーとカテゴリの両方が正しくなければ、両方の理由を返す", async () => {
+  const res = await post({ memberId: "none", categoryId: "none" });
+
+  expect(res.status).toBe(400);
+  const { error } = await res.json<{ error: { fields: { path: string }[] } }>();
+  expect(error.fields.map(({ path }) => path)).toEqual([
+    "memberId",
+    "categoryId",
+  ]);
+});
+
+test("メンバーだけが正しくなければ、付いたままの非表示のカテゴリは理由にしない", async () => {
+  const trip = await createCategory({ name: "旅行", color: "sky" });
+  const created = await create({ categoryId: trip.id });
+  await setHidden(trip, true);
+
+  const res = await put(created, { memberId: "none" });
+  expect(res.status).toBe(400);
+  const { error } = await res.json<{ error: { fields: { path: string }[] } }>();
+  expect(error.fields.map(({ path }) => path)).toEqual(["memberId"]);
 });
 
 test("誤った項目をすべて返し、何も保存しない", async () => {
@@ -467,7 +612,9 @@ test("DBで失敗しても、予定の内容はログに出さない", async () 
       if (key !== "prepare") return Reflect.get(db, key).bind(db);
       return (sql: string) =>
         db.prepare(
-          sql.includes("INSERT INTO events") ? "SELECT * FROM missing" : sql,
+          sql.startsWith('insert into "events"')
+            ? "SELECT * FROM missing"
+            : sql,
         );
     },
   });

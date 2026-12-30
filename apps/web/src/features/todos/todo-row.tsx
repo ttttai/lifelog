@@ -8,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import type { Ref } from "react";
 import { cn } from "../../lib/cn";
 import { dateLabel } from "../../lib/date-label";
-import { ownerOf } from "../../lib/member-owner";
+import { ownerName } from "../../lib/member-owner";
 import { TodoCheckbox } from "./todo-checkbox";
 
 type Props = {
@@ -29,15 +29,16 @@ export function TodoRow({
   today,
   onChange,
 }: Props) {
-  const { name } = ownerOf(todo.memberId, members);
-  const details = [todo.dueDate && dateLabel(todo.dueDate, today), name];
+  const details = [
+    todo.dueDate && dateLabel(todo.dueDate, today),
+    ownerName(todo.memberId, members),
+  ];
   return (
     // 見える所まで動かすときに、下のメニューと知らせに隠れないようにする。
     <li className="flex scroll-mb-[calc(var(--bottom-menu,0px)+80px)] gap-3 border-b border-line">
       <TodoCheckbox
         ref={checkboxRef}
         todo={todo}
-        members={members}
         onChange={onChange}
         className="my-3.5"
       />

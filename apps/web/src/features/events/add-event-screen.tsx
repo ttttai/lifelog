@@ -4,7 +4,7 @@ import { CancelButton, SaveButton } from "../../components/form-header";
 import { Screen } from "../../components/screen";
 import { SubHeader } from "../../components/sub-header";
 import type { AddDraft, KindSwitch } from "../../lib/add-draft";
-import { EventForm } from "./event-form";
+import { type CategoryPickerSlot, EventForm } from "./event-form";
 import { newValues } from "./event-form-values";
 import { useCreateEvent } from "./use-event-mutations";
 
@@ -15,6 +15,7 @@ type Props = {
   /** 最初に入れておくもの。 */
   draft: AddDraft;
   kindSwitch: KindSwitch;
+  categoryPicker: CategoryPickerSlot;
   onCancel: () => void;
   onSaved: (startDate: LocalDate) => void;
 };
@@ -24,6 +25,7 @@ export function AddEventScreen({
   day,
   draft,
   kindSwitch,
+  categoryPicker,
   onCancel,
   onSaved,
 }: Props) {
@@ -49,6 +51,7 @@ export function AddEventScreen({
         id={formId}
         group={group}
         initialValues={initialValues}
+        categoryPicker={categoryPicker}
         header={(draft) => kindSwitch({ draft, saving })}
         onSave={(draft, onError) =>
           create.mutate(draft, {

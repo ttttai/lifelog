@@ -10,12 +10,6 @@
   --color-danger: #dc2626;
   --color-expense: #b45309;
   --color-income: #047857;
-  --color-member-blue: #1d4ed8;
-  --color-member-blue-soft: #dce8ff;
-  --color-member-rose: #be123c;
-  --color-member-rose-soft: #ffe1e6;
-  --color-everyone: #0b6b43;
-  --color-everyone-soft: #d9f2e4;
   /* 予定のカテゴリの色。softは帯の背景、inkはその上の文字。 */
   --color-category-red: #dc2626;
   --color-category-red-soft: #ffd9d6;
@@ -54,6 +48,7 @@
   --color-category-slate-soft: #ccd6e4;
   --color-category-slate-ink: #334155;
   /* カテゴリのない予定。slateと見分けられるように、色みを付けない。 */
+  --color-category-none: #a3a3a3;
   --color-category-none-soft: #ececec;
   --color-category-none-ink: #4b4b4b;
   /* 外部のフォントは読み込まない。 */
