@@ -76,17 +76,21 @@ lifelog/
     │   │   ├── fixed-costs.ts    固定費
     │   │   ├── categories.ts     カテゴリの追加
     │   │   ├── date-range.ts     期間の入力
+    │   │   ├── record-input.ts   番号や了承など、記録を変える道具に共通の入力
     │   │   └── tool-result.ts    結果とエラーを、AIに返す形にする
     │   ├── records/              追加、編集、削除に共通の決まり
     │   │   ├── add-records.ts    入力の確認、了承の確認、二重登録の確認、保存
     │   │   ├── update-record.ts  今の記録を読み、指定された項目だけを変えて保存する
     │   │   ├── delete-records.ts 了承を確かめてから削除する
+    │   │   ├── confirmation.ts   了承をもらう前に返す内容
+    │   │   ├── run-each.ts       1件ずつ行い、記録ごとの結果を返す
     │   │   └── record-id.ts      元の記録の番号から、LifeLogの記録の番号を作る
     │   └── lifelog/              LifeLogとの通信
     │       ├── api.ts            APIの呼び出し。応答とエラーを読み取る
     │       ├── access-login.ts   cloudflaredでのログイン（本番）
     │       ├── local-login.ts    開発用のログイン（localhostだけ）
     │       ├── errors.ts         ログイン切れや、APIが断ったことを表すエラー
+    │       ├── error-message.ts  エラーを、AIに返す文にする
     │       └── config.ts         URLの確認
     └── test/                     自動テスト。srcと同じ分け方にする
         ├── fake-api.ts           テスト用の偽のAPI
@@ -113,7 +117,7 @@ flowchart LR
 
 | 場所 | 役割 | 読み込めないもの |
 | --- | --- | --- |
-| `tools/` | 道具の名前、説明、入力を決め、結果を返す | ほかの機能の道具（`tool-result.ts` と `date-range.ts` は除く） |
+| `tools/` | 道具の名前、説明、入力を決め、結果を返す | ほかの機能の道具（`tool-result.ts`、`date-range.ts`、`record-input.ts` は除く） |
 | `records/` | 保存の決まりを守る。MCPの形式を知らない | `tools/`、MCPのSDK |
 | `lifelog/` | ログインとHTTPの通信をする | `tools/`、`records/`、MCPのSDK |
 | `mcp/` 全体 | | `apps/*`、`@lifelog/domain` |
