@@ -19,8 +19,8 @@
     {
       "binding": "DB",
       "database_name": "lifelog",
-      // ローカル開発用の仮の値。本番のD1を作ったら差し替える。
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // 本番のD1のID。ローカル開発では、手元のD1を区別するためだけに使う。
+      "database_id": "1812f5d5-ef00-4f4a-acfd-8252956ae96f",
       "migrations_dir": "migrations"
     }
   ]

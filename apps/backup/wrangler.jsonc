@@ -24,6 +24,6 @@
   ],
   "vars": {
     // apps/api/wrangler.jsoncのdatabase_idと同じ値にする。違うとテストが失敗する。
-    "DATABASE_ID": "00000000-0000-0000-0000-000000000000"
+    "DATABASE_ID": "1812f5d5-ef00-4f4a-acfd-8252956ae96f"
   }
 }
