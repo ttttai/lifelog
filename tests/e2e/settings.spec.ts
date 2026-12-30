@@ -48,3 +48,7 @@ test("表示名を変えると、再読み込みしても設定に出る", async
   await menu.getByRole("link", { name: "設定" }).click();
   await expect(row).toContainText(newName);
 });
+
+test("CIの確認のために、わざと失敗させる", () => {
+  expect(1).toBe(2);
+});

@@ -138,6 +138,7 @@ jobs:
             # 打ち切った後もaptとdpkgがしばらく動いていることがあるので、終わるのを待つ。
             for _ in {1..60}; do pgrep -x 'apt-get|dpkg' > /dev/null || break; sleep 1; done
             sudo dpkg --configure -a || true
+            if [ "$attempt" = 1 ]; then LIMIT=8s; else LIMIT=4m; fi
             if sudo env "PATH=$PATH" timeout --kill-after=10 "$LIMIT" node_modules/.bin/playwright install-deps ${{ matrix.browsers }}; then exit 0; fi
             echo "::warning::${attempt}回目は${LIMIT}以内に終わりませんでした"
             # 最初の配布元（Azure）を外し、Ubuntuの公式の配布元を使う。
