@@ -607,7 +607,13 @@ describe("負担額", () => {
     const salary = await createCategory("income");
     const { split: _, ...common } = expenseDraft(mine);
     const id = crypto.randomUUID();
-    const income = { ...common, id, kind: "income", categoryId: salary.id };
+    const income = {
+      ...common,
+      id,
+      kind: "income",
+      categoryId: salary.id,
+      memberId: mine.group.myMemberId,
+    };
     const first = await saved(post("transactions", income), 201);
     expect(await saved(post("transactions", income), 200)).toEqual(first);
 
