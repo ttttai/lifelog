@@ -11,6 +11,7 @@ import {
 } from "../../../shared/presentation/validate-json";
 import { createTransaction } from "../application/create-transaction";
 import { deleteTransaction } from "../application/delete-transaction";
+import type { FixedCostRepository } from "../application/fixed-cost-repository";
 import { getTransaction } from "../application/get-transaction";
 import { listAccountBook } from "../application/list-account-book";
 import type { TransactionRepository } from "../application/transaction-repository";
@@ -19,6 +20,7 @@ import { updateTransaction } from "../application/update-transaction";
 // 認証と所属の確認は、app.tsがパスにまとめてかける。
 export function accountBookRoutes(deps: {
   transactions: TransactionRepository;
+  fixedCosts: FixedCostRepository;
 }) {
   return new Hono<GroupEnv>()
     .get(

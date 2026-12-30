@@ -54,7 +54,7 @@ const shareError = {
   error: transactionProblemMessage("split", "invalid_share"),
 };
 
-const shareSchema = z.object(
+export const shareSchema = z.object(
   {
     memberId: text("split", "not_member"),
     amount: z.number(shareError),
@@ -62,7 +62,7 @@ const shareSchema = z.object(
   shareError,
 );
 
-const splitSchema = z.discriminatedUnion(
+export const splitSchema = z.discriminatedUnion(
   "method",
   [
     z.object({
@@ -78,7 +78,7 @@ const splitSchema = z.discriminatedUnion(
   { error: "負担の分け方を選んでください" },
 );
 
-const commonFields = z.object({
+export const commonFields = z.object({
   amount: z.number({
     error: transactionProblemMessage("amount", "not_integer"),
   }),
@@ -95,7 +95,7 @@ const expenseFields = commonFields.extend({
 const incomeFields = commonFields.extend({ kind: z.literal("income") });
 
 const kindError = { error: "支出か収入かを選んでください" };
-const versionField = {
+export const versionField = {
   version: z.int({ error: "読み込み直してください" }),
 };
 
@@ -155,7 +155,7 @@ export const accountBookEntrySchema = z.object({
 export type AccountBookEntry = z.infer<typeof accountBookEntrySchema>;
 
 export const accountBookResponseSchema = z.object({
-  // 日付の順。同じ日は支出、収入の順で、その中は作った順。
+  // 日付の順。同じ日は、固定費、支出、収入の順。固定費は名前の順、ほかは作った順。
   entries: z.array(accountBookEntrySchema),
 });
 

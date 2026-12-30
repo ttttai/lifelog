@@ -1,4 +1,29 @@
 export {
+  checkFixedCost,
+  checkFixedCostChange,
+  checkFixedCostEnd,
+  effectiveMonthProblem,
+  endMonthProblem,
+  FIXED_COST_NAME_MAX_LENGTH,
+  type FixedCostChange,
+  type FixedCostContent,
+  type FixedCostDraft,
+  type FixedCostEnd,
+  type FixedCostError,
+  type FixedCostField,
+  type FixedCostProblem,
+} from "./account-book/fixed-cost-rules";
+export {
+  type AccountBookEntry,
+  changesRevisions,
+  type FixedCost,
+  type FixedCostRevision,
+  fixedCostEntries,
+  type RevisionContent,
+  revisionAt,
+  sortByDate,
+} from "./account-book/fixed-costs";
+export {
   type Share,
   SPLIT_METHODS,
   type Split,

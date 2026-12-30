@@ -46,10 +46,22 @@ export type TransactionError = {
   reason: TransactionProblem;
 };
 
-function amountProblem(amount: number): AmountProblem | undefined {
+export function amountProblem(amount: number): AmountProblem | undefined {
   if (!Number.isInteger(amount)) return "not_integer";
   if (amount < 1) return "too_small";
   return amount > AMOUNT_MAX ? "too_large" : undefined;
+}
+
+export function splitProblem(
+  amount: number,
+  split: Split,
+): ShareProblem | undefined {
+  if (split.method !== "custom") return undefined;
+  const reason = shareProblem(amount, split.shares);
+  // 金額が正しくないと、合計は比べられない。
+  return reason === "share_total_mismatch" && amountProblem(amount)
+    ? undefined
+    : reason;
 }
 
 export function checkTransaction(
@@ -66,12 +78,9 @@ export function checkTransaction(
     errors.push({ path: "date", reason: "invalid_date" });
   }
 
-  if (draft.kind === "expense" && draft.split.method === "custom") {
-    const reason = shareProblem(draft.amount, draft.split.shares);
-    // 金額が正しくないと、合計は比べられない。
-    if (reason && !(wrongAmount && reason === "share_total_mismatch")) {
-      errors.push({ path: "split", reason });
-    }
+  if (draft.kind === "expense") {
+    const reason = splitProblem(draft.amount, draft.split);
+    if (reason) errors.push({ path: "split", reason });
   }
 
   const note = parseOptionalText(draft.note, TRANSACTION_NOTE_MAX_LENGTH);
