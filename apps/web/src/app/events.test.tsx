@@ -75,6 +75,7 @@ function renderAt(path: string, initial: Event[] = [trip, yoga]) {
   };
   for (const { id } of initial) {
     const current = () => events.get(id);
+    api.routes[`GET ${EVENTS}/${id}/todos`] = () => json({ todos: [] });
     api.routes[`GET ${EVENTS}/${id}`] = () =>
       current() ? json(current()) : apiError("not_found", 404);
     api.routes[`PUT ${EVENTS}/${id}`] = (body) => {
@@ -133,7 +134,7 @@ test("メニューの「追加」では、今日の次の正時から1時間、�
 
   await user.click(await addLink());
 
-  await heading("予定を追加");
+  await heading("追加");
   expect(field("予定名")).toHaveValue("");
   expect(field("終日")).not.toBeChecked();
   expect(field("開始日")).toHaveValue("2027-01-14");
@@ -162,7 +163,7 @@ test("端末が別の時間帯でも、日付と時刻は日本時間から決�
   vi.setSystemTime(new Date("2027-01-14T23:00:00Z"));
   expect(new Date().getHours()).toBe(18);
   renderAt("/events/new");
-  await heading("予定を追加");
+  await heading("追加");
 
   expect(field("開始日")).toHaveValue("2027-01-15");
   expect(field("開始時刻")).toHaveValue("09:00");
@@ -172,7 +173,7 @@ test("端末が別の時間帯でも、日付と時刻は日本時間から決�
 test("23時台は終日にし、「全体」なら全員の予定にする", async () => {
   vi.setSystemTime(new Date("2027-01-14T14:00:00Z"));
   renderAt("/events/new?day=2027-01-22");
-  await heading("予定を追加");
+  await heading("追加");
 
   expect(field("終日")).toBeChecked();
   expect(field("開始日")).toHaveValue("2027-01-22");
@@ -198,7 +199,7 @@ test("詳細を開いた日に追加し、保存すると同じ詳細に戻っ�
   }
 
   await user.click(await link("＋ この日に追加"));
-  await heading("予定を追加");
+  await heading("追加");
   await user.type(field("予定名"), " 友人とランチ ");
   await user.type(field("場所"), "駅前");
   await user.click(save());
@@ -233,7 +234,7 @@ test("詳細を開いた日に追加し、保存すると同じ詳細に戻っ�
 
 test("URLを直接開いて保存すると、その予定の月のカレンダーに置き換わる", async () => {
   const { user } = renderAt("/events/new");
-  await heading("予定を追加");
+  await heading("追加");
   const length = window.history.length;
   change("開始日", "2027-03-31");
   await user.type(field("予定名"), "月またぎ");
@@ -250,7 +251,7 @@ test("キャンセルすると、何も送らずに戻る", async () => {
   const { user, sent } = renderAt("/?month=2027-02");
   await findHome();
   await user.click(await addLink());
-  await heading("予定を追加");
+  await heading("追加");
 
   await user.click(button("キャンセル"));
 
@@ -258,12 +259,20 @@ test("キャンセルすると、何も送らずに戻る", async () => {
   expect(sent("POST")).toEqual([]);
 });
 
+test("URLを直接開いてキャンセルすると、カレンダーに移る", async () => {
+  const { user } = renderAt("/events/new?month=2027-02");
+  await heading("追加");
+  await user.click(button("キャンセル"));
+
+  expect(await findHome()).toHaveTextContent("2027年2月");
+});
+
 test("続けて2回キャンセルしても、1つ前の画面までしか戻らない", async () => {
   const { user } = renderAt("/?month=2027-01");
   await findHome();
   await user.click(dayButton("2027-01-24"));
   await user.click(await link("＋ この日に追加"));
-  await heading("予定を追加");
+  await heading("追加");
 
   const back = vi.spyOn(window.history, "back");
   const go = vi.spyOn(window.history, "go");
@@ -316,7 +325,7 @@ test("保存する前に始まった読み込みが後から終わっても、�
 
 test("終日を切り替えても、入れた時刻は残る", async () => {
   const { user } = renderAt("/events/new");
-  await heading("予定を追加");
+  await heading("追加");
   change("開始時刻", "15:30");
   expect(field("終了時刻")).toHaveValue("16:30");
 
@@ -330,7 +339,7 @@ test("終日を切り替えても、入れた時刻は残る", async () => {
 
 test("正しくない項目の近くに理由を出し、最初の項目に移る", async () => {
   const { user, sent } = renderAt("/events/new");
-  await heading("予定を追加");
+  await heading("追加");
   change("開始日", "");
   change("終了時刻", "");
   change("メモ", "あ".repeat(2001));
@@ -363,7 +372,7 @@ test("正しくない項目の近くに理由を出し、最初の項目に移�
 
 test("繰り返しを選ぶと終了日が出て、開始日より前なら理由を出す", async () => {
   const { user, sent } = renderAt("/events/new");
-  await heading("予定を追加");
+  await heading("追加");
   await user.type(field("予定名"), "家賃");
   await user.selectOptions(field("繰り返し"), "毎月");
   change("繰り返しの終了日", "2027-01-13");
@@ -399,7 +408,7 @@ test("サーバーが返した理由も、項目の近くに出す", async () =>
       },
       400,
     );
-  await heading("予定を追加");
+  await heading("追加");
   await user.type(field("予定名"), "a");
   await user.click(save());
 
@@ -415,7 +424,7 @@ test("サーバーが返した理由も、項目の近くに出す", async () =>
 
 test("保存に失敗しても入力は残り、もう一度試せる", async () => {
   const { user, routes, sent } = renderAt("/events/new");
-  await heading("予定を追加");
+  await heading("追加");
   const create = routes[`POST ${EVENTS}`] ?? offline;
   routes[`POST ${EVENTS}`] = offline;
   await user.type(field("予定名"), "ランチ");
@@ -432,9 +441,39 @@ test("保存に失敗しても入力は残り、もう一度試せる", async ()
   expect(sent("POST")).toHaveLength(2);
 });
 
+test("保存している間は入力できず、失敗したら続きを入れられる", async () => {
+  const { user, routes } = renderAt("/events/new?day=2027-01-24");
+  await heading("追加");
+  await user.type(field("予定名"), "歯医者");
+  let fail = () => {};
+  routes[`POST ${EVENTS}`] = () =>
+    new Promise((resolve) => {
+      fail = () => resolve(apiError("internal_error", 500));
+    });
+  await user.click(save());
+  await waitFor(() => expect(save()).toHaveAttribute("aria-disabled", "true"));
+
+  await user.type(field("予定名"), "へ");
+  expect(field("予定名")).toHaveValue("歯医者");
+  for (const name of ["予定名", "開始日", "終了日", "場所", "メモ"]) {
+    expect(field(name)).toHaveAttribute("readonly");
+  }
+  const allDay = field("終日");
+  const wasChecked = allDay.getAttribute("aria-checked");
+  await user.click(allDay);
+  expect(allDay).toHaveAttribute("aria-checked", wasChecked);
+  await user.selectOptions(field("繰り返し"), "毎週");
+  expect(field("繰り返し")).toHaveDisplayValue("なし");
+
+  await act(async () => fail());
+  await screen.findByRole("alert");
+  await user.type(field("予定名"), "へ");
+  expect(field("予定名")).toHaveValue("歯医者へ");
+});
+
 test("保存している間に続けて押しても、1回しか送らない", async () => {
   const { user, routes, sent } = renderAt("/events/new");
-  await heading("予定を追加");
+  await heading("追加");
   let finish = () => {};
   const create = routes[`POST ${EVENTS}`] ?? offline;
   routes[`POST ${EVENTS}`] = (body, url) =>
@@ -461,7 +500,7 @@ test("追加の画面でメニューの「追加」を押しても、入力も�
   const { user } = renderAt("/?month=2027-02");
   await findHome();
   await user.click(await addLink());
-  await heading("予定を追加");
+  await heading("追加");
   await user.type(field("予定名"), "ランチ");
 
   await user.click(await addLink());
@@ -656,7 +695,7 @@ test.each([
     const [add] = screen.getAllByRole("link", { name: "追加", hidden: true });
     await act(async () => add?.click());
 
-    await heading("予定を追加");
+    await heading("追加");
     expect(field("開始日")).toHaveValue("2027-01-14");
     await user.click(button("キャンセル"));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();

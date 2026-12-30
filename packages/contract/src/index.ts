@@ -6,6 +6,7 @@ export {
   checkTodo,
   dayOfWeek,
   daysBetween,
+  dueDateFromEvent,
   type EventDraft,
   FIRST_DATE,
   holidayName,

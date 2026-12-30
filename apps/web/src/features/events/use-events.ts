@@ -16,6 +16,9 @@ export function useMonthEvents(groupId: string, month: YearMonth) {
   return useQuery(monthEventsQuery(groupId, month));
 }
 
-/** 1件の予定。dataは、削除されていればnull。 */
-export const useEvent = (groupId: string, eventId: string) =>
-  useQuery(eventQuery(useQueryClient(), groupId, eventId));
+/** 1件の予定。dataは、削除されていればnull。eventIdを省略すると、読み込まない。 */
+export const useEvent = (groupId: string, eventId: string | undefined) =>
+  useQuery({
+    ...eventQuery(useQueryClient(), groupId, eventId ?? ""),
+    enabled: eventId !== undefined,
+  });

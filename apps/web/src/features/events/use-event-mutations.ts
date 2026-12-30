@@ -73,7 +73,12 @@ async function markDeleted(
   checkGroup(client);
 }
 
-export function useUpdateEvent(groupId: string, eventId: string) {
+/** onChangeは、紐づくものを読み直すために、変わったかもしれないときに呼ぶ。 */
+export function useUpdateEvent(
+  groupId: string,
+  eventId: string,
+  onChange: () => void,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: EventDraft & { version: number }) =>
@@ -86,11 +91,14 @@ export function useUpdateEvent(groupId: string, eventId: string) {
     onError: async (error) => {
       if (isNotFound(error)) await markDeleted(client, groupId, eventId);
     },
-    onSettled: () => reloadMonths(client, groupId),
+    onSettled: () => {
+      reloadMonths(client, groupId);
+      onChange();
+    },
   });
 }
 
-export function useDeleteEvent(groupId: string) {
+export function useDeleteEvent(groupId: string, onChange: () => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id }: Event) =>
@@ -102,6 +110,9 @@ export function useDeleteEvent(groupId: string) {
     onError: async (error, { id }) => {
       if (isNotFound(error)) await markDeleted(client, groupId, id);
     },
-    onSettled: () => reloadMonths(client, groupId),
+    onSettled: () => {
+      reloadMonths(client, groupId);
+      onChange();
+    },
   });
 }

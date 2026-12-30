@@ -3,8 +3,12 @@ import type {
   Todo,
   TodosResponse,
 } from "@lifelog/contract";
-import type { InfiniteData, QueryClient } from "@tanstack/react-query";
-import { todoKeys } from "./todo-queries";
+import {
+  type InfiniteData,
+  type QueryClient,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { todoKey, todoKeys } from "./todo-queries";
 
 type CompletedPages = InfiniteData<CompletedTodosResponse, string | undefined>;
 
@@ -17,19 +21,17 @@ const replaceIn = (todos: Todo[], todoId: string, todo: Todo | null) =>
 const includes = (todos: Todo[], todoId: string) =>
   todos.some(({ id }) => id === todoId);
 
-function replaceInOpen(
+// todoは、この一覧に入るもの。入らなければnullを渡して外す。並べ替えは表示のときにする。
+const replaceOrAdd = (
   { todos }: TodosResponse,
   todoId: string,
   todo: Todo | null,
-): TodosResponse {
-  const open = todo?.completedAt === null ? todo : null;
-  return {
-    todos:
-      open && !includes(todos, todoId)
-        ? [...todos, open]
-        : replaceIn(todos, todoId, open),
-  };
-}
+): TodosResponse => ({
+  todos:
+    todo && !includes(todos, todoId)
+      ? [...todos, todo]
+      : replaceIn(todos, todoId, todo),
+});
 
 function replaceInCompleted(
   data: CompletedPages,
@@ -52,7 +54,7 @@ function replaceInCompleted(
   };
 }
 
-/** 読み込み済みのすべての一覧を、サーバーの今の内容にそろえる。削除されていればnull。 */
+/** 1件と、読み込み済みのすべての一覧を、サーバーの今の内容にそろえる。削除されていればnull。 */
 export async function replaceTodo(
   client: QueryClient,
   groupId: string,
@@ -64,22 +66,40 @@ export async function replaceTodo(
     todoKeys.open(groupId),
     todoKeys.completed(groupId),
   ];
+  const single = { queryKey: todoKey(groupId, todoId) };
   // 保存する前に始まった読み込みに、古い内容で上書きされないようにする。
-  await client.cancelQueries(all);
+  await Promise.all([client.cancelQueries(all), client.cancelQueries(single)]);
+  client.setQueriesData<Todo | null>(single, () => todo);
   client.setQueryData<TodosResponse>(
     open,
-    (data) => data && replaceInOpen(data, todoId, todo),
+    (data) =>
+      data &&
+      replaceOrAdd(data, todoId, todo?.completedAt === null ? todo : null),
   );
   client.setQueryData<CompletedPages>(
     completed,
     (data) => data && replaceInCompleted(data, todoId, todo),
   );
+  // 紐づける予定が変わると、入る一覧も変わる。
+  const ofEvents = client
+    .getQueryCache()
+    .findAll({ queryKey: todoKeys.events(groupId) });
+  for (const { queryKey } of ofEvents) {
+    client.setQueryData<TodosResponse>(
+      queryKey,
+      (data) =>
+        data &&
+        replaceOrAdd(data, todoId, todo?.eventId === queryKey[3] ? todo : null),
+    );
+  }
   // ほかの一覧は、完了かどうかで中身が変わらない。
   client.setQueriesData<TodosResponse>(
     {
       ...all,
       predicate: ({ queryKey }) =>
-        queryKey[2] !== open[2] && queryKey[2] !== completed[2],
+        ![open, completed, todoKeys.events(groupId)].some(
+          ([, , kind]) => kind === queryKey[2],
+        ),
     },
     (data) => data && { todos: replaceIn(data.todos, todoId, todo) },
   );
@@ -127,4 +147,10 @@ export function reloadedCompletion(
       todo.completedAt === null ||
       (oldest && oldest < todo.completedAt));
   return reachesTodo ? false : undefined;
+}
+
+/** 予定が変わったときに使う。Todoには、紐づく予定とその名前が付いている。 */
+export function useReloadTodos(groupId: string) {
+  const client = useQueryClient();
+  return () => reloadTodos(client, groupId);
 }

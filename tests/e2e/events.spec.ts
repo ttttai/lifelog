@@ -37,7 +37,7 @@ test("時刻のある予定を、その日の詳細から追加し、編集し�
   await day(page, date).click();
   await sheet(page).getByRole("link", { name: "この日に追加" }).click();
 
-  await expect(heading(page, "予定を追加")).toBeFocused();
+  await expect(heading(page, "追加")).toBeFocused();
   await expect(field(page, "開始日")).toHaveValue(date);
   await expect(field(page, "開始時刻")).toHaveValue("13:00");
   await expect(field(page, "終了時刻")).toHaveValue("14:00");

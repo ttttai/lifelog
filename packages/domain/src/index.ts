@@ -57,6 +57,7 @@ export {
 export type { ParsedName } from "./text/parse-text";
 export {
   checkTodo,
+  dueDateFromEvent,
   isOverdue,
   TODO_NOTE_MAX_LENGTH,
   TODO_TITLE_MAX_LENGTH,

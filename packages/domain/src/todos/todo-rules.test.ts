@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { checkTodo, isOverdue, type TodoDraft } from "./todo-rules";
+import type { Recurrence } from "../events/event-rules";
+import {
+  checkTodo,
+  dueDateFromEvent,
+  isOverdue,
+  type TodoDraft,
+} from "./todo-rules";
 
 const draft: TodoDraft = {
   title: "宿を予約する",
@@ -84,4 +90,35 @@ test("今日が締切のTodoと、完了したTodoは期限切れではない", 
   ]) {
     expect(isOverdue(todo, today)).toBe(false);
   }
+});
+
+const on = (
+  startDate: string,
+  recurrence: Recurrence = "none",
+  recurrenceUntil: string | null = null,
+) => ({ startDate, endDate: startDate, recurrence, recurrenceUntil });
+
+test.each([
+  ["1回だけなら、過ぎていても開始日", on("2027-01-02"), "2027-01-02"],
+  ["今日が回なら今日", on("2026-01-14", "monthly"), "2027-01-14"],
+  ["次の回の開始日", on("2026-06-02", "weekly"), "2027-01-19"],
+  ["始まる前なら最初の回", on("2027-03-01", "daily"), "2027-03-01"],
+  [
+    "もう回がなければ最初の開始日",
+    on("2026-06-02", "weekly", "2027-01-13"),
+    "2026-06-02",
+  ],
+  ["次のうるう日", on("2024-02-29", "yearly"), "2028-02-29"],
+  [
+    "続いている回ではなく、これから始まる回",
+    { ...on("2027-01-10", "monthly"), endDate: "2027-01-16" },
+    "2027-02-10",
+  ],
+])("予定から追加するTodoの締切日は、%s", (_, event, expected) => {
+  expect(dueDateFromEvent(event, "2027-01-14")).toBe(expected);
+});
+
+test("次の回が表示できる範囲の外なら、最初の開始日を締切日にする", () => {
+  const event = on("2026-06-02", "yearly");
+  expect(dueDateFromEvent(event, "2099-12-31")).toBe("2026-06-02");
 });

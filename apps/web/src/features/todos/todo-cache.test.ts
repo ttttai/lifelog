@@ -3,12 +3,12 @@ import { QueryClient } from "@tanstack/react-query";
 import { expect, test } from "vitest";
 import { sampleTodo } from "../../test-api";
 import { reloadedCompletion, replaceTodo } from "./todo-cache";
-import { todoKeys } from "./todo-queries";
+import { todoKey, todoKeys } from "./todo-queries";
 
 const DONE = "2027-01-14T03:00:00.000Z";
 const open = sampleTodo({ id: "a", title: "書類", dueDate: "2027-01-07" });
 const done = { ...open, completedAt: DONE };
-const other = sampleTodo({ id: "b", title: "家賃" });
+const other = sampleTodo({ id: "b", title: "家賃", eventId: "e1" });
 const old = sampleTodo({ id: "c", title: "大掃除", completedAt: DONE });
 
 const due = [...todoKeys.all("g1"), "due", "2027-01-01", "2027-01-31"];
@@ -67,6 +67,43 @@ test("削除されたものは、すべての一覧から外す", async () => {
   expect(todos(client, todoKeys.open("g1"))).toEqual([other]);
   expect(pages(client)).toEqual([[old], []]);
   expect(todos(client, due)).toEqual([]);
+});
+
+test("紐づける予定が変わると、予定ごとの一覧を移る", async () => {
+  const client = cached(open);
+  const linked = { ...open, eventId: "e1", eventTitle: "温泉旅行" };
+
+  await replaceTodo(client, "g1", "a", linked);
+  expect(todos(client, ofEvent)).toEqual([other, linked]);
+
+  await replaceTodo(client, "g1", "a", { ...linked, title: "書類2" });
+  expect(todos(client, ofEvent)?.map(({ title }) => title)).toEqual([
+    "家賃",
+    "書類2",
+  ]);
+
+  await replaceTodo(client, "g1", "a", { ...open, eventId: "e2" });
+  expect(todos(client, ofEvent)).toEqual([other]);
+});
+
+test("新しく作ったものは、当てはまる一覧にだけ足す", async () => {
+  const client = cached(open);
+  const added = sampleTodo({ id: "new", eventId: "e1" });
+  await replaceTodo(client, "g1", "new", added);
+
+  expect(todos(client, todoKeys.open("g1"))).toEqual([open, other, added]);
+  expect(todos(client, ofEvent)).toEqual([other, added]);
+  expect(pages(client)).toEqual([[old], []]);
+});
+
+test("読み込み済みの1件も、同じ内容になる", async () => {
+  const client = cached(open);
+  client.setQueryData(todoKey("g1", "a"), open);
+
+  await replaceTodo(client, "g1", "a", done);
+  expect(client.getQueryData(todoKey("g1", "a"))).toEqual(done);
+  await replaceTodo(client, "g1", "a", null);
+  expect(client.getQueryData(todoKey("g1", "a"))).toBeNull();
 });
 
 test("読み込んでいない一覧は作らない", async () => {

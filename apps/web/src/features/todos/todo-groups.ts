@@ -21,3 +21,13 @@ export function groupOpenTodos(
     noDueDate: sorted.filter(({ dueDate }) => dueDate === null),
   };
 }
+
+/** 予定に紐づくTodoの順。未完了を締切の近い順、その後に完了済みを新しい順に並べる。 */
+export const sortEventTodos = (todos: Todo[]): Todo[] =>
+  [...todos].sort(
+    (a, b) =>
+      Number(a.completedAt !== null) - Number(b.completedAt !== null) ||
+      compare(b.completedAt ?? "", a.completedAt ?? "") ||
+      Number(a.dueDate === null) - Number(b.dueDate === null) ||
+      byDueDate(a, b),
+  );

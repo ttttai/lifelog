@@ -4,6 +4,7 @@ import {
   type LocalDate,
   type Todo,
 } from "@lifelog/contract";
+import { Link } from "@tanstack/react-router";
 import type { Ref } from "react";
 import { cn } from "../../lib/cn";
 import { dateLabel } from "../../lib/date-label";
@@ -12,15 +13,17 @@ import { TodoCheckbox } from "./todo-checkbox";
 
 type Props = {
   checkboxRef: Ref<HTMLInputElement>;
+  linkRef: Ref<HTMLAnchorElement>;
   todo: Todo;
   members: Group["members"];
   today: LocalDate;
   onChange: (completed: boolean) => void;
 };
 
-/** 一覧の1行。長いタイトルは折り返し、行を高くする。 */
+/** 一覧の1行。押すと編集に進む。長いタイトルは折り返し、行を高くする。 */
 export function TodoRow({
   checkboxRef,
+  linkRef,
   todo,
   members,
   today,
@@ -38,22 +41,29 @@ export function TodoRow({
         onChange={onChange}
         className="my-3.5"
       />
-      <p
-        className={cn(
-          "min-w-0 flex-1 py-[13px] text-sm/5 font-medium wrap-anywhere",
-          todo.completedAt !== null && "text-faint",
-        )}
+      <Link
+        ref={linkRef}
+        to="/todos/$todoId/edit"
+        params={{ todoId: todo.id }}
+        className="flex min-w-0 flex-1 gap-3 -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link"
       >
-        {todo.title}
-      </p>
-      <p
-        className={cn(
-          "max-w-1/2 py-[15px] text-right text-xs/4 wrap-anywhere",
-          isOverdue(todo, today) ? "text-danger" : "text-sub",
-        )}
-      >
-        {details.filter(Boolean).join("・")}
-      </p>
+        <p
+          className={cn(
+            "min-w-0 flex-1 py-[13px] text-sm/5 font-medium wrap-anywhere",
+            todo.completedAt !== null && "text-faint",
+          )}
+        >
+          {todo.title}
+        </p>
+        <p
+          className={cn(
+            "max-w-1/2 py-[15px] text-right text-xs/4 wrap-anywhere",
+            isOverdue(todo, today) ? "text-danger" : "text-sub",
+          )}
+        >
+          {details.filter(Boolean).join("・")}
+        </p>
+      </Link>
     </li>
   );
 }

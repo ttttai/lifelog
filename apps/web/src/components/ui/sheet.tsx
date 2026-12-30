@@ -12,6 +12,8 @@ type Props = {
   /** 閉じた後に、開く前の場所へフォーカスを戻す。 */
   onReturnFocus: () => void;
   children: ReactNode;
+  /** 中身の量が変わっても、スマホでの高さを変えない。768px以上ではいつも変わらない。 */
+  fixedHeight?: boolean;
   /** スクロールしても動かない、下の操作。 */
   footer?: ReactNode;
 };
@@ -22,6 +24,7 @@ export function Sheet({
   onClose,
   onReturnFocus,
   children,
+  fixedHeight,
   footer,
 }: Props) {
   const closed = useRef(false);
@@ -59,7 +62,10 @@ export function Sheet({
             event.preventDefault();
             onReturnFocus();
           }}
-          className="fixed inset-x-0 bottom-0 z-20 flex max-h-[90dvh] min-h-[59dvh] flex-col rounded-t-[20px] bg-white pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] outline-none data-pulling:select-none data-pulling:transition-none max-md:motion-safe:animate-sheet-in max-md:motion-safe:transition-transform md:inset-0 md:m-auto md:h-[min(540px,90dvh)] md:min-h-0 md:w-[390px] md:rounded-[18px] md:px-0"
+          className={cn(
+            "fixed inset-x-0 bottom-0 z-20 flex max-h-[90dvh] min-h-[59dvh] flex-col rounded-t-[20px] bg-white pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] outline-none data-pulling:select-none data-pulling:transition-none max-md:motion-safe:animate-sheet-in max-md:motion-safe:transition-transform md:inset-0 md:m-auto md:h-[min(540px,90dvh)] md:min-h-0 md:w-[390px] md:rounded-[18px] md:px-0",
+            fixedHeight && "max-md:h-[75dvh]",
+          )}
         >
           <div
             {...pullArea(true)}

@@ -1,4 +1,3 @@
-import type { LocalDate } from "@lifelog/contract";
 import { Link, Outlet, useMatches, useSearch } from "@tanstack/react-router";
 import { Fragment } from "react";
 import { useMe } from "../features/auth/use-me";
@@ -39,8 +38,6 @@ export function AppShell() {
   const hideMenu = useMatches({
     select: (matches) => matches.some((match) => match.staticData.hideMenu),
   });
-  // 1日の詳細を開いていれば、その日に追加する。追加の画面では同じURLになり、履歴は増えない。
-  const day = useSearch({ strict: false, select: ({ day }) => day });
   // グループがなければ、移れる画面がない。
   const showMenu = group && !hideMenu;
 
@@ -67,12 +64,10 @@ export function AppShell() {
           <p className="hidden px-2 text-xl font-bold md:block">LifeLog</p>
           <ul className="flex md:mt-5 md:flex-col md:gap-1.5">
             {/* 見た目とTabの順がそろうように、並べ替えずに、幅ごとの位置に置く。 */}
-            <AddItem day={day} className="max-md:hidden" />
+            <AddItem className="max-md:hidden" />
             {items.map(({ to, label, exact, icon }, index) => (
               <Fragment key={to}>
-                {index === ADD_INDEX && (
-                  <AddItem day={day} className="md:hidden" />
-                )}
+                {index === ADD_INDEX && <AddItem className="md:hidden" />}
                 <li className="flex-1 md:flex-none">
                   <Link
                     to={to}
@@ -102,7 +97,12 @@ export function AppShell() {
   );
 }
 
-function AddItem({ day, className }: { day?: LocalDate; className: string }) {
+function AddItem({ className }: { className: string }) {
+  const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId });
+  // 1日の詳細を開いていれば、その日に追加する。
+  const { day, event, todoMember } = useSearch({ strict: false });
+  const isAdding = routeId === "/events/new" || routeId === "/todos/new";
+
   return (
     <li
       className={cn(
@@ -111,8 +111,20 @@ function AddItem({ day, className }: { day?: LocalDate; className: string }) {
       )}
     >
       <Link
-        to="/events/new"
-        search={{ day }}
+        to={routeId?.startsWith("/todos") ? "/todos/new" : "/events/new"}
+        // ほかの画面のURLに残っていても、引き継がない。
+        search={{
+          day: isAdding || routeId === "/" ? day : undefined,
+          event: isAdding ? event : undefined,
+        }}
+        state={
+          // 追加の画面では今と同じ場所になり、入力も履歴も変わらない。
+          isAdding ||
+          // 担当者は、Todoの一覧で選んでいる人にする。
+          (routeId === "/todos"
+            ? { addDraft: { title: "", memberId: todoMember ?? null } }
+            : {})
+        }
         activeOptions={{ includeSearch: false }}
         className="flex size-[46px] items-center justify-center gap-1.5 rounded-full bg-ink text-sm font-bold text-white outline-offset-2 md:h-[42px] md:w-full md:rounded-[10px]"
       >

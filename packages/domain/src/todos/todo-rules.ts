@@ -1,5 +1,8 @@
+import { addDays } from "../calendar/days";
 import { isCalendarDate } from "../calendar/local-date";
 import type { LocalDate } from "../calendar/month-grid";
+import type { EventDraft } from "../events/event-rules";
+import { occurrencesBetween } from "../events/occurrences";
 import { parseName, parseOptionalText } from "../text/parse-text";
 
 export const TODO_TITLE_MAX_LENGTH = 100;
@@ -55,4 +58,30 @@ export function isOverdue(
   return (
     todo.completedAt === null && todo.dueDate !== null && todo.dueDate < today
   );
+}
+
+// うるう日の毎年の予定でも、次の回は必ずこの間にある。
+const NEXT_WITHIN_DAYS = 4 * 366;
+
+/**
+ * 予定からTodoを追加するときに、最初に入れておく締切日。繰り返しの予定では、
+ * 今日か、今日より後に始まる次の回の開始日。もう回がなければ、最初の開始日。
+ */
+export function dueDateFromEvent(
+  event: Pick<
+    EventDraft,
+    "startDate" | "endDate" | "recurrence" | "recurrenceUntil"
+  >,
+  today: LocalDate,
+): LocalDate {
+  if (event.startDate >= today) return event.startDate;
+  const next = occurrencesBetween(
+    event,
+    today,
+    addDays(today, NEXT_WITHIN_DAYS),
+  ).find(({ startDate }) => startDate >= today);
+  // 表示できる範囲の外は、締切日にできない。
+  return next && isCalendarDate(next.startDate)
+    ? next.startDate
+    : event.startDate;
 }

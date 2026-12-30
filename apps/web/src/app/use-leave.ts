@@ -5,10 +5,10 @@ import { useToday } from "../lib/use-today";
 import { calendarMonth } from "./calendar-search";
 
 /**
- * 開く前の画面に戻る。URLを直接開いていたら、カレンダーに移る。
+ * 開く前の画面に戻る。URLを直接開いていたら、homeに移る。
  * 日付を渡すと、そのときのカレンダーはその月になる。
  */
-export function useLeave() {
+export function useLeave(home: "/" | "/todos" = "/") {
   const router = useRouter();
   const navigate = useNavigate();
   const today = useToday();
@@ -23,9 +23,12 @@ export function useLeave() {
       return;
     }
     navigate({
-      to: "/",
+      to: home,
       search: (current) => ({
         ...current,
+        // 追加の画面に最初に入れておいたものを、次の追加に引き継がない。
+        event: undefined,
+        ...(home === "/todos" && { day: undefined }),
         ...(date && { month: calendarMonth(date, today) }),
       }),
       replace: true,

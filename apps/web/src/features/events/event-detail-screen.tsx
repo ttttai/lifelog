@@ -1,14 +1,14 @@
 import type { Event, Group, LocalDate } from "@lifelog/contract";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { DeleteAction } from "../../components/delete-action";
+import { BackButton, ItemLoading } from "../../components/item-placeholders";
 import { Screen } from "../../components/screen";
 import { headerActionClass, SubHeader } from "../../components/sub-header";
-import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { cn } from "../../lib/cn";
-import { focusHeading } from "../../lib/focus-heading";
 import { ownerOf } from "../../lib/member-owner";
 import { hasFailed } from "../../lib/query-client";
-import { BackButton, EventDeleted, EventLoading } from "./event-placeholders";
+import { EventDeleted } from "./event-deleted";
 import { fullPeriodLabel } from "./period-label";
 import { recurrenceLabel } from "./recurrence-label";
 import { barClasses } from "./tone-classes";
@@ -19,17 +19,27 @@ type Props = {
   group: Group;
   eventId: string;
   today: LocalDate;
+  /** 紐づくTodoの一覧。 */
+  todos: ReactNode;
+  /** 紐づくTodoの数。わからなければ省略する。 */
+  todoCount?: number;
+  /** 紐づくTodoを読み直すために、予定が変わったかもしれないときに呼ぶ。 */
+  onChange: () => void;
   /** 予定の日付がわかっていれば渡す。 */
   onClose: (startDate?: LocalDate) => void;
 };
 
-export function EventDetailScreen({ group, eventId, today, onClose }: Props) {
+export function EventDetailScreen({
+  group,
+  eventId,
+  today,
+  todos,
+  todoCount,
+  onChange,
+  onClose,
+}: Props) {
   const query = useEvent(group.id, eventId);
-  const remove = useDeleteEvent(group.id);
-  const [confirming, setConfirming] = useState(false);
-  // isPendingは描き直すまで変わらないので、続けて押された分はここで防ぐ。
-  const deleting = useRef(false);
-  const deleteButton = useRef<HTMLButtonElement>(null);
+  const remove = useDeleteEvent(group.id, onChange);
   // 削除してから画面を離れるまでの間は、削除した予定を出したままにする。
   const event: Event | null | undefined =
     remove.isPending || remove.isSuccess ? remove.variables : query.data;
@@ -53,7 +63,8 @@ export function EventDetailScreen({ group, eventId, today, onClose }: Props) {
         }
       />
       {event === undefined && (
-        <EventLoading
+        <ItemLoading
+          failureMessage="予定を読み込めませんでした"
           failed={hasFailed(query)}
           retrying={query.isFetching}
           onRetry={() => query.refetch()}
@@ -63,58 +74,35 @@ export function EventDetailScreen({ group, eventId, today, onClose }: Props) {
       {event && (
         <>
           <EventContent event={event} members={group.members} today={today} />
-          <div className="mt-auto flex justify-center pt-8">
-            <button
-              ref={deleteButton}
-              type="button"
-              onClick={() => setConfirming(true)}
-              className="min-h-11 cursor-pointer px-4 text-sm font-medium text-danger"
-            >
-              予定を削除
-            </button>
-          </div>
+          {todos}
+          <DeleteAction
+            label="予定を削除"
+            name={event.title}
+            description={deleteDescription(event, todoCount)}
+            pending={remove.isPending || remove.isSuccess}
+            failed={remove.isError}
+            onDelete={(onError) =>
+              remove.mutate(event, {
+                onSuccess: () => onClose(event.startDate),
+                onError,
+              })
+            }
+            onReset={remove.reset}
+          />
         </>
-      )}
-      {event && confirming && (
-        <ConfirmDialog
-          title={`「${event.title}」を削除しますか？`}
-          description={
-            event.recurrence === "none"
-              ? undefined
-              : "繰り返しの予定は、すべての回が消えます。"
-          }
-          cancelLabel="キャンセル"
-          actionLabel="削除する"
-          danger
-          pending={remove.isPending || remove.isSuccess}
-          error={
-            remove.isError
-              ? "削除できませんでした。もう一度お試しください"
-              : undefined
-          }
-          onCancel={() => {
-            setConfirming(false);
-            remove.reset();
-          }}
-          onAction={() => {
-            if (deleting.current) return;
-            deleting.current = true;
-            remove.mutate(event, {
-              onSuccess: () => onClose(event.startDate),
-              onError: () => {
-                deleting.current = false;
-              },
-            });
-          }}
-          onReturnFocus={() => {
-            // 相手が先に削除していれば、削除のボタンはない。
-            if (deleteButton.current) deleteButton.current.focus();
-            else focusHeading();
-          }}
-        />
       )}
     </Screen>
   );
+}
+
+function deleteDescription({ recurrence }: Event, todoCount?: number) {
+  return [
+    todoCount !== 0 &&
+      `紐づくTodo${todoCount === undefined ? "" : `${todoCount}件`}は残り、紐づけだけが外れます。`,
+    recurrence !== "none" && "繰り返しの予定は、すべての回が消えます。",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function EventContent({
