@@ -16,7 +16,7 @@ type Revision = FixedCost["revisions"][number];
 type Shown = { month: YearMonth; members: Members; member?: string };
 
 const amountOf = (revision: Revision, member?: string) =>
-  amountFor({ ...revision, kind: "expense", memberId: null }, member);
+  amountFor({ ...revision, kind: "expense" }, member);
 
 /** その月に入る固定費の、この後の予定。終わった後の変更は効かないので、書かない。 */
 function planOf(

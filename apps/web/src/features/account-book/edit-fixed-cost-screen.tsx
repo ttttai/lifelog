@@ -1,6 +1,7 @@
 import {
   changeableMonths,
   effectiveMonthProblem,
+  type FixedCost,
   type Group,
   type YearMonth,
 } from "@lifelog/contract";
@@ -38,6 +39,7 @@ type Props = {
   /** 削除されていたときに、onCloseで戻るボタンの名前。 */
   backLabel: string;
   onClose: () => void;
+  onSaved: (fixedCost: FixedCost) => void;
 };
 
 export function EditFixedCostScreen({
@@ -48,6 +50,7 @@ export function EditFixedCostScreen({
   categoryPicker,
   backLabel,
   onClose,
+  onSaved,
 }: Props) {
   const formId = useId();
   const query = useQuery({
@@ -138,7 +141,7 @@ export function EditFixedCostScreen({
                   version: opened.version,
                 },
                 {
-                  onSuccess: () => onClose(),
+                  onSuccess: (fixedCost) => onSaved(fixedCost),
                   onError: (error) => {
                     writing.current = false;
                     handleSaveError(error, onError);

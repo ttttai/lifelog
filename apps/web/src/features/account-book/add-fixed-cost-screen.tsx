@@ -1,5 +1,6 @@
 import {
   FIRST_DATE,
+  type FixedCost,
   type Group,
   LAST_DATE,
   toYearMonth,
@@ -27,6 +28,7 @@ type Props = {
   startMonth: YearMonth;
   categoryPicker: CategoryPickerSlot;
   onClose: () => void;
+  onSaved: (fixedCost: FixedCost) => void;
 };
 
 export function AddFixedCostScreen({
@@ -34,6 +36,7 @@ export function AddFixedCostScreen({
   startMonth,
   categoryPicker,
   onClose,
+  onSaved,
 }: Props) {
   const formId = useId();
   const create = useCreateFixedCost(group.id);
@@ -63,7 +66,7 @@ export function AddFixedCostScreen({
         onSave={(draft, onError) =>
           create.mutate(
             { ...draft, id },
-            { onSuccess: () => onClose(), onError },
+            { onSuccess: (fixedCost) => onSaved(fixedCost), onError },
           )
         }
       />

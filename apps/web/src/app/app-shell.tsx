@@ -1,5 +1,6 @@
 import { Link, Outlet, useMatches, useSearch } from "@tanstack/react-router";
 import { Fragment } from "react";
+import { SavedNoticeProvider } from "../components/saved-notice";
 import { useMe } from "../features/auth/use-me";
 import { cn } from "../lib/cn";
 import { useToday } from "../lib/use-today";
@@ -98,7 +99,10 @@ export function AppShell() {
         </nav>
       )}
       <div className="min-w-0 flex-1">
-        <Outlet />
+        {/* 知らせの位置は、上の枠で決めるメニューの高さに合わせるので、枠の中に置く。 */}
+        <SavedNoticeProvider>
+          <Outlet />
+        </SavedNoticeProvider>
       </div>
     </div>
   );

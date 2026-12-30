@@ -1,6 +1,7 @@
-import { type Group, isCalendarDate, toYearMonth } from "@lifelog/contract";
+import { type Group, isCalendarDate } from "@lifelog/contract";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LoadErrorNotice } from "../components/load-error";
+import { NoticeStack } from "../components/saved-notice";
 import { buttonVariants } from "../components/ui/button";
 import { DayTotalLabel } from "../features/account-book/day-total-label";
 import { dayTotals, monthTotals } from "../features/account-book/day-totals";
@@ -14,9 +15,14 @@ import { countOpenInMonth, todoItems } from "../features/todos/todo-items";
 import { useTodoCompletion } from "../features/todos/use-todo-completion";
 import { useMonthTodos } from "../features/todos/use-todos";
 import { focusHeading } from "../lib/focus-heading";
+import { knownMember } from "../lib/member-owner";
 import { hasFailed } from "../lib/query-client";
 import { useToday } from "../lib/use-today";
-import { type CalendarSearch, monthWithDay } from "./calendar-search";
+import {
+  type CalendarSearch,
+  monthWithDay,
+  shownMonth,
+} from "./calendar-search";
 import { DayDetails } from "./day-details";
 import { useDaySheet } from "./use-day-sheet";
 
@@ -25,10 +31,9 @@ export function CalendarPage({ group }: { group: Group }) {
   const search = useSearch({ from: "/" });
   const navigate = useNavigate();
   const today = useToday();
-  // 指定がなければ当月。知らないメンバーは全体として扱う。
-  const month = monthWithDay(search.month ?? toYearMonth(today), search.day);
+  const month = monthWithDay(shownMonth(search, today), search.day);
   const daySheet = useDaySheet(month, today);
-  const member = group.members.find(({ id }) => id === search.member)?.id;
+  const member = knownMember(group, search.member);
   const events = useMonthEvents(group.id, month);
   const todosQuery = useMonthTodos(group.id, month);
   const showsEvents = search.view !== "account-book";
@@ -91,7 +96,7 @@ export function CalendarPage({ group }: { group: Group }) {
         dayTotals={totals}
         monthTotals={entries && monthTotals(entries, month, member)}
         notice={
-          <div className="absolute inset-x-3 bottom-3 mx-auto flex max-w-[380px] flex-col gap-2">
+          <NoticeStack className="absolute inset-x-3 bottom-3 mx-auto max-w-[380px]">
             {failures.length > 0 && (
               <LoadErrorNotice
                 retrying={failures.some(({ isFetching }) => isFetching)}
@@ -100,7 +105,7 @@ export function CalendarPage({ group }: { group: Group }) {
               />
             )}
             {!search.day && completionNotice}
-          </div>
+          </NoticeStack>
         }
         onMonthChange={(update) =>
           change((current) => ({ month: update(current.month) }))
@@ -115,7 +120,7 @@ export function CalendarPage({ group }: { group: Group }) {
           date={search.day}
           onClose={daySheet.close}
           aside={dayTotal && <DayTotalLabel total={dayTotal} />}
-          notice={completionNotice}
+          notice={<NoticeStack>{completionNotice}</NoticeStack>}
           footer={
             // 端の月の表には、予定に使えない日付も出る。
             isCalendarDate(search.day) && (

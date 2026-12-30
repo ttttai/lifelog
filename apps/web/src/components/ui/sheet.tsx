@@ -156,7 +156,7 @@ export function Sheet({
             <div className="relative">
               <div
                 ref={measureNotice}
-                className="absolute inset-x-3 bottom-2 z-10"
+                className="pointer-events-none absolute inset-x-3 bottom-2 z-10"
               >
                 {notice}
               </div>

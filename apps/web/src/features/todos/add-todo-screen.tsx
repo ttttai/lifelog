@@ -1,6 +1,7 @@
 import {
   type Group,
   type LocalDate,
+  type Todo,
   todoProblemMessage,
 } from "@lifelog/contract";
 import { type ReactNode, useId } from "react";
@@ -34,7 +35,7 @@ type Props = {
   /** 保存できたときに、この画面を離れていても呼ぶ。 */
   onCreated: () => void;
   onCancel: () => void;
-  onSaved: () => void;
+  onSaved: (todo: Todo) => void;
 };
 
 export function AddTodoScreen({
@@ -75,7 +76,7 @@ export function AddTodoScreen({
           onSave={(draft, onError) =>
             create.mutate(
               { ...draft, id: recordId },
-              { onSuccess: () => onSaved(), onError },
+              { onSuccess: (todo) => onSaved(todo), onError },
             )
           }
         />

@@ -9,6 +9,12 @@ export const selfFirst = ({
     (a, b) => Number(b.id === myMemberId) - Number(a.id === myMemberId),
   );
 
+/** URLなどで選んだメンバーのid。知らないメンバーなら、全体として扱うのでundefined。 */
+export const knownMember = (
+  { members }: Pick<Group, "members">,
+  id?: string | null,
+) => members.find((member) => member.id === id)?.id;
+
 /** 選んだメンバーの表示に出すか。全員のものは、どの表示にも出す。memberを省略すると全体。 */
 export const isShownFor = (memberId: string | null, member?: string) =>
   !member || memberId === null || memberId === member;

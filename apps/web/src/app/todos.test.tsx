@@ -99,7 +99,9 @@ const headings = () =>
 const button = (name: string) => screen.getByRole("button", { name });
 // 読み上げる知らせ。
 const statuses = () =>
-  screen.getAllByRole("status").map(({ textContent }) => textContent);
+  within(screen.getByRole("main"))
+    .getAllByRole("status")
+    .map(({ textContent }) => textContent);
 const radio = (name: string) => screen.getByRole("radio", { name });
 const menuLink = (name: string) =>
   within(screen.getByRole("navigation", { name: "メニュー" })).getByRole(

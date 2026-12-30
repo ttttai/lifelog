@@ -25,6 +25,7 @@ export {
   type FixedCostContent,
   type FixedCostDraft,
   type FixedCostEnd,
+  fixedCostEntries,
   holidayName,
   hourInJapan,
   INVITATION_TTL_DAYS,

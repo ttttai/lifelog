@@ -4,6 +4,7 @@ import { type LinkProps, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { z } from "zod";
+import { useShowSavedNotice } from "../../components/saved-notice";
 import { Screen } from "../../components/screen";
 import {
   BackLink,
@@ -12,7 +13,6 @@ import {
 } from "../../components/sub-header";
 import { TextField } from "../../components/text-field";
 import { rejectedField, requestJson } from "../../lib/api-client";
-import { useShowSavedNotice } from "./saved-notice";
 import { useSetMyGroup } from "./use-set-my-group";
 
 // 名前を1つだけ変える画面。保存できたら親の画面に戻る。
