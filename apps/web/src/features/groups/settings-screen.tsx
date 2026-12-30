@@ -1,0 +1,39 @@
+import type { Group } from "@lifelog/contract";
+import type { ReactNode } from "react";
+import { Screen } from "../../components/screen";
+import { SettingRow } from "./setting-row";
+
+// ログアウトとメールアドレスはauthのものなので、app/から受け取る。
+export function SettingsScreen({
+  group,
+  email,
+  logout,
+}: {
+  group: Group;
+  email: string;
+  logout: ReactNode;
+}) {
+  const mine = group.members.find((member) => member.id === group.myMemberId);
+  return (
+    <Screen className="px-5 pt-3">
+      <h1 className="text-[22px] font-bold">設定</h1>
+      <h2 className="mt-7 text-xs font-bold text-sub">自分</h2>
+      <SettingRow
+        to="/settings/display-name"
+        label="表示名"
+        value={mine?.displayName}
+      />
+      <h2 className="mt-6 text-xs font-bold text-sub">グループ</h2>
+      <SettingRow
+        to="/settings/members"
+        label="メンバーと招待"
+        value={group.name}
+        suffix={`・${group.members.length}人`}
+      />
+      <div className="mt-8 text-center">
+        {logout}
+        <p className="mt-1 text-xs text-sub wrap-anywhere">{email}</p>
+      </div>
+    </Screen>
+  );
+}

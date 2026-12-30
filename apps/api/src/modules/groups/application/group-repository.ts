@@ -12,4 +12,6 @@ export interface GroupRepository {
     color: MemberColor;
   }): Promise<{ groupId: string } | undefined>;
   find(access: GroupAccess): Promise<Omit<Group, "myMemberId"> | undefined>;
+  renameMember(access: GroupAccess, displayName: string): Promise<void>;
+  rename(access: GroupAccess, name: string): Promise<void>;
 }

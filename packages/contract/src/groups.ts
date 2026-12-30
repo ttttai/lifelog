@@ -33,6 +33,12 @@ export const createGroupRequestSchema = z.object({
   displayName: displayNameSchema,
 });
 
+export const renameMemberRequestSchema = z.object({
+  displayName: displayNameSchema,
+});
+
+export const renameGroupRequestSchema = z.object({ name: groupNameSchema });
+
 export const groupSchema = z.object({
   id: z.string(),
   name: z.string(),

@@ -50,7 +50,6 @@ test("所属があれば、グループ名とメンバーの表示名が色付�
   ).toBeVisible();
   expect(screen.getByText("たろう")).toHaveClass("text-member-blue");
   expect(screen.getByText("はなこ")).toHaveClass("text-member-rose");
-  expect(screen.getByRole("button", { name: "ログアウト" })).toBeVisible();
 });
 
 test("作ると、前後の空白を除いて送り、グループの画面になる", async () => {

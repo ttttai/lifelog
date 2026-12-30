@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { Clock } from "../../../shared/application/clock";
 import type { IdGenerator } from "../../../shared/application/id-generator";
@@ -33,6 +33,25 @@ export function createD1GroupRepository(
             .bind(deps.ids.next(), userId, displayName, color, now, groupId),
         ]);
         return joined?.meta.changes === 1 ? { groupId } : undefined;
+      }),
+    renameMember: (access, displayName) =>
+      withDbErrorLog(FAILED, async () => {
+        await orm
+          .update(memberships)
+          .set({ displayName })
+          .where(
+            and(
+              eq(memberships.groupId, access.groupId),
+              eq(memberships.id, access.memberId),
+            ),
+          );
+      }),
+    rename: (access, name) =>
+      withDbErrorLog(FAILED, async () => {
+        await orm
+          .update(groups)
+          .set({ name })
+          .where(eq(groups.id, access.groupId));
       }),
     find: (access) =>
       withDbErrorLog(FAILED, async () => {

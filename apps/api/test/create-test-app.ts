@@ -12,7 +12,12 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
     database: { ping: async () => {} },
     users: { findOrCreateByEmail: unused },
     memberships: { findMembership: unused, findGroupId: unused },
-    groups: { create: unused, find: unused },
+    groups: {
+      create: unused,
+      find: unused,
+      renameMember: unused,
+      rename: unused,
+    },
     localLoginEnabled: false,
     ...overrides,
   });
