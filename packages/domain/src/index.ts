@@ -50,6 +50,24 @@ export {
   type TransactionKind,
   type TransactionProblem,
 } from "./account-book/transaction-rules";
+export {
+  ASSET_ACCOUNT_NAME_MAX_LENGTH,
+  ASSET_KINDS,
+  type AssetAccountDraft,
+  type AssetAccountProblem,
+  type AssetKind,
+  checkAssetAccount,
+} from "./assets/asset-account-rules";
+export {
+  ASSET_AMOUNT_MAX,
+  type AssetAmountProblem,
+  type AssetBalance,
+  type AssetRecord,
+  accountsFor,
+  assetAmountProblem,
+  assetTotal,
+  monthToRecord,
+} from "./assets/asset-records";
 export { addDays, daysBetween } from "./calendar/days";
 export { holidayName } from "./calendar/holidays";
 export {

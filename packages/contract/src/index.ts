@@ -1,8 +1,15 @@
 // 画面はdomainを直接読まないので、ここから渡す。
 export {
+  ASSET_KINDS,
+  type AssetAccountDraft,
+  type AssetBalance,
+  type AssetKind,
+  type AssetRecord,
+  accountsFor,
   addDays,
   addMonths,
   amountFor,
+  assetTotal,
   CATEGORY_COLORS,
   type CategoryColor,
   type CategoryDraft,
@@ -36,6 +43,7 @@ export {
   type LocalDate,
   MAX_GROUP_MEMBERS,
   monthGrid,
+  monthToRecord,
   msUntilNextDayInJapan,
   occurrencesBetween,
   parseYearMonth,
@@ -76,6 +84,16 @@ export {
   apiErrorResponseSchema,
   type FieldError,
 } from "./api-error";
+export {
+  type AssetAccount,
+  type AssetsResponse,
+  assetAccountProblemMessage,
+  assetAccountRequestSchema,
+  assetAccountSchema,
+  assetRecordRequestSchema,
+  assetRecordSchema,
+  assetsResponseSchema,
+} from "./assets";
 export {
   type LocalLoginResponse,
   type LocalLoginUsersResponse,

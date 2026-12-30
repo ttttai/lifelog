@@ -1,6 +1,7 @@
 import { createApp } from "./app";
 import { createD1FixedCostRepository } from "./modules/account-book/infrastructure/d1-fixed-cost-repository";
 import { createD1TransactionRepository } from "./modules/account-book/infrastructure/d1-transaction-repository";
+import { createD1AssetRepository } from "./modules/assets/infrastructure/d1-asset-repository";
 import { createD1UserRepository } from "./modules/auth/infrastructure/d1-user-repository";
 import {
   type AccessConfig,
@@ -69,6 +70,10 @@ export default {
         clock: systemClock,
       }),
       fixedCosts: createD1FixedCostRepository(env.DB, {
+        ids: randomIdGenerator,
+      }),
+      assets: createD1AssetRepository(env.DB, {
+        clock: systemClock,
         ids: randomIdGenerator,
       }),
       clock: systemClock,
