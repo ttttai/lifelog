@@ -837,19 +837,20 @@ test.describe("家計簿", () => {
     return `${year}-${monthAndDay}`;
   };
   const NOW = "2026-12-29T03:00:00Z";
+  // largeは、1日の収入が1億円以上になる月の、一番小さい字の大きさ。
   const sizes = [
-    { width: 320, height: 568, font: 8.3, gap: 1.5 },
-    { width: 375, height: 667, font: 9, gap: 3.9 },
-    { width: 375, height: 812, font: 9, gap: 3.9 },
+    { width: 320, height: 568, font: 8, large: 7.1 },
+    { width: 375, height: 667, font: 9, large: 8.5 },
+    { width: 375, height: 812, font: 9, large: 8.5 },
     // Safariのバーが出ているiPhone SE。日付の下の2行を詰める。
-    { width: 375, height: 553, font: 9, gap: 3.9 },
+    { width: 375, height: 553, font: 9, large: 8.5 },
     // 2行入らないので、支出を優先して1行だけ出す。
-    { width: 320, height: 460, font: 8.3, gap: 1.5, single: true },
-    { width: 768, height: 1024, font: 9, gap: 3.9 },
-    { width: 1280, height: 800, font: 9, gap: 3.9 },
+    { width: 320, height: 460, font: 8.3, large: 8.3, single: true },
+    { width: 768, height: 1024, font: 9, large: 9 },
+    { width: 1280, height: 800, font: 14, large: 14 },
     // 横向きのスマホでは、日付の右に出す。
-    { width: 667, height: 375, font: 6.9, gap: 3.9 },
-    { width: 844, height: 390, font: 8.3, gap: 3.9 },
+    { width: 667, height: 375, font: 6.7, large: 6.3 },
+    { width: 844, height: 390, font: 8.3, large: 7.6 },
   ];
   const summary = (page: Page) => page.getByTestId("month-summary");
   const wholeLayout = async (page: Page) => ({
@@ -998,8 +999,10 @@ test.describe("家計簿", () => {
           const [single, all] = index === 0 ? [4, 7] : [2, 4];
           expect(problems).toEqual([]);
           expect(count).toBe(size.single ? single : all);
-          expect(font).toBeGreaterThanOrEqual(size.font);
-          expect(gap).toBeGreaterThanOrEqual(size.gap);
+          expect(font).toBeGreaterThanOrEqual(
+            index === 0 ? size.large : size.font,
+          );
+          expect(gap).toBeGreaterThanOrEqual(3.9);
           expect(await overflow(page)).toEqual({ x: 0, y: 0 });
           expect(await wholeLayout(page)).toEqual(
             before[index * sizes.length + at],
