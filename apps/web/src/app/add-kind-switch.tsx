@@ -10,7 +10,7 @@ import { useSession } from "../lib/session";
 declare module "@tanstack/react-router" {
   interface HistoryState {
     /** 追加の画面に、最初に入れておくもの。履歴は端末に残るので、入力したものは入れない。 */
-    addDraft?: Partial<Pick<AddDraft, "memberId" | "transactionDate">>;
+    addDraft?: Pick<AddDraft, "transactionDate">;
     /** 切り替える前に入力したものの、セッションのaddDraftsでのキー。 */
     draftKey?: string;
     /** 切り替えて開いた。フォーカスを、見出しではなく切り替えに置く。 */
@@ -83,7 +83,7 @@ export function AddKindSwitch({ kind, ids, draft, saving }: Props) {
   );
 }
 
-/** 最初に入れておくもの。引き継いだものがなければ、カレンダーで選んでいるメンバーにする。 */
+/** 最初に入れておくもの。引き継いだものがなければ、選んでいるメンバーにする。 */
 export function useAddDraft(group: Group, member?: string): AddDraft {
   const { addDrafts } = useSession();
   const { addDraft, draftKey } = useLocation({ select: ({ state }) => state });

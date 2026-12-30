@@ -200,10 +200,10 @@ test("メンバーを選ぶと、その人と全員のTodoになる", async () =
     "書類を提出する1月7日・たろう",
     "写真を整理する全員",
   ]);
-  expect(window.location.search).toBe("?todoMember=m1");
+  expect(window.location.search).toBe("?member=m1");
 
   await user.click(radio("完了済み"));
-  expect(window.location.search).toBe("?todoMember=m1&status=completed");
+  expect(window.location.search).toBe("?member=m1&status=completed");
 
   await user.click(radio("全体"));
   await user.click(radio("未完了"));
@@ -213,7 +213,7 @@ test("メンバーを選ぶと、その人と全員のTodoになる", async () =
 });
 
 test("知らないmemberとstatusは、ないものとして扱う", async () => {
-  renderAt("/todos?todoMember=unknown&status=unknown");
+  renderAt("/todos?member=unknown&status=unknown");
   await findCheckbox("書類を提出する");
 
   expect(radio("全体")).toBeChecked();
@@ -221,13 +221,13 @@ test("知らないmemberとstatusは、ないものとして扱う", async () =>
   expect(rows()).toHaveLength(3);
 });
 
-test("カレンダーで選んだメンバーとは連動しない", async () => {
+test("見ていたメンバーは、カレンダー、Todo、家計簿のどれに移っても変わらない", async () => {
   const { user } = renderAt("/?month=2027-02&member=m1&view=account-book");
   await findHome();
 
   await user.click(menuLink("Todo"));
   await findCheckbox("書類を提出する");
-  expect(radio("全体")).toBeChecked();
+  expect(radio("たろう")).toBeChecked();
 
   await user.click(radio("はなこ"));
   expect(rows()).toEqual([
@@ -235,25 +235,23 @@ test("カレンダーで選んだメンバーとは連動しない", async () =>
     "写真を整理する全員",
   ]);
 
-  await user.click(menuLink("設定"));
-  await screen.findByRole("heading", { name: "設定" });
+  await user.click(menuLink("家計簿"));
+  await screen.findByRole("radio", { name: "カテゴリ別" });
+  expect(radio("はなこ")).toBeChecked();
   await user.click(menuLink("カレンダー"));
   expect(await findHome()).toHaveTextContent("2027年2月");
-  expect(radio("たろう")).toBeChecked();
-  expect(radio("家計簿")).toBeChecked();
+  expect(radio("はなこ")).toBeChecked();
+  expect(radio("予定")).toBeChecked();
 });
 
-test("URLのmemberはカレンダー、todoMemberはTodoのもので、混ざらない", async () => {
-  const { user } = renderAt("/todos?member=m1&todoMember=m2");
+test("「Todo」をもう一度押すと、メンバーのまま「未完了」に戻る", async () => {
+  const { user } = renderAt("/todos?member=m2&status=completed");
+  await waitFor(() => expect(radio("完了済み")).toBeChecked());
+  await user.click(menuLink("Todo"));
+
   await findCheckbox("家賃を振り込む");
-  expect(radio("はなこ")).toBeChecked();
-  expect(window.location.search).toBe("?member=m1&todoMember=m2");
-
-  await user.click(menuLink("カレンダー"));
-  await findHome();
-
-  expect(radio("たろう")).toBeChecked();
-  expect(window.location.search).toBe("?member=m1");
+  expect(radio("未完了")).toBeChecked();
+  expect(window.location.search).toBe("?member=m2");
 });
 
 test("チェックすると、答えを待たずに一覧から外れ、元に戻せる", async () => {
@@ -848,10 +846,7 @@ const mine = (id: string) =>
   sampleTodo({ id, title: id, memberId: "m1", completedAt: DONE });
 
 test("読んだ分に当てはまるものがなければ、そのことを出し、続きを読むたびに伝える", async () => {
-  const { user, routes } = renderAt(
-    "/todos?status=completed&todoMember=m2",
-    [],
-  );
+  const { user, routes } = renderAt("/todos?status=completed&member=m2", []);
   routes[COMPLETED] = morePages([[mine("a")], [mine("b")], [cards]]);
   const none = "ここまでに当てはまるTodoはありません";
   await screen.findByRole("button", { name: "さらに表示" });
@@ -871,10 +866,7 @@ test("読んだ分に当てはまるものがなければ、そのことを出�
 });
 
 test("出ているものがあっても、続きで増えなければそのことを出す", async () => {
-  const { user, routes } = renderAt(
-    "/todos?status=completed&todoMember=m2",
-    [],
-  );
+  const { user, routes } = renderAt("/todos?status=completed&member=m2", []);
   routes[COMPLETED] = morePages([[cards], [mine("b")], [mine("c")]]);
   await findCheckbox("年賀状を出す");
   await user.click(button("さらに表示"));

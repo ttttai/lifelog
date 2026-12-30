@@ -184,18 +184,30 @@ test("矢印キーで選べる", async () => {
   expect(radio("たろう")).toHaveFocus();
 });
 
-test("設定に移って戻っても、選んだメンバーと内容のまま", async () => {
+test("設定に移って戻ると、選んだメンバーのまま「予定」に戻る", async () => {
   const { user } = renderAt("/?member=m2&view=account-book");
   await findHome();
 
   await user.click(menuLink("設定"));
   await screen.findByRole("heading", { name: "設定" });
-  expect(window.location.search).toBe("?member=m2&view=account-book");
+  expect(window.location.search).toBe("?member=m2");
   await user.click(menuLink("カレンダー"));
   await findHome();
 
   expect(radio("はなこ")).toBeChecked();
-  expect(radio("家計簿")).toBeChecked();
+  expect(radio("予定")).toBeChecked();
+});
+
+test("「カレンダー」をもう一度押すと、月とメンバーのまま「予定」に戻る", async () => {
+  const { user } = renderAt("/?month=2027-02&member=m2&view=account-book");
+  await findHome();
+  await user.click(menuLink("カレンダー"));
+
+  await waitFor(() => expect(radio("予定")).toBeChecked());
+  expect(window.location.search).toBe("?month=2027-02&member=m2");
+  // 「戻る」では、押す前の表示に戻る。
+  act(() => window.history.back());
+  await waitFor(() => expect(radio("家計簿")).toBeChecked());
 });
 
 const button = (name: string) => screen.getByRole("button", { name });

@@ -293,7 +293,7 @@ test("Todoの一覧の「追加」は、選んでいる人のTodoになり、保
   expect(window.location.search).toBe(search);
 });
 
-test("Todoの一覧が「全体」なら、カレンダーで人を選んでいても全員のTodoになる", async () => {
+test("カレンダーで人を選んでからTodoに移って追加すると、その人のTodoになる", async () => {
   const { user } = renderAt("/?member=m1");
   await findHome();
   await user.click(await link("Todo"));
@@ -301,7 +301,7 @@ test("Todoの一覧が「全体」なら、カレンダーで人を選んでい�
   await user.click(await menuAdd());
   await openForm();
 
-  expect(radio("全員")).toBeChecked();
+  expect(radio("たろう")).toBeChecked();
 });
 
 test("カレンダーの「追加」は予定になり、切り替えると、タイトルとメンバーだけを引き継ぐ", async () => {
@@ -669,7 +669,7 @@ test.each([
   ["予定を選んで", "友人とランチ"],
   ["Escapeで", undefined],
 ])("%s閉じた後も、保存すると元の画面に戻る", async (_, choice) => {
-  const { user, sent } = renderAt("/todos?todoMember=m2");
+  const { user, sent } = renderAt("/todos?member=m2");
   await user.click(await menuAdd());
   await openForm();
   await user.type(field("タイトル"), "本を返す");
@@ -682,7 +682,7 @@ test.each([
   await user.click(save());
 
   await heading("Todo");
-  expect(window.location.search).toContain("todoMember=m2");
+  expect(window.location.search).toContain("member=m2");
   expect(sent("POST")).toMatchObject([{ eventId: choice ? "lunch" : null }]);
 });
 

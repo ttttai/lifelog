@@ -377,7 +377,7 @@ test.each([
 test.each([
   ["/account-book?tab=entries", "2027-01-14"],
   ["/account-book?month=2027-01", "2027-01-14"],
-  ["/account-book?month=2027-02", "2027-02-01"],
+  ["/account-book?month=2027-02", "2027-01-14"],
 ])(
   "メニューの追加は支出になり、取り消すとこの画面に戻る: %s",
   async (path, date) => {
@@ -538,6 +538,19 @@ test("押したカテゴリの絞り込みを外しても、同じ内容の履�
   await screen.findByRole("heading", { level: 1, name: "Todo" });
 });
 
+test("「家計簿」をもう一度押すと、月とメンバーのまま「カテゴリ別」に戻る", async () => {
+  const { user } = renderAt(
+    "/account-book?month=2026-12&member=m1&tab=entries&category=dining",
+  );
+  await screen.findByText(/^合計/);
+  await user.click(screen.getByRole("link", { name: "家計簿" }));
+
+  await waitFor(() =>
+    expect(url()).toBe("/account-book?month=2026-12&member=m1"),
+  );
+  expect(radio("カテゴリ別")).toBeChecked();
+});
+
 test("記録のない収入のカテゴリの合計は、収入の色で出す", async () => {
   renderAt("/account-book?month=2026-12&tab=entries&category=salary");
   expect(await screen.findByText("合計 ￥0")).toHaveClass("text-income");
@@ -546,9 +559,7 @@ test("記録のない収入のカテゴリの合計は、収入の色で出す",
 test("ほかの月からの追加で予定とTodoに切り替えると、日付を指定しなかったときと同じになる", async () => {
   const { user } = renderAt("/account-book?month=2027-03");
   await screen.findByRole("link", { name: "＋ 支出を追加" });
-  await user.click(
-    screen.getAllByRole("link", { name: "追加" })[0] as HTMLElement,
-  );
+  await user.click(screen.getByRole("link", { name: "＋ 支出を追加" }));
   await screen.findByRole("heading", { level: 1, name: "追加" });
   expect(screen.getByLabelText("日付")).toHaveValue("2027-03-01");
 
