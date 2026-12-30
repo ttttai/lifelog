@@ -246,18 +246,18 @@ git commit -m "feat: 「わが家計」の取り出しと、取り込む前後�
 
 ### Task 3: 実際のデータの取り込み
 
-始める条件は、Task 1と2が `main` に入っていること、二人がLifeLogのグループに参加していること、切り替える日が決まっていること。
+始める条件は、Task 1と2が `main` に入っていること、二人がLifeLogのグループに参加していること。二人とも、終わるまでどちらのアプリにも入力しない。
 
-- [ ] **Step 1: 練習の取り出し（利用者）。** Docker Desktopを起動し、`export-old.sh` を動かす。入力を止める必要はない。
+- [ ] **Step 1: 取り出し（利用者）。** Docker Desktopを起動し、`export-old.sh` を動かす。
 - [ ] **Step 2: LifeLogの家計簿の表だけを書き出す。** 予定、Todo、利用者のメールアドレスは書き出さない。
 
 ```bash
 pnpm --filter @lifelog/api exec wrangler d1 export lifelog --remote --no-schema --table groups --table memberships --table categories --table transactions --table transaction_shares --table fixed_costs --table fixed_cost_revisions --table fixed_cost_shares --output ~/lifelog-import/lifelog.sql
 ```
 
-- [ ] **Step 3: `prepare` を動かし、`settings.json` を埋めて、もう一度動かす。** Expected: 件数と「一致しました」が出る。
+- [ ] **Step 3: `prepare` を動かし、`settings.json` を埋めて、もう一度動かす。** Expected: 件数と「一致しました」が出て、「LifeLogに前からある家計簿の記録」が0件になる。0件でなければ利用者に確かめる。
 - [ ] **Step 4: 利用者が `report.md` を見る。** 月ごとの合計を「わが家計」の画面と2か月分くらべ（収入は、一覧に出た固定の収入の分だけ少ない）、カテゴリの移す先を決める。違っていれば `settings.json` を直してStep 3に戻る。重複の候補が同じ記録なら、LifeLogに入力したほうを利用者がアプリで消し、Step 2に戻る。
-- [ ] **Step 5: 切り替える日に、二人とも両方のアプリの入力を止め、Step 1から3をもう一度行う。** 残っている重複の候補が、別々の記録であることを利用者が確かめる。
+- [ ] **Step 5: Step 1の後にどちらかのアプリに入力していれば、Step 1から4をもう一度行う。**
 - [ ] **Step 6: 利用者から、本番に入れる了承をもらう。** 件数と、戻し方を伝える。
 - [ ] **Step 7: 今の位置を控え、入れる。** `lifelog-before.txt` の位置は、戻すときに使う。
 
@@ -269,8 +269,8 @@ pnpm --filter @lifelog/api exec wrangler d1 time-travel info lifelog > ~/lifelog
 pnpm --filter @lifelog/api exec wrangler d1 execute lifelog --remote --file ~/lifelog-import/import.sql
 ```
 
-- [ ] **Step 8: Step 2と同じ表を `lifelog-after.sql` に書き出し、`verify` を動かす。** Expected: 「一致しました」が出る。違えば、入力を止めたまま利用者に伝え、了承をもらって `docs/deploy.md` の「データを戻す」で戻す。
-- [ ] **Step 9: 利用者がスマホで、今月、先月、最初の月のカレンダーと家計簿、固定費の一覧を開いて確かめる。** 確かめたら、LifeLogの入力を再開する。
+- [ ] **Step 8: Step 2と同じ表を `lifelog-after.sql` に書き出し、`verify` を動かす。** Expected: 「一致しました」が出る。違えば、入力しないまま利用者に伝え、了承をもらって `docs/deploy.md` の「データを戻す」で戻す。
+- [ ] **Step 9: 利用者がスマホで、今月、先月、最初の月のカレンダーと家計簿、固定費の一覧を開いて確かめる。** 確かめたら、LifeLogに入力を始める。
 - [ ] **Step 10: 仕様書の受け入れ条件を、件数だけを添えて #115 に記録する。** 金額と名前は書かない。
 
 ### Task 4: 後片付け
