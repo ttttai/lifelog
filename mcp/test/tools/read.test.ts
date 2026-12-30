@@ -73,6 +73,46 @@ test.each([
   expect(result).toMatchObject({ isError: false, data: reply });
 });
 
+test("繰り返しの予定は、期間に回があるものだけを、その日付を付けて返す", async () => {
+  const event = {
+    id: "event-1",
+    version: 1,
+    title: "ごみ出し",
+    memberId: null,
+    categoryId: null,
+    category: null,
+    startDate: "2026-12-07",
+    endDate: "2026-12-07",
+    startTime: null,
+    endTime: null,
+    location: null,
+    note: null,
+    recurrence: "weekly",
+    recurrenceUntil: null,
+  };
+  const birthday = {
+    ...event,
+    id: "event-2",
+    title: "誕生日",
+    startDate: "2020-06-15",
+    endDate: "2020-06-15",
+    recurrence: "yearly",
+  };
+  const { call } = await connect(
+    // APIは、期間に回がないものも返す。
+    fakeLifelog({ [`GET events?${query}`]: { events: [event, birthday] } }),
+  );
+  const { data } = await call("list_events", range);
+  expect(data).toEqual({
+    events: [
+      {
+        ...event,
+        occurrences: ["2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25"],
+      },
+    ],
+  });
+});
+
 test.each([
   ["list_events", { from: "2027-01-01", to: "2027-04-11" }, "100日以内"],
   ["list_account_book", { from: "2027-01-01", to: "2027-04-11" }, "100日以内"],

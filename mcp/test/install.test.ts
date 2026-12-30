@@ -38,7 +38,10 @@ function fakeMac() {
   // 登録やログインが済んだかを、ファイルで覚える。
   command(
     "claude",
-    `case "$2" in get) test -f "${home}/added" ;; add) touch "${home}/added" ;; esac`,
+    `case "$2" in
+      remove) rm "${home}/added" ;;
+      add) test ! -f "${home}/added" && touch "${home}/added" ;;
+    esac`,
   );
   command(
     "cloudflared",
@@ -65,7 +68,7 @@ function fakeMac() {
   };
 }
 
-test("登録してログインし、2回目はファイルだけを新しくする", {
+test("登録してログインし、2回目はログインし直さない", {
   timeout: 60_000,
 }, async () => {
   const lifelog = fakeLifelog();
@@ -83,9 +86,12 @@ test("登録してログインし、2回目はファイルだけを新しくす�
   const { stdout } = await mac.install(url);
   const folder = join(mac.home, ".lifelog-mcp");
   const server = join(folder, "server.mjs");
-  expect(mac.log()).toEqual([
-    "claude mcp get lifelog",
+  const register = [
+    "claude mcp remove --scope user lifelog",
     `claude mcp add --scope user lifelog -- ${join(mac.home, "bin/node")} ${server}`,
+  ];
+  expect(mac.log()).toEqual([
+    ...register,
     `cloudflared access token --app=${url}`,
     `cloudflared access login --quiet --auto-close ${url}`,
   ]);
@@ -107,11 +113,11 @@ test("登録してログインし、2回目はファイルだけを新しくす�
   expect(result.isError).not.toBe(true);
   expect(new Set(tokens)).toEqual(new Set(["aaa.bbb.ccc"]));
 
-  // URLを渡さなくても、前のものを使う。
+  // URLを渡さなくても、前のものを使う。Nodeの場所が変わっても使えるように、登録し直す。
   mac.clearLog();
   await mac.install();
   expect(mac.log()).toEqual([
-    "claude mcp get lifelog",
+    ...register,
     `cloudflared access token --app=${url}`,
   ]);
 });

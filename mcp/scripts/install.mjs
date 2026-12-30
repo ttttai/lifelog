@@ -26,7 +26,7 @@ const CONFIG = join(FOLDER, "config.json");
 function findCommand(name) {
   for (const folder of (process.env.PATH ?? "").split(delimiter)) {
     // pnpmが用意したものは、作業フォルダと一緒に消えることがある。
-    if (folder.includes("node_modules") || folder.includes("/pnpm/")) continue;
+    if (folder.includes("node_modules")) continue;
     const file = join(folder, name);
     try {
       accessSync(file, constants.X_OK);
@@ -74,13 +74,13 @@ async function install() {
   chmodSync(CONFIG, 0o600);
   console.log(`${SERVER} に置きました`);
 
-  if (spawnSync(claude, ["mcp", "get", "lifelog"]).status !== 0) {
-    const args = ["mcp", "add", "--scope", "user", "lifelog", "--"];
-    const { status } = spawnSync(claude, [...args, node, SERVER], {
-      stdio: "inherit",
-    });
-    if (status !== 0) throw new Error("Claude Codeに登録できませんでした");
-  }
+  // Nodeの場所が変わっていることがあるので、登録し直す。初めてなら、消すものはない。
+  spawnSync(claude, ["mcp", "remove", "--scope", "user", "lifelog"]);
+  const args = ["mcp", "add", "--scope", "user", "lifelog", "--"];
+  const { status } = spawnSync(claude, [...args, node, SERVER], {
+    stdio: "inherit",
+  });
+  if (status !== 0) throw new Error("Claude Codeに登録できませんでした");
 
   // 証明は画面に出さない。
   const token = spawnSync(cloudflared, ["access", "token", `--app=${origin}`], {
