@@ -72,7 +72,6 @@ const lunch = sampleEntry({
   source: { type: "transaction", id: "lunch" },
   date: "2027-01-22",
   amount: 6600,
-  memberId: "m2",
   category: food,
   splitMethod: "custom",
   shares: [
@@ -301,11 +300,11 @@ test.each(["/?day=2027-01-22", "/?view=account-book&day=2027-01-22"])(
       expect(sections()).toEqual(["予定", "Todo", "支出", "収入"]),
     );
     expect(rows().slice(2)).toEqual([
-      ["駐車場", "固定費・宿泊費・たろうが支払い・割り勘", "￥9,001"],
-      ["宿泊費", "たろうが支払い・割り勘", "￥36,000"],
-      ["昼食", "食費・はなこが支払い・カスタム", "￥6,600"],
-      ["おみやげ", "食費・たろうが支払い・一人（はなこ）", "￥3,000"],
-      ["切符", "食費・たろうが支払い・一人", "￥500"],
+      ["駐車場", "固定費・宿泊費・割り勘", "￥9,001"],
+      ["宿泊費", "割り勘", "￥36,000"],
+      ["昼食", "食費・カスタム", "￥6,600"],
+      ["おみやげ", "食費・はなこ", "￥3,000"],
+      ["切符", "食費・たろう", "￥500"],
       ["給与", "はなこが受け取り", "＋￥260,000"],
     ]);
     const dialog = within(screen.getByRole("dialog"));
@@ -327,9 +326,9 @@ test("メンバーを選ぶと行も負担額になり、負担が0円の支出�
   await waitFor(() => expect(rows()).toHaveLength(4));
 
   expect(rows()).toEqual([
-    ["駐車場", "固定費・宿泊費・たろうが支払い・割り勘", "￥4,500"],
-    ["宿泊費", "たろうが支払い・割り勘", "￥18,000"],
-    ["おみやげ", "食費・たろうが支払い・一人（はなこ）", "￥3,000"],
+    ["駐車場", "固定費・宿泊費・割り勘", "￥4,500"],
+    ["宿泊費", "割り勘", "￥18,000"],
+    ["おみやげ", "食費・はなこ", "￥3,000"],
     ["給与", "はなこが受け取り", "＋￥260,000"],
   ]);
   expect(screen.getByText("支出 ￥25,500")).toBeInTheDocument();
@@ -495,9 +494,7 @@ test("支出を保存すると、詳細とマスと月の合計にすぐ反映�
   await user.click(button("保存"));
 
   await findSheet();
-  await waitFor(() =>
-    expect(rows()).toEqual([["食費", "たろうが支払い・一人", "￥5,000"]]),
-  );
+  await waitFor(() => expect(rows()).toEqual([["食費", "たろう", "￥5,000"]]));
   fireEvent.keyDown(document, { key: "Escape" });
   await waitFor(() => expect(shown("2027-01-20")).toEqual(["5,000"]));
   expect(summary()).toBe("支出￥5,000収入￥0収支−￥5,000");

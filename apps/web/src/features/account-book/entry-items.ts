@@ -10,25 +10,28 @@ import { SPLIT_OPTIONS } from "./split-field";
 
 type Members = Group["members"];
 
-// 参加したばかりの相手は、メンバーを読み直すまで名前がわからないので、省く。
-function splitLabel(
-  { splitMethod, memberId, shares }: AccountBookEntry,
+/**
+ * 支出は、一人の負担ならその人の名前、二人で分けたなら分け方。収入は受け取った人。
+ * 参加したばかりの相手は、メンバーを読み直すまで名前がわからないので、省く。
+ */
+function ownerLabel(
+  { kind, splitMethod, memberId, shares }: AccountBookEntry,
   members: Members,
 ) {
-  const label = SPLIT_OPTIONS.find(({ value }) => value === splitMethod)?.label;
-  const bearerId = shares.find(({ amount }) => amount > 0)?.memberId;
-  const bearer =
-    splitMethod === "single" && bearerId && bearerId !== memberId
-      ? ownerName(bearerId, members)
-      : undefined;
-  return bearer ? `${label}（${bearer}）` : label;
+  const nameOf = (id?: string | null) => id && ownerName(id, members);
+  if (kind === "income") {
+    const receiver = nameOf(memberId);
+    return receiver && `${receiver}が受け取り`;
+  }
+  return splitMethod === "single"
+    ? nameOf(shares.find(({ amount }) => amount > 0)?.memberId)
+    : SPLIT_OPTIONS.find(({ value }) => value === splitMethod)?.label;
 }
 
 function toItem(entry: AccountBookEntry, members: Members, member?: string) {
   const { source, kind, category, note } = entry;
   const isFixedCost = source.type === "fixedCost";
   const title = isFixedCost ? source.name : note?.trim().split(/\r?\n/)[0];
-  const person = ownerName(entry.memberId, members);
   return {
     key: `${source.type}:${source.id}`,
     /** 固定費は、支出と同じ画面では編集できない。 */
@@ -40,8 +43,7 @@ function toItem(entry: AccountBookEntry, members: Members, member?: string) {
       isFixedCost && "固定費",
       // 1行目がカテゴリ名なら、繰り返さない。
       title && category.name,
-      person && `${person}が${kind === "expense" ? "支払い" : "受け取り"}`,
-      splitLabel(entry, members),
+      ownerLabel(entry, members),
     ]
       .filter(Boolean)
       .join("・"),
