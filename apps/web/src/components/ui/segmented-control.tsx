@@ -70,7 +70,16 @@ export function SegmentedControl<T extends string>({
                 switchBelow ? "-top-1.5 -bottom-1" : "-top-1 -bottom-1.5",
               )}
             />
-            <span className="pointer-events-none relative flex h-full items-center justify-center rounded-full px-2 text-[13px] font-medium text-sub peer-checked:bg-white peer-checked:font-bold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-link">
+            {/* iOS 27のSafariは、カレンダーの画面で:checkedが変わっても、隣の要素を
+                描き直さないことがある。選んだ印は、値から決める。 */}
+            <span
+              className={cn(
+                "pointer-events-none relative flex h-full items-center justify-center rounded-full px-2 text-[13px] peer-focus-visible:outline-2 peer-focus-visible:outline-link",
+                option.value === value
+                  ? "bg-white font-bold text-ink"
+                  : "font-medium text-sub",
+              )}
+            >
               <span className="truncate">{option.label}</span>
             </span>
           </label>
