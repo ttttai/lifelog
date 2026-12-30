@@ -155,8 +155,8 @@ async function addEvent(page: Page, title: string, owner: string) {
 async function addHalfExpense(page: Page, date: string, amount: string) {
   await page.goto(`/transactions/new?kind=expense&day=${date}`);
   await field(page, "金額").fill(amount);
-  await pickCategory(page, "食費");
   await choice(page, "負担の分け方", "割り勘").check();
+  await pickCategory(page, "食費");
   await button(page, "保存").click();
   await expect(homeHeading(page)).toBeVisible();
 }
@@ -367,9 +367,10 @@ test.describe("仕様書の受け入れ条件", () => {
     await page.getByRole("link", { name: "固定費を追加" }).click();
     await field(page, "名前").fill("家賃");
     await field(page, "金額").fill("98000");
+    // カテゴリを選んだ直後に近くを押すと、ダブルタップの2回目とみなされるので、先に選ぶ。
+    await choice(page, "負担の分け方", "割り勘").check();
     await pickCategory(page, "住居");
     await field(page, "毎月の日付").selectOption("25");
-    await choice(page, "負担の分け方", "割り勘").check();
     await button(page, "保存").click();
     await expect(page.getByText("合計 ￥98,000")).toBeVisible();
 
