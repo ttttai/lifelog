@@ -56,7 +56,7 @@ export function createD1CategoryRepository(
     groupId: string,
     categoryId: string,
   ) => and(eq(table.groupId, groupId), eq(table.categoryId, categoryId));
-  // 同じ種類の、表示中のほかのカテゴリにだけ移せる。
+  // 移せるかはdomainのcanMoveRecordsで確かめてある。その後に変わっていたら移さない。
   const source = alias(categories, "source");
   const canMoveTo = (groupId: string, categoryId: string, moveTo: string) =>
     exists(
@@ -83,6 +83,14 @@ export function createD1CategoryRepository(
   return {
     list: (access, kind) =>
       withDbErrorLog(FAILED, () => selectInOrder(access.groupId, kind)),
+    find: (access, categoryId) =>
+      withDbErrorLog(FAILED, () =>
+        orm
+          .select(columns)
+          .from(categories)
+          .where(byId(access.groupId, categoryId))
+          .get(),
+      ),
     create: (access, { kind, name, color }) =>
       withDbErrorLog(FAILED, () =>
         // 件数の確認、並び順の計算、追加を1つの文にして、間に変わらないようにする。

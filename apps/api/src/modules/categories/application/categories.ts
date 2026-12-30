@@ -7,6 +7,7 @@ import {
   categoryProblemMessage,
   MOVE_TO_NONE,
 } from "@lifelog/contract";
+import { canMoveRecords } from "@lifelog/domain";
 import { AppError } from "../../../shared/application/app-error";
 import type { GroupAccess } from "../../../shared/application/group-access";
 import type { CategoryRepository } from "./category-repository";
@@ -82,6 +83,17 @@ export async function deleteCategory(
   categoryId: string,
   moveTo: string | undefined,
 ): Promise<void> {
+  if (moveTo !== undefined) {
+    const from = await deps.categories.find(access, categoryId);
+    if (!from) throw new AppError("not_found");
+    const to =
+      moveTo === MOVE_TO_NONE
+        ? null
+        : await deps.categories.find(access, moveTo);
+    if (to === undefined || !canMoveRecords(from, to)) {
+      throw new AppError("version_conflict");
+    }
+  }
   const result = await deps.categories.delete(
     access,
     categoryId,

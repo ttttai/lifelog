@@ -1,4 +1,9 @@
-import type { Category, CategoryUsage, Group } from "@lifelog/contract";
+import {
+  type Category,
+  type CategoryUsage,
+  canMoveRecords,
+  type Group,
+} from "@lifelog/contract";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { CategoryLabel } from "../../components/category-label";
@@ -197,7 +202,8 @@ function MoveToSheet({
 }) {
   const { data } = useQuery(categoriesQuery(group.id, kind));
   const choices =
-    data?.categories.filter((each) => !each.hidden && each.id !== id) ?? [];
+    data?.categories.filter((each) => canMoveRecords({ id, kind }, each)) ?? [];
+  const canMoveToNone = canMoveRecords({ id, kind }, null);
   return (
     <Sheet
       title="移す先のカテゴリ"
@@ -209,7 +215,7 @@ function MoveToSheet({
         「{name}」の{uses}を移します
       </p>
       <ul className="flex flex-col gap-1.5">
-        {kind === "event" && (
+        {canMoveToNone && (
           <li>
             <ChoiceRow selected={false} onClick={() => onSelect(null)}>
               <span className="self-center text-sm font-medium">なし</span>
@@ -226,7 +232,7 @@ function MoveToSheet({
           </li>
         ))}
       </ul>
-      {kind !== "event" && choices.length === 0 && (
+      {!canMoveToNone && choices.length === 0 && (
         <p className="px-1 text-sm text-sub">
           移せるカテゴリがありません。先に、ほかのカテゴリを追加するか、表示してください
         </p>

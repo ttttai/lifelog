@@ -44,6 +44,7 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
     },
     categories: {
       list: unused,
+      find: unused,
       create: unused,
       update: unused,
       setHidden: unused,

@@ -269,6 +269,19 @@ test("削除する直前に記録が増えたら、移す先がなければ断�
   expect(await usage(medical)).toEqual({ records: 2, fixedCosts: 0 });
 });
 
+test("削除する直前に移す先が非表示になったら、断って何も変えない", async () => {
+  const [medical, old] = [await category("医療"), await category("旧")];
+  await expense(old);
+
+  await expectConflict(
+    await remove(old, medical.id, {
+      db: interruptBefore('update "events"', () => hide(medical)),
+    }),
+  );
+  expect(await usage(old)).toEqual({ records: 1, fixedCosts: 0 });
+  expect(await usage(medical)).toEqual({ records: 0, fixedCosts: 0 });
+});
+
 test("編集している間にカテゴリが削除されたら、選び直すように断る", async () => {
   const [medical, old] = [await category("医療"), await category("旧")];
   const record = await expense(old);

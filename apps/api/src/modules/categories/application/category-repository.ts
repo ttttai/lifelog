@@ -9,6 +9,7 @@ import type { GroupAccess } from "../../../shared/application/group-access";
 export interface CategoryRepository {
   // 並び順に、非表示のものも含めて返す。
   list(access: GroupAccess, kind: CategoryKind): Promise<Category[]>;
+  find(access: GroupAccess, categoryId: string): Promise<Category | undefined>;
   // 一番後ろに入れる。件数が上限なら、何も作らずにundefinedを返す。
   create(
     access: GroupAccess,

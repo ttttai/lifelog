@@ -15,6 +15,7 @@ export {
   type CategoryColor,
   type CategoryDraft,
   type CategoryKind,
+  canMoveRecords,
   changeableMonths,
   changesRevisions,
   checkCategory,

@@ -96,6 +96,7 @@ export {
   parseYearMonth,
   toYearMonth,
 } from "./calendar/year-month";
+export { canMoveRecords } from "./categories/category-move";
 export {
   CATEGORY_COLORS,
   CATEGORY_KINDS,
