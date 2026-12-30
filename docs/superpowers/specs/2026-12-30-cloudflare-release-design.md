@@ -55,7 +55,7 @@ flowchart TB
     end
 
     phone -->|HTTPS| access
-    access <-->|ログイン| google
+    google <-->|ログイン| access
     access -->|画面| assets
     access -->|"API（署名付き）"| api
     api -->|読み書き| db
