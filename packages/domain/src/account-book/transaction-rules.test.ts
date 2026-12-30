@@ -11,12 +11,15 @@ const expense: ExpenseDraft = {
   amount: 5000,
   date: "2027-01-22",
   categoryId: "c1",
-  memberId: "a",
   split: { method: "half" },
   note: null,
 };
 const { split: _, ...common } = expense;
-const income: TransactionDraft = { ...common, kind: "income" };
+const income: TransactionDraft = {
+  ...common,
+  kind: "income",
+  memberId: "a",
+};
 
 test.each([
   ["0円", { amount: 0 }, "amount", "too_small"],

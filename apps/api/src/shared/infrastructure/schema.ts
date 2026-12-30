@@ -195,8 +195,8 @@ export const transactions = sqliteTable(
       .notNull()
       .references(() => groups.id),
     kind: text("kind", { enum: TRANSACTION_KINDS }).notNull(),
-    // 払った人か、受け取った人。
-    memberId: text("member_id").notNull(),
+    // 受け取った人。支出はnullで、誰の分かは負担額で決まる。
+    memberId: text("member_id"),
     categoryId: text("category_id").notNull(),
     amount: integer("amount").notNull(),
     date: text("date").notNull(),
@@ -217,6 +217,10 @@ export const transactions = sqliteTable(
     check(
       "transactions_split_of_expense",
       sql`(${table.kind} = 'expense') = (${table.splitMethod} IS NOT NULL)`,
+    ),
+    check(
+      "transactions_member_of_income",
+      sql`(${table.kind} = 'income') = (${table.memberId} IS NOT NULL)`,
     ),
     // 負担額が、グループの番号と組で支出を参照する。
     unique().on(table.groupId, table.id),
@@ -285,8 +289,6 @@ export const fixedCostRevisions = sqliteTable(
     categoryKind: text("category_kind", { enum: ["expense"] })
       .notNull()
       .default("expense"),
-    // 払う人。
-    memberId: text("member_id").notNull(),
     splitMethod: text("split_method", { enum: SPLIT_METHODS }).notNull(),
     dayOfMonth: integer("day_of_month").notNull(),
   },
@@ -314,10 +316,6 @@ export const fixedCostRevisions = sqliteTable(
     foreignKey({
       columns: [table.groupId, table.categoryId, table.categoryKind],
       foreignColumns: [categories.groupId, categories.id, categories.kind],
-    }),
-    foreignKey({
-      columns: [table.groupId, table.memberId],
-      foreignColumns: [memberships.groupId, memberships.id],
     }),
   ],
 );

@@ -12,8 +12,8 @@ export type AccountBookEntry = {
   kind: TransactionKind;
   date: LocalDate;
   amount: number;
-  /** 払った人か、受け取った人。 */
-  memberId: string;
+  /** 受け取った人。支出はnull。 */
+  memberId: string | null;
   category: { id: string; name: string; color: CategoryColor };
   /** 収入はnull。 */
   splitMethod: SplitMethod | null;
@@ -27,8 +27,6 @@ export type FixedCostRevision = {
   effectiveMonth: YearMonth;
   amount: number;
   category: { id: string; name: string; color: CategoryColor };
-  /** 払う人。 */
-  memberId: string;
   splitMethod: SplitMethod;
   /** 保存したときのメンバー全員の負担額。 */
   shares: Share[];
@@ -93,6 +91,7 @@ export function fixedCostEntries(
         ...content,
         source: { type: "fixedCost", id: cost.id, name: cost.name },
         kind: "expense",
+        memberId: null,
         date,
         note: null,
       });
@@ -132,13 +131,15 @@ function hasSameContent(
   return (
     current.amount === next.amount &&
     current.category.id === next.categoryId &&
-    current.memberId === next.memberId &&
     current.splitMethod === next.splitMethod &&
     current.dayOfMonth === next.dayOfMonth &&
-    // 負担額の合計は金額と同じなので、保存した分が同じなら、後から参加した
-    // メンバーの分は0円に決まる。
-    current.shares.every(
-      ({ memberId, amount }) => nextAmounts.get(memberId) === amount,
-    )
+    // 割り勘の負担額は、金額で決まる。前は余る1円が払った人の負担だったので、
+    // 比べると、名前だけの変更を内容の変更と取り違える。
+    (current.splitMethod === "half" ||
+      // 負担額の合計は金額と同じなので、保存した分が同じなら、後から参加した
+      // メンバーの分は0円に決まる。
+      current.shares.every(
+        ({ memberId, amount }) => nextAmounts.get(memberId) === amount,
+      ))
   );
 }

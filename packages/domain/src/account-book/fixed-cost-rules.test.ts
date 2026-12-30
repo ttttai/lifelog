@@ -12,7 +12,6 @@ const content: FixedCostContent = {
   name: "家賃",
   amount: 98_000,
   categoryId: "c1",
-  memberId: "a",
   split: { method: "half" },
   dayOfMonth: 27,
 };

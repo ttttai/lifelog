@@ -8,12 +8,12 @@ export interface FixedCostRepository {
     access: GroupAccess,
     fixedCostId: string,
   ): Promise<FixedCost | undefined>;
-  // メンバーがグループにいないか、カテゴリを選べなければ、何も作らずにundefinedを返す。
+  // カテゴリを選べなければ、何も作らずにundefinedを返す。
   create(
     access: GroupAccess,
     draft: { name: string; revision: RevisionContent },
   ): Promise<FixedCost | undefined>;
-  // versionが違うか、メンバーがグループにいないか、カテゴリを選べなければ、何も変えずに
+  // versionが違うか、カテゴリを選べなければ、何も変えずに
   // undefinedを返す。
   update(
     access: GroupAccess,

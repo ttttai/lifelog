@@ -1,4 +1,10 @@
-import type { Category, Event, Group, Todo } from "@lifelog/contract";
+import type {
+  Category,
+  Event,
+  Group,
+  Todo,
+  Transaction,
+} from "@lifelog/contract";
 import { vi } from "vitest";
 
 type Handler = (body: unknown, url: URL) => Response | Promise<Response>;
@@ -112,4 +118,36 @@ export const sampleCategory = (category: Partial<Category> = {}): Category => ({
   color: "green",
   hidden: false,
   ...category,
+});
+
+const sampleRecord = {
+  amount: 1000,
+  date: "2027-01-12",
+  categoryId: "c1",
+  category: { name: "カテゴリ", color: "green" },
+  note: null,
+  version: 1,
+} as const;
+
+/** 自分だけが負担する支出。 */
+export const sampleExpense = (
+  expense: Partial<Extract<Transaction, { kind: "expense" }>> = {},
+): Transaction => ({
+  ...sampleRecord,
+  id: "x1",
+  kind: "expense",
+  split: { method: "single", memberId: "m1" },
+  shares: [{ memberId: "m1", amount: expense.amount ?? sampleRecord.amount }],
+  ...expense,
+});
+
+export const sampleIncome = (
+  income: Partial<Extract<Transaction, { kind: "income" }>> = {},
+): Transaction => ({
+  ...sampleRecord,
+  id: "i1",
+  kind: "income",
+  memberId: "m1",
+  shares: [],
+  ...income,
 });

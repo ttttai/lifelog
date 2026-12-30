@@ -22,7 +22,7 @@ type Props = {
   selected: CategoryChoice | null;
   /** 保存してあるもの。非表示になっていても選べる。 */
   saved: CategoryChoice | null;
-  /** nullは「なし」。 */
+  /** nullは「なし」。予定のときだけ選べる。 */
   onSelect: (category: CategoryChoice | null) => void;
   /** 選ぶ代わりに、新しく作る欄を出す。 */
   adding: boolean;
@@ -99,14 +99,16 @@ export function CategoryPicker({
       ) : (
         <>
           <ul ref={list} className="flex flex-col gap-1.5">
-            <li>
-              <ChoiceRow
-                selected={selected === null}
-                onClick={() => onSelect(null)}
-              >
-                <span className="self-center text-sm font-medium">なし</span>
-              </ChoiceRow>
-            </li>
+            {kind === "event" && (
+              <li>
+                <ChoiceRow
+                  selected={selected === null}
+                  onClick={() => onSelect(null)}
+                >
+                  <span className="self-center text-sm font-medium">なし</span>
+                </ChoiceRow>
+              </li>
+            )}
             {choices(categories, selected, saved).map(({ id, name, color }) => (
               <li key={id}>
                 <ChoiceRow

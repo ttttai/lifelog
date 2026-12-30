@@ -57,6 +57,13 @@
       "when": 1798562747707,
       "tag": "0007_fixed_costs",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798599579362,
+      "tag": "0008_shares_without_payer",
+      "breakpoints": true
     }
   ]
 }

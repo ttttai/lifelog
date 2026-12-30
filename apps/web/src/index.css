@@ -8,6 +8,8 @@
   --color-surface: #f3f4f6;
   --color-link: #2563eb;
   --color-danger: #dc2626;
+  /* 灰色の背景の上に置く文字。 */
+  --color-danger-ink: #b91c1c;
   --color-expense: #b45309;
   --color-income: #047857;
   /* 予定のカテゴリの色。softは帯の背景、inkはその上の文字。 */

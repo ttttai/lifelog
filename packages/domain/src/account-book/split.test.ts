@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Split, splitAmount, splitFrom } from "./split";
+import { remainingShare, type Split, splitAmount, splitFrom } from "./split";
 
 const memberIds = ["a", "b"];
 
@@ -7,7 +7,6 @@ test("5,000円の割り勘は、2,500円ずつになる", () => {
   expect(
     splitAmount({
       amount: 5000,
-      payerId: "a",
       memberIds,
       split: { method: "half" },
     }),
@@ -18,44 +17,34 @@ test("5,000円の割り勘は、2,500円ずつになる", () => {
 });
 
 test.each([
-  ["a", 2501, 2500],
-  ["b", 2500, 2501],
+  [5001, 2501, 2500],
+  [1, 1, 0],
 ])(
-  "5,001円の割り勘は、払った人が2,501円、相手が2,500円になる: %s",
-  (payerId, a, b) => {
+  "%d円の割り勘で余る1円は、最初に参加した人の負担になる",
+  (amount, first, second) => {
+    expect(
+      splitAmount({ amount, memberIds, split: { method: "half" } }),
+    ).toEqual([
+      { memberId: "a", amount: first },
+      { memberId: "b", amount: second },
+    ]);
     expect(
       splitAmount({
-        amount: 5001,
-        payerId,
-        memberIds,
+        amount,
+        memberIds: memberIds.toReversed(),
         split: { method: "half" },
       }),
     ).toEqual([
-      { memberId: "a", amount: a },
-      { memberId: "b", amount: b },
+      { memberId: "b", amount: first },
+      { memberId: "a", amount: second },
     ]);
   },
 );
 
-test("1円の割り勘は、払った人が1円、相手が0円になる", () => {
-  expect(
-    splitAmount({
-      amount: 1,
-      payerId: "b",
-      memberIds,
-      split: { method: "half" },
-    }),
-  ).toEqual([
-    { memberId: "a", amount: 0 },
-    { memberId: "b", amount: 1 },
-  ]);
-});
-
-test("一人は、払った人と違う人の全額負担にもできる", () => {
+test("一人は、選んだ人の全額負担になる", () => {
   const single = (memberId: string) =>
     splitAmount({
       amount: 3000,
-      payerId: "a",
       memberIds,
       split: { method: "single", memberId },
     });
@@ -75,7 +64,6 @@ test("カスタムは指定どおりに分け、指定のない人は0円にす�
   const custom = (shares: { memberId: string; amount: number }[]) =>
     splitAmount({
       amount: 1000,
-      payerId: "a",
       memberIds,
       split: { method: "custom", shares },
     });
@@ -150,7 +138,6 @@ test.each<[string, [string, number][]]>([
   expect(
     splitAmount({
       amount: 1000,
-      payerId: "a",
       memberIds,
       split: {
         method: "custom",
@@ -162,7 +149,7 @@ test.each<[string, [string, number][]]>([
 
 test("メンバーが1人なら、一人だけを受け付ける", () => {
   const alone = (split: Split) =>
-    splitAmount({ amount: 1000, payerId: "a", memberIds: ["a"], split });
+    splitAmount({ amount: 1000, memberIds: ["a"], split });
 
   expect(alone({ method: "single", memberId: "a" })).toEqual([
     { memberId: "a", amount: 1000 },
@@ -171,17 +158,6 @@ test("メンバーが1人なら、一人だけを受け付ける", () => {
   expect(
     alone({ method: "custom", shares: [{ memberId: "a", amount: 1000 }] }),
   ).toBeUndefined();
-});
-
-test("払った人がメンバーでなければ断る", () => {
-  for (const split of [
-    { method: "half" },
-    { method: "single", memberId: "a" },
-  ] satisfies Split[]) {
-    expect(
-      splitAmount({ amount: 1000, payerId: "x", memberIds, split }),
-    ).toBeUndefined();
-  }
 });
 
 test("保存した負担額から、同じ負担額になる分け方に戻せる", () => {
@@ -199,7 +175,6 @@ test("保存した負担額から、同じ負担額になる分け方に戻せ�
   for (const split of splits) {
     const shares = splitAmount({
       amount: 1001,
-      payerId: "a",
       memberIds,
       split,
     });
@@ -213,9 +188,23 @@ test("相手が参加する前の一人の負担は、参加した後に分け�
   expect(
     splitAmount({
       amount: 1000,
-      payerId: "a",
       memberIds,
       split: splitFrom("single", before),
     }),
   ).toEqual([...before, { memberId: "b", amount: 0 }]);
 });
+
+test.each([
+  [5000, 3000, 2000],
+  [5000, 0, 5000],
+  [5000, 5000, 0],
+])("%d円のうち片方が%d円なら、残りは%d円になる", (amount, typed, rest) => {
+  expect(remainingShare(amount, typed)).toBe(rest);
+});
+
+test.each([5001, -1, 0.5, Number.NaN])(
+  "片方の負担額が%d円では、5,000円の残りは決まらない",
+  (typed) => {
+    expect(remainingShare(5000, typed)).toBeUndefined();
+  },
+);

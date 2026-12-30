@@ -1,4 +1,5 @@
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { useReloadAccountBook } from "../features/account-book/use-transaction-mutations";
 import { AddCategoryScreen } from "../features/categories/add-category-screen";
 import { categorySearch } from "../features/categories/category-kinds";
 import { CategoryListScreen } from "../features/categories/category-list-screen";
@@ -49,6 +50,7 @@ export const EditCategory = withGroup(function EditCategory({ group }) {
   });
   const kind = useKind();
   const reloadEvents = useReloadEvents(group.id);
+  const reloadAccountBook = useReloadAccountBook(group.id);
   return (
     <EditCategoryScreen
       // 種類の違うURLで開いたときは、種類を直したURLで読み直す。
@@ -56,10 +58,7 @@ export const EditCategory = withGroup(function EditCategory({ group }) {
       group={group}
       kind={kind}
       categoryId={categoryId}
-      onChange={() => {
-        // 予定に付くのは、予定のカテゴリだけ。
-        if (kind === "event") reloadEvents();
-      }}
+      onChange={kind === "event" ? reloadEvents : reloadAccountBook}
       {...useClose()}
     />
   );

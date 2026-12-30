@@ -1,0 +1,363 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { makeGroupOfTwo } from "./group-of-two";
+import { homeHeading } from "./home";
+
+test.use({ timezoneId: "Asia/Tokyo" });
+
+const NOW = "2027-01-14T03:00:00Z";
+// 同じDBを使うほかのテストの月に出ないように、幅ごとに別の年を使う。
+const inYear = (monthAndDay: string) =>
+  `${test.info().project.name.startsWith("mobile") ? 2093 : 2094}-${monthAndDay}`;
+const NEW = "/transactions/new";
+
+const field = (page: Page, name: string) =>
+  page.getByLabel(name, { exact: true });
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+const heading = (page: Page, name: string) =>
+  page.getByRole("heading", { level: 1, name, exact: true });
+const choice = (page: Page, group: string, name: string) =>
+  page
+    .getByRole("group", { name: group, exact: true })
+    .getByRole("radio", { name, exact: true });
+const share = (page: Page, name: string) =>
+  page
+    .getByRole("definition")
+    .and(page.locator(`dt:text-is("${name}の負担") + dd`));
+
+async function pickCategory(page: Page, name: string) {
+  await page.getByRole("button", { name: /^カテゴリ: / }).click();
+  await page.getByRole("dialog").getByRole("button", { name }).click();
+  await expect(button(page, `カテゴリ: ${name}`)).toBeFocused();
+}
+
+// 保存の答えを待ち、保存されたものの編集画面を開き直す。
+async function saveAndReopen(page: Page) {
+  const saved = page.waitForResponse(
+    (response) =>
+      ["POST", "PUT"].includes(response.request().method()) &&
+      response.url().includes("/transactions"),
+  );
+  await button(page, "保存").click();
+  const response = await saved;
+  expect(response.ok()).toBe(true);
+  const { id } = await response.json();
+  await expect(homeHeading(page)).toBeVisible();
+  await page.goto(`/transactions/${id}/edit`);
+  return id as string;
+}
+
+async function openAsTwo(page: Page, names: readonly [string, string]) {
+  await page.clock.setFixedTime(new Date(NOW));
+  const context = await page.context().browser()?.newContext();
+  if (!context) throw new Error("ブラウザがありません");
+  await makeGroupOfTwo(page, await context.newPage(), names);
+  await context.close();
+}
+
+test("3つの分け方の支出を保存し、編集画面で同じ内容になり、削除できる", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  await page.goto(`/?month=${inYear("03")}&day=${inYear("03-11")}`);
+  await page.getByRole("link", { name: "この日に追加" }).click();
+  await page.getByRole("radio", { name: "支出" }).check();
+  await expect(page.getByRole("radio", { name: "支出" })).toBeFocused();
+  await expect(field(page, "日付")).toHaveValue(inYear("03-11"));
+
+  // 途中を直しても、カーソルは打った数字の後に残る。
+  await field(page, "金額").pressSequentially("501");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.type("00");
+  await page.keyboard.press("Backspace");
+  await expect(field(page, "金額")).toHaveValue("5,001");
+  expect(
+    await field(page, "金額").evaluate(
+      (input) => (input as HTMLInputElement).selectionStart,
+    ),
+  ).toBe(4);
+  await pickCategory(page, "食費");
+  await expect(share(page, "たろう")).toHaveText("￥5,001");
+  await field(page, "メモ").fill("記念日");
+
+  // 続けて押しても、1件だけ作る。
+  const posts: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") posts.push(request.url());
+  });
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST",
+  );
+  await button(page, "保存").dblclick();
+  const { id } = await (await saved).json();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).toHaveURL(
+    `/?month=${inYear("03")}&day=${inYear("03-11")}`,
+  );
+  expect(posts).toHaveLength(1);
+
+  await page.goto(`/transactions/${id}/edit`);
+  await expect(heading(page, "支出を編集")).toBeVisible();
+  await expect(field(page, "金額")).toHaveValue("5,001");
+  await expect(field(page, "日付")).toHaveValue(inYear("03-11"));
+  await expect(button(page, "カテゴリ: 食費")).toBeVisible();
+  await expect(choice(page, "負担の分け方", "一人")).toBeChecked();
+  await expect(field(page, "メモ")).toHaveValue("記念日");
+
+  await choice(page, "負担の分け方", "割り勘").check();
+  await expect(share(page, "たろう")).toHaveText("￥2,501");
+  await saveAndReopen(page);
+  await expect(choice(page, "負担の分け方", "割り勘")).toBeChecked();
+  await expect(share(page, "はなこ")).toHaveText("￥2,500");
+
+  await choice(page, "負担の分け方", "カスタム").check();
+  await field(page, "はなこの負担").fill("２０００円");
+  await expect(field(page, "はなこの負担")).toHaveValue("2,000");
+  await expect(field(page, "たろうの負担")).toHaveValue("3,001");
+  await saveAndReopen(page);
+  await expect(choice(page, "負担の分け方", "カスタム")).toBeChecked();
+  await expect(field(page, "たろうの負担")).toHaveValue("3,001");
+  await expect(field(page, "はなこの負担")).toHaveValue("2,000");
+
+  // 相手の分だけを記録する。
+  await field(page, "たろうの負担").fill("0");
+  await saveAndReopen(page);
+  await expect(field(page, "たろうの負担")).toHaveValue("0");
+  await expect(field(page, "はなこの負担")).toHaveValue("5,001");
+
+  await button(page, "支出を削除").click();
+  await button(page, "削除する").click();
+  await expect(homeHeading(page)).toBeVisible();
+  await page.goto(`/transactions/${id}/edit`);
+  await expect(page.getByRole("alert")).toHaveText(
+    "この記録は削除されています",
+  );
+});
+
+test("収入を保存し、編集画面で同じ内容になる", async ({ page }) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  await page.goto(`${NEW}?kind=income&day=${inYear("04-25")}`);
+  await field(page, "金額").fill("260000");
+  await pickCategory(page, "給与");
+  await choice(page, "受け取った人", "はなこ").check();
+  await saveAndReopen(page);
+
+  await expect(heading(page, "収入を編集")).toBeVisible();
+  await expect(field(page, "金額")).toHaveValue("260,000");
+  await expect(field(page, "日付")).toHaveValue(inYear("04-25"));
+  await expect(button(page, "カテゴリ: 給与")).toBeVisible();
+  await expect(choice(page, "受け取った人", "はなこ")).toBeChecked();
+  await expect(page.getByRole("group", { name: "負担の分け方" })).toBeHidden();
+
+  await button(page, "収入を削除").click();
+  await button(page, "削除する").click();
+  await expect(homeHeading(page)).toBeVisible();
+});
+
+test("幅320pxで、長い名前と大きな金額でも、はみ出さず重ならない", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["あ".repeat(20), "W".repeat(20)]);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(NEW);
+  await field(page, "金額").fill("99999999");
+  await field(page, "メモ").fill("W".repeat(300));
+
+  for (const method of ["一人", "割り勘", "カスタム"]) {
+    await choice(page, "負担の分け方", method).check();
+    if (method === "カスタム") {
+      await field(page, `${"W".repeat(20)}の負担`).fill("99999999");
+    }
+    const { width, clipped, boxes } = await page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      // 種類と分け方の名前、金額は、省略されずに読める。
+      clipped: [
+        ...document.querySelectorAll<HTMLElement>(
+          "fieldset .truncate, form input:not([type=radio], [type=date])",
+        ),
+      ]
+        .filter((element) => element.scrollWidth > element.clientWidth)
+        .map((element) => element.textContent),
+      boxes: [
+        ...document.querySelectorAll(
+          "dt, dd, form label:not(fieldset *) > input, form label:not(fieldset *):not(:has(input)), form div > input",
+        ),
+      ].map((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        return { left, right, top, bottom };
+      }),
+    }));
+    expect(width).toBe(320);
+    // 省略してよいのは、人の名前だけ。
+    expect(clipped.filter((text) => !/^(あ|W)+$/.test(text ?? ""))).toEqual([]);
+    for (const [index, a] of boxes.entries()) {
+      expect(a.left).toBeGreaterThanOrEqual(16);
+      expect(a.right).toBeLessThanOrEqual(304);
+      for (const b of boxes.slice(index + 1)) {
+        const apart =
+          a.right <= b.left ||
+          b.right <= a.left ||
+          a.bottom <= b.top ||
+          b.bottom <= a.top;
+        expect(apart, `${JSON.stringify(a)} ${JSON.stringify(b)}`).toBe(true);
+      }
+    }
+  }
+  // iOSが入力のときに拡大しない大きさにする。
+  for (const name of ["金額", "日付", "メモ", `${"W".repeat(20)}の負担`]) {
+    const size = await field(page, name).evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).fontSize),
+    );
+    expect(size).toBeGreaterThanOrEqual(16);
+  }
+});
+
+test("金額の取り消しとやり直しで、入れていない金額にならない", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  await page.goto(NEW);
+  const press = async (key: string, input: Locator, value: string) => {
+    // 一度に戻る量はブラウザによって違うので、多めに押す。
+    for (let count = 0; count < 6; count++) {
+      await page.keyboard.press(key);
+      await expect(input).toHaveValue(value);
+    }
+  };
+  const check = async (input: Locator) => {
+    await input.click();
+    await page.keyboard.type("1234");
+    await press("ControlOrMeta+z", input, "1,234");
+    await press("ControlOrMeta+Shift+z", input, "1,234");
+    await input.fill("");
+    await page.keyboard.type("5000");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await press("ControlOrMeta+z", input, "50");
+    // その後も、続きから入力できる。
+    await page.keyboard.type("67");
+    await expect(input).toHaveValue("5,067");
+    await press("ControlOrMeta+z", input, "5,067");
+    await press("ControlOrMeta+Shift+z", input, "5,067");
+  };
+
+  await check(field(page, "金額"));
+  await choice(page, "負担の分け方", "カスタム").check();
+  await check(field(page, "はなこの負担"));
+  await expect(field(page, "たろうの負担")).toHaveValue("0");
+  await expect(field(page, "金額")).toHaveValue("5,067");
+});
+
+test("文字を200%にしても、大きな金額と名前が枠に収まり、横にはみ出さない", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["開発用の利用者", "はなこ"]);
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto(NEW);
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await field(page, "金額").fill("99999999");
+
+    // 記号と数字の上下がそろい、すべての桁が見える。
+    const amount = await field(page, "金額").evaluate((input) => {
+      const sign = document.createRange();
+      sign.selectNodeContents(
+        input.closest(".relative")?.querySelector("[aria-hidden]") as Element,
+      );
+      const center = ({ top, height }: DOMRect) => top + height / 2;
+      const { paddingBottom, borderBottomWidth } = getComputedStyle(input);
+      const box = input.getBoundingClientRect();
+      const digits =
+        box.top +
+        (box.height -
+          Number.parseFloat(paddingBottom) -
+          Number.parseFloat(borderBottomWidth)) /
+          2;
+      return {
+        gap: Math.abs(center(sign.getBoundingClientRect()) - digits),
+        hidden: input.scrollWidth - input.clientWidth,
+      };
+    });
+    expect(amount.gap).toBeLessThanOrEqual(2);
+    expect(amount.hidden).toBeLessThanOrEqual(0);
+
+    for (const method of ["割り勘", "カスタム"]) {
+      await choice(page, "負担の分け方", method).check();
+      if (method === "カスタム") {
+        await field(page, "開発用の利用者の負担").fill("99999999");
+      }
+      const result = await page.evaluate(() => {
+        const panel = document.querySelector(
+          "form .bg-surface.rounded-\\[10px\\]",
+        );
+        if (!panel) throw new Error("負担額の枠がありません");
+        const { left, right } = panel.getBoundingClientRect();
+        return {
+          page: document.documentElement.scrollWidth - innerWidth,
+          outside: [...panel.querySelectorAll("*")].filter((element) => {
+            const box = element.getBoundingClientRect();
+            return box.left < left || box.right > right;
+          }).length,
+          hidden: [...panel.querySelectorAll("input")].filter(
+            (input) => input.scrollWidth > input.clientWidth,
+          ).length,
+        };
+      });
+      expect(result).toEqual({ page: 0, outside: 0, hidden: 0 });
+      // 名前は、1文字ずつ折り返さない。
+      const name = page.getByText("開発用の利用者の負担", { exact: true });
+      expect((await name.boundingBox())?.width).toBeGreaterThan(150);
+    }
+  }
+});
+
+test("選ぶ前のカテゴリと、正しくない負担額は、背景との明るさの比が4.5以上になる", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  await page.goto(NEW);
+  const contrast = (target: Locator) =>
+    target.evaluate((element) => {
+      const luminance = (color: string) => {
+        const [r = 0, g = 0, b = 0] = (color.match(/[\d.]+/g) ?? [])
+          .slice(0, 3)
+          .map((value) => {
+            const channel = Number(value) / 255;
+            return channel <= 0.04045
+              ? channel / 12.92
+              : ((channel + 0.055) / 1.055) ** 2.4;
+          });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      let behind: Element | null = element;
+      while (
+        behind &&
+        getComputedStyle(behind).backgroundColor === "rgba(0, 0, 0, 0)"
+      ) {
+        behind = behind.parentElement;
+      }
+      const text = luminance(getComputedStyle(element).color);
+      const background = behind
+        ? luminance(getComputedStyle(behind).backgroundColor)
+        : 1;
+      return (
+        (Math.max(text, background) + 0.05) /
+        (Math.min(text, background) + 0.05)
+      );
+    });
+
+  expect(
+    await contrast(button(page, "カテゴリ: 選択する")),
+  ).toBeGreaterThanOrEqual(4.5);
+  await field(page, "金額").fill("5000");
+  await choice(page, "負担の分け方", "カスタム").check();
+  await field(page, "たろうの負担").fill("6000");
+  await button(page, "保存").click();
+  await expect(field(page, "たろうの負担")).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  expect(await contrast(field(page, "たろうの負担"))).toBeGreaterThanOrEqual(
+    4.5,
+  );
+});

@@ -14,7 +14,7 @@ const toEntry = (transaction: Transaction): AccountBookEntry => ({
   kind: transaction.kind,
   date: transaction.date,
   amount: transaction.amount,
-  memberId: transaction.memberId,
+  memberId: transaction.kind === "income" ? transaction.memberId : null,
   category: { id: transaction.categoryId, ...transaction.category },
   splitMethod: transaction.kind === "expense" ? transaction.split.method : null,
   shares: transaction.shares,

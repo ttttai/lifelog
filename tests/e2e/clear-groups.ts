@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 
 // グループのデータのテーブル。参照している側から順に消すので、増えたら先頭に近い所に足す。
 const GROUP_TABLES = [
+  "transaction_shares",
+  "transactions",
   "todos",
   "events",
   "categories",

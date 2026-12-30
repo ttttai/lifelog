@@ -1,9 +1,9 @@
 import {
-  type TransactionDraft,
   type TransactionField,
   type TransactionProblem,
   transactionProblemMessage,
 } from "@lifelog/contract";
+import type { ExpenseDraft, IncomeDraft } from "@lifelog/domain";
 import { AppError } from "../../../shared/application/app-error";
 import type { GroupAccess } from "../../../shared/application/group-access";
 import type { TransactionRepository } from "./transaction-repository";
@@ -15,12 +15,14 @@ export const fieldError = (
 
 /**
  * 保存できなかったときに、どの項目が原因かを読み直して調べる。
- * カテゴリ、払う人、分け方の決まりは同じなので、固定費でも使う。
+ * カテゴリと分け方の決まりは同じなので、固定費でも使う。
  */
 export async function transactionRefusal(
   deps: { transactions: TransactionRepository },
   access: GroupAccess,
-  draft: Pick<TransactionDraft, "kind" | "memberId" | "categoryId">,
+  draft:
+    | Pick<ExpenseDraft, "kind" | "categoryId">
+    | Pick<IncomeDraft, "kind" | "categoryId" | "memberId">,
   known: {
     splitRefused: boolean;
     /** もともと付いているカテゴリは、原因にならない。 */
@@ -29,7 +31,7 @@ export async function transactionRefusal(
 ): Promise<AppError> {
   const invalid = await deps.transactions.findInvalidReferences(access, {
     kind: draft.kind,
-    memberId: draft.memberId,
+    memberId: draft.kind === "income" ? draft.memberId : null,
     categoryId:
       draft.categoryId === known.currentCategoryId ? null : draft.categoryId,
   });
@@ -38,9 +40,6 @@ export async function transactionRefusal(
     ...(invalid.category
       ? [fieldError("categoryId", "category_unavailable")]
       : []),
-    // 払った人がメンバーでなければ、どの分け方も使えないので、理由にしない。
-    ...(known.splitRefused && !invalid.member
-      ? [fieldError("split", "split_unavailable")]
-      : []),
+    ...(known.splitRefused ? [fieldError("split", "split_unavailable")] : []),
   ]);
 }

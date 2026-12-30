@@ -38,10 +38,9 @@ export function fixedCostProblemMessage(
     case "after_end":
       return "終わる月より後からは変えられません";
     default:
-      // 金額、カテゴリ、払う人、分け方の決まりは、支出と同じ。
-      // 項目によって文言が変わるのは、splitだけ。
+      // 金額、カテゴリ、分け方の決まりは、支出と同じ。
       return transactionProblemMessage(
-        path === "split" ? "split" : "memberId",
+        path === "amount" || path === "categoryId" ? path : "split",
         reason,
       );
   }
@@ -51,7 +50,7 @@ const month = (path: FixedCostField) =>
   z.string({ error: fixedCostProblemMessage(path, "invalid_month") });
 
 const contentFields = commonFields
-  .pick({ amount: true, categoryId: true, memberId: true })
+  .pick({ amount: true, categoryId: true })
   .extend({
     name: z.string({ error: fixedCostProblemMessage("name", "empty") }),
     split: splitSchema,
@@ -89,8 +88,6 @@ export const fixedCostSchema = z.object({
       amount: z.int(),
       // 今の名前と色。非表示のカテゴリでも付ける。
       category: categorySchema.pick({ id: true, name: true, color: true }),
-      // 払う人。
-      memberId: z.string(),
       split: splitSchema,
       // 保存したときのメンバー全員の負担額。
       shares: z.array(shareSchema),

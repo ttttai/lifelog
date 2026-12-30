@@ -84,7 +84,6 @@ export const commonFields = z.object({
   }),
   date: text("date", "invalid_date"),
   categoryId: z.string({ error: "カテゴリを選んでください" }),
-  memberId: text("memberId", "not_member"),
   note: z.string({ error: "メモを正しく入力してください" }).nullable(),
 });
 
@@ -92,7 +91,10 @@ const expenseFields = commonFields.extend({
   kind: z.literal("expense"),
   split: splitSchema,
 });
-const incomeFields = commonFields.extend({ kind: z.literal("income") });
+const incomeFields = commonFields.extend({
+  kind: z.literal("income"),
+  memberId: text("memberId", "not_member"),
+});
 
 const kindError = { error: "支出か収入かを選んでください" };
 export const versionField = {
@@ -142,8 +144,8 @@ export const accountBookEntrySchema = z.object({
   kind: z.enum(TRANSACTION_KINDS),
   date: z.string(),
   amount: z.int(),
-  // 払った人か、受け取った人。
-  memberId: z.string(),
+  // 受け取った人。支出はnull。
+  memberId: z.string().nullable(),
   category: categorySchema.pick({ id: true, name: true, color: true }),
   // 収入はnull。
   splitMethod: z.enum(SPLIT_METHODS).nullable(),

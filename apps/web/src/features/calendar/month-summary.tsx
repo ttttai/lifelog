@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
-import { formatSignedYen, formatYen } from "../../lib/format-money";
+import { formatSignedYen, formatYen } from "../../lib/yen";
 
 type Props =
   /** 件数は、読み終わるまで省略する。 */

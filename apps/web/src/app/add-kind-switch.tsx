@@ -7,7 +7,7 @@ import type { AddDraft } from "../lib/add-draft";
 declare module "@tanstack/react-router" {
   interface HistoryState {
     /** 追加の画面に、最初に入れておくもの。 */
-    addDraft?: AddDraft;
+    addDraft?: Partial<AddDraft>;
     /** 切り替えて開いた。フォーカスを、見出しではなく切り替えに置く。 */
     switchedKind?: true;
   }
@@ -16,11 +16,14 @@ declare module "@tanstack/react-router" {
 const KINDS = [
   { value: "event", label: "予定", to: "/events/new" },
   { value: "todo", label: "Todo", to: "/todos/new" },
+  { value: "expense", label: "支出", to: "/transactions/new" },
+  { value: "income", label: "収入", to: "/transactions/new" },
 ] as const;
 
 type Props = {
   kind: (typeof KINDS)[number]["value"];
-  draft: AddDraft;
+  /** 今の種類にある入力だけ。 */
+  draft: Partial<AddDraft>;
   saving: boolean;
 };
 
@@ -49,9 +52,14 @@ export function AddKindSwitch({ kind, draft, saving }: Props) {
           if (saving || !to) return;
           navigate({
             to,
-            search: (current) => current,
+            search: (current) => ({
+              ...current,
+              // 支出と収入は、同じ画面のパラメータで分ける。
+              kind:
+                value === "expense" || value === "income" ? value : undefined,
+            }),
             state: ({ addDraft }) => ({
-              // Todoにはない項目も、予定に戻したときのために残す。
+              // 切り替えた先にはない項目も、戻したときのために残す。
               addDraft: { ...addDraft, ...draft },
               switchedKind: true,
             }),
@@ -69,10 +77,12 @@ export function useAddDraft(group: Group, member?: string): AddDraft {
     title = "",
     memberId = member,
     category = null,
+    transaction,
   } = useLocation({ select: ({ state }) => state.addDraft }) ?? {};
   return {
     title,
     category,
+    transaction,
     // 知らないメンバーは、カレンダーと同じく全体として扱う。
     memberId: group.members.find(({ id }) => id === memberId)?.id ?? null,
   };

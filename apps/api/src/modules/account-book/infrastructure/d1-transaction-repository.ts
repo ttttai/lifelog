@@ -41,15 +41,19 @@ const columns = {
 
 type Row = Omit<Transaction, "kind" | "shares"> & {
   kind: TransactionKind;
+  memberId: string | null;
   splitMethod: SplitMethod | null;
 };
 type ShareRow = Share & { transactionId: string };
 
 function toTransactions(rows: Row[], shareRows: ShareRow[]): Transaction[] {
   const sharesById = Map.groupBy(shareRows, (row) => row.transactionId);
-  return rows.map(({ kind, splitMethod, ...common }) => {
-    // DBの制約で、splitMethodがnullなのは収入だけ。
-    if (splitMethod === null) return { ...common, kind: "income", shares: [] };
+  return rows.map(({ kind, memberId, splitMethod, ...common }) => {
+    // DBの制約で、支出には分け方だけが、収入には受け取った人だけがある。
+    if (memberId !== null) {
+      return { ...common, kind: "income", memberId, shares: [] };
+    }
+    if (splitMethod === null) throw new Error("支出に分け方がありません");
     const shares = (sharesById.get(common.id) ?? []).map(
       ({ memberId, amount }) => ({ memberId, amount }),
     );
@@ -138,6 +142,12 @@ export function createD1TransactionRepository(
     );
   const splitMethodOf = (draft: TransactionDraft) =>
     draft.kind === "expense" ? draft.split.method : null;
+  const receiverOf = (draft: TransactionDraft) =>
+    draft.kind === "income" ? draft.memberId : null;
+  const receiverInGroup = (groupId: string, draft: TransactionDraft) =>
+    draft.kind === "income"
+      ? exists(memberInGroup(orm, groupId, draft.memberId))
+      : undefined;
 
   return {
     list: (access, { from, to }) =>
@@ -175,7 +185,7 @@ export function createD1TransactionRepository(
                 id: sql`${id}`.as("id"),
                 groupId: sql`${groupId}`.as("group_id"),
                 kind: sql`${draft.kind}`.as("kind"),
-                memberId: sql`${draft.memberId}`.as("member_id"),
+                memberId: sql`${receiverOf(draft)}`.as("member_id"),
                 categoryId: sql`${draft.categoryId}`.as("category_id"),
                 amount: sql`${draft.amount}`.as("amount"),
                 date: sql`${draft.date}`.as("date"),
@@ -190,7 +200,7 @@ export function createD1TransactionRepository(
               // 書き込みと同じ文に入れて、確認した後に変わらないようにする。
               .where(
                 and(
-                  exists(memberInGroup(orm, groupId, draft.memberId)),
+                  receiverInGroup(groupId, draft),
                   exists(
                     selectableCategory(
                       orm,
@@ -215,7 +225,7 @@ export function createD1TransactionRepository(
         const writable = and(
           target,
           eq(transactions.version, version),
-          exists(memberInGroup(orm, groupId, draft.memberId)),
+          receiverInGroup(groupId, draft),
           or(
             eq(transactions.categoryId, draft.categoryId),
             exists(
@@ -239,7 +249,7 @@ export function createD1TransactionRepository(
           orm
             .update(transactions)
             .set({
-              memberId: draft.memberId,
+              memberId: receiverOf(draft),
               categoryId: draft.categoryId,
               amount: draft.amount,
               date: draft.date,
@@ -268,7 +278,8 @@ export function createD1TransactionRepository(
     findInvalidReferences: (access, { kind, memberId, categoryId }) =>
       withDbErrorLog(FAILED, async () => {
         const [foundMember, foundCategory] = await Promise.all([
-          memberInGroup(orm, access.groupId, memberId).get(),
+          memberId === null ||
+            memberInGroup(orm, access.groupId, memberId).get(),
           categoryId === null ||
             selectableCategory(orm, access.groupId, kind, categoryId).get(),
         ]);

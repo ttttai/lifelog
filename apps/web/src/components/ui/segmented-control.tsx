@@ -2,6 +2,8 @@ import { useId } from "react";
 import { cn } from "../../lib/cn";
 
 type Props<T extends string> = {
+  /** フォームの中での項目の名前。 */
+  name?: string;
   /** グループの名前。 */
   label: string;
   /** 名前を画面に出すときの見た目。省略すると出さない。 */
@@ -18,6 +20,7 @@ type Props<T extends string> = {
 
 // ラジオボタンなので、矢印キーでも選べる。
 export function SegmentedControl<T extends string>({
+  name,
   label,
   labelClassName = "sr-only",
   errorId,
@@ -27,12 +30,13 @@ export function SegmentedControl<T extends string>({
   onChange,
   className,
 }: Props<T>) {
-  const name = useId();
+  const radioName = useId();
 
   return (
     // fieldsetの中では高さを割合や配置で引き継げないので、見た目は内側のdivに持たせる。
     // fieldsetは中身より狭くならないため、min-w-0で長い名前を省略できるようにする。
     <fieldset
+      name={name}
       className="min-w-0"
       aria-describedby={errorId}
       aria-disabled={readOnly || undefined}
@@ -53,7 +57,7 @@ export function SegmentedControl<T extends string>({
           >
             <input
               type="radio"
-              name={name}
+              name={radioName}
               checked={option.value === value}
               onChange={() => onChange(option.value)}
               className="peer absolute inset-0 cursor-pointer appearance-none outline-none"

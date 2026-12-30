@@ -1,0 +1,857 @@
+import type {
+  Category,
+  CategoryDraft,
+  Group,
+  Transaction,
+  TransactionDraft,
+} from "@lifelog/contract";
+import { QueryClient } from "@tanstack/react-query";
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import {
+  apiError,
+  json,
+  offline,
+  sampleCategory,
+  sampleExpense,
+  sampleGroup,
+  sampleIncome,
+  stubSession,
+} from "../test-api";
+import { findHome } from "../test-home";
+import { App } from "./app";
+
+vi.mock("../features/calendar/observe-lanes", () => ({
+  observeLanes: (onChange: (lanes: number) => void) => () => onChange(3),
+}));
+
+const TRANSACTIONS = "/api/groups/g1/transactions";
+const CATEGORIES = "/api/groups/g1/categories";
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ["Date", "setTimeout", "clearTimeout"],
+    shouldAdvanceTime: true,
+    advanceTimeDelta: 20,
+  });
+  vi.setSystemTime(new Date("2027-01-14T02:00:00Z"));
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+const food = sampleCategory({ id: "food", kind: "expense", name: "食費" });
+const dining = sampleCategory({ id: "dining", kind: "expense", name: "外食" });
+const hidden = sampleCategory({
+  id: "old",
+  kind: "expense",
+  name: "昔の分類",
+  hidden: true,
+});
+const salary = sampleCategory({ id: "salary", kind: "income", name: "給与" });
+const alone: Group = {
+  ...sampleGroup,
+  members: sampleGroup.members.filter(({ id }) => id === "m1"),
+};
+
+const rejected = (path: string, message: string) =>
+  json(
+    { error: { code: "validation_failed", fields: [{ path, message }] } },
+    400,
+  );
+
+// 保存した内容を覚えて返す、小さなサーバー。負担額は、送られたものから決めない。
+function renderAt(
+  path: string,
+  {
+    initial = [],
+    group = sampleGroup,
+  }: { initial?: Transaction[]; group?: Group } = {},
+) {
+  window.history.pushState(null, "", path);
+  const api = stubSession("user1@example.com", group);
+  const { routes } = api;
+  const server = {
+    categories: [food, dining, hidden, salary] as Category[],
+    transactions: new Map(initial.map((each) => [each.id, each])),
+  };
+  const save = (id: string, draft: TransactionDraft, status = 200) => {
+    const category = server.categories.find(
+      (each) => each.id === draft.categoryId,
+    );
+    const saved = {
+      ...draft,
+      id,
+      version: (server.transactions.get(id)?.version ?? 0) + 1,
+      category: { name: category?.name ?? "", color: category?.color ?? "red" },
+      shares: [],
+    } as Transaction;
+    server.transactions.set(id, saved);
+    addRoutes(id);
+    return json(saved, status);
+  };
+  const addRoutes = (id: string) => {
+    const current = () => server.transactions.get(id);
+    routes[`GET ${TRANSACTIONS}/${id}`] = () =>
+      current() ? json(current()) : apiError("not_found", 404);
+    routes[`PUT ${TRANSACTIONS}/${id}`] = (body) => {
+      const { version, ...draft } = body as TransactionDraft & {
+        version: number;
+      };
+      if (!current()) return apiError("not_found", 404);
+      if (current()?.version !== version) {
+        return apiError("version_conflict", 409);
+      }
+      return save(id, draft as TransactionDraft);
+    };
+    routes[`DELETE ${TRANSACTIONS}/${id}`] = () =>
+      server.transactions.delete(id)
+        ? new Response(null, { status: 204 })
+        : apiError("not_found", 404);
+  };
+  for (const { id } of initial) addRoutes(id);
+  routes[`POST ${TRANSACTIONS}`] = (body) =>
+    save("new", body as TransactionDraft, 201);
+  routes[`GET ${CATEGORIES}`] = (_, url) =>
+    json({
+      categories: server.categories.filter(
+        ({ kind }) => kind === url.searchParams.get("kind"),
+      ),
+    });
+  routes[`POST ${CATEGORIES}`] = (body) => {
+    const created = sampleCategory({ ...(body as CategoryDraft), id: "added" });
+    server.categories = [...server.categories, created];
+    return json(created, 201);
+  };
+  render(<App />);
+  return {
+    ...api,
+    server,
+    user: userEvent.setup({ advanceTimers: vi.advanceTimersByTime }),
+    sent: (method: string) =>
+      api.fetch.mock.calls
+        .filter(
+          ([url, init]) =>
+            init.method === method && url.startsWith(TRANSACTIONS),
+        )
+        .map(([, init]) => JSON.parse((init.body as string) ?? "null")),
+  };
+}
+type User = ReturnType<typeof renderAt>["user"];
+
+const heading = (name: string) =>
+  screen.findByRole("heading", { level: 1, name });
+const field = (name: string) => screen.getByLabelText(name);
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const save = () => button("保存");
+const group = (name: string) => screen.getByRole("group", { name });
+const pick = (user: User, name: string, option: string) =>
+  user.click(within(group(name)).getByRole("radio", { name: option }));
+const checked = (name: string) =>
+  within(group(name))
+    .getAllByRole("radio")
+    .find((radio) => (radio as HTMLInputElement).checked)
+    ?.closest("label")?.textContent;
+const change = (name: string, value: string) =>
+  fireEvent.change(field(name), { target: { value } });
+/** 「一人」と「割り勘」の負担額。 */
+const shares = () =>
+  screen
+    .getAllByRole("term")
+    .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+const closed = async () => {
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  // 閉じた直後の操作が、ダブルタップとして扱われないようにする。
+  await act(() => vi.advanceTimersByTimeAsync(450));
+};
+const chooseCategory = async (user: User, name: string) => {
+  await user.click(button(/^カテゴリ: /));
+  await user.click(await screen.findByRole("button", { name }));
+  await closed();
+};
+const skipRetries = () => act(() => vi.advanceTimersByTimeAsync(10_000));
+
+const NEW = "/transactions/new";
+const dinner = sampleExpense({
+  id: "dinner",
+  amount: 5000,
+  categoryId: "dining",
+  category: { name: "外食", color: "green" },
+  note: "記念日",
+});
+const pay = sampleIncome({
+  id: "pay",
+  amount: 260_000,
+  categoryId: "salary",
+  category: { name: "給与", color: "green" },
+});
+
+test("支出は、今日、自分が全額を負担するところから始まる", async () => {
+  renderAt(`${NEW}?member=m2`);
+  await heading("追加");
+
+  expect(checked("追加するもの")).toBe("支出");
+  expect(field("金額")).toHaveValue("");
+  expect(field("金額")).toHaveAttribute("inputmode", "numeric");
+  expect(field("日付")).toHaveValue("2027-01-14");
+  expect(button("カテゴリ: 選択する")).toBeInTheDocument();
+  expect(checked("負担の分け方")).toBe("一人");
+  // 選ぶのは、追加するものと分け方だけ。払った人も負担する人も選ばない。
+  expect(screen.getAllByRole("group")).toHaveLength(2);
+  expect(shares()).toEqual([
+    ["たろうの負担", "–"],
+    ["はなこの負担", "–"],
+  ]);
+  expect(field("メモ")).toHaveValue("");
+});
+
+test("金額とカテゴリだけで、今日の自分の支出を保存できる", async () => {
+  const { user, sent } = renderAt(NEW);
+  await heading("追加");
+  await user.type(field("金額"), "850");
+  expect(shares()).toEqual([
+    ["たろうの負担", "￥850"],
+    ["はなこの負担", "￥0"],
+  ]);
+  await chooseCategory(user, "外食");
+  await user.click(save());
+
+  await findHome();
+  expect(sent("POST")).toEqual([
+    {
+      kind: "expense",
+      amount: 850,
+      date: "2027-01-14",
+      categoryId: "dining",
+      note: null,
+      split: { method: "single", memberId: "m1" },
+    },
+  ]);
+});
+
+test("収入には、受け取った人だけがあり、分け方はない", async () => {
+  const { user, sent } = renderAt(`${NEW}?kind=income&day=2027-01-25`);
+  await heading("追加");
+  expect(checked("追加するもの")).toBe("収入");
+  expect(checked("受け取った人")).toBe("たろう");
+  expect(screen.queryByRole("group", { name: "負担の分け方" })).toBeNull();
+
+  await user.type(field("金額"), "260000");
+  await chooseCategory(user, "給与");
+  await pick(user, "受け取った人", "はなこ");
+  await user.type(field("メモ"), " 1月分 ");
+  await user.click(save());
+
+  await findHome();
+  expect(sent("POST")).toEqual([
+    {
+      kind: "income",
+      amount: 260_000,
+      date: "2027-01-25",
+      categoryId: "salary",
+      memberId: "m2",
+      note: "1月分",
+    },
+  ]);
+});
+
+test("支出を保存すると開く前の画面に戻り、直接開いていれば日付の月の家計簿に移る", async () => {
+  const { user, sent } = renderAt(NEW);
+  await heading("追加");
+  const length = window.history.length;
+  await user.type(field("金額"), "5000");
+  expect(field("金額")).toHaveValue("5,000");
+  change("日付", "2027-03-31");
+  await chooseCategory(user, "外食");
+  await user.click(save());
+
+  expect(await findHome()).toHaveTextContent("2027年3月");
+  expect(Object.fromEntries(new URLSearchParams(location.search))).toEqual({
+    month: "2027-03",
+    view: "account-book",
+  });
+  // 選ぶ画面の分だけ進んでいる。
+  expect(window.history.length).toBeLessThanOrEqual(length + 1);
+  expect(sent("POST")).toEqual([
+    {
+      kind: "expense",
+      amount: 5000,
+      date: "2027-03-31",
+      categoryId: "dining",
+      note: null,
+      split: { method: "single", memberId: "m1" },
+    },
+  ]);
+});
+
+test("カレンダーから開いてキャンセルすると、何も送らずに戻る", async () => {
+  const { user, sent } = renderAt("/?month=2027-02");
+  await findHome();
+  await user.click(
+    (await screen.findAllByRole("link", { name: "追加" }))[0] as HTMLElement,
+  );
+  await heading("追加");
+  await pick(user, "追加するもの", "支出");
+  await screen.findByLabelText("金額");
+  await user.click(button("キャンセル"));
+
+  expect(await findHome()).toHaveTextContent("2027年2月");
+  expect(window.location.search).toBe("?month=2027-02");
+  expect(sent("POST")).toEqual([]);
+});
+
+test("負担額は、分け方と金額を変えるたびに計算し直す", async () => {
+  const { user } = renderAt(NEW);
+  await heading("追加");
+  await user.type(field("金額"), "5000");
+  await pick(user, "負担の分け方", "割り勘");
+  expect(shares()).toEqual([
+    ["たろうの負担", "￥2,500"],
+    ["はなこの負担", "￥2,500"],
+  ]);
+
+  await pick(user, "負担の分け方", "一人");
+  change("金額", "6000");
+  expect(shares()).toEqual([
+    ["たろうの負担", "￥6,000"],
+    ["はなこの負担", "￥0"],
+  ]);
+});
+
+test.each([
+  ["m1", ["たろうの負担", "￥2,501"], ["はなこの負担", "￥2,500"]],
+  ["m2", ["はなこの負担", "￥2,500"], ["たろうの負担", "￥2,501"]],
+])(
+  "割り勘で余る1円は、誰が入力しても先に参加した人の負担になる: %s",
+  async (myMemberId, ...expected) => {
+    const { user } = renderAt(NEW, { group: { ...sampleGroup, myMemberId } });
+    await heading("追加");
+    await user.type(field("金額"), "5001");
+    await pick(user, "負担の分け方", "割り勘");
+    expect(shares()).toEqual(expected);
+  },
+);
+
+test("カスタムは、片方を入れると残りがもう片方に入り、最後に入れた方が残る", async () => {
+  const { user, sent } = renderAt(NEW);
+  await heading("追加");
+  await user.type(field("金額"), "5000");
+  await pick(user, "負担の分け方", "カスタム");
+  const mine = () => field("たろうの負担");
+  const partners = () => field("はなこの負担");
+  expect(mine()).toHaveValue("");
+  expect(partners()).toHaveValue("");
+
+  await user.type(mine(), "3000");
+  expect(mine()).toHaveValue("3,000");
+  expect(partners()).toHaveValue("2,000");
+  await user.clear(partners());
+  // 空にした欄は、まだ入れていないものとして扱う。
+  expect(mine()).toHaveValue("");
+  await user.type(partners(), "1500");
+  expect(mine()).toHaveValue("3,500");
+
+  change("金額", "6000");
+  expect(partners()).toHaveValue("1,500");
+  expect(mine()).toHaveValue("4,500");
+
+  // 分け方を行き来しても残る。
+  await pick(user, "負担の分け方", "一人");
+  await pick(user, "負担の分け方", "カスタム");
+  expect(partners()).toHaveValue("1,500");
+
+  await chooseCategory(user, "食費");
+  await user.click(save());
+  await findHome();
+  expect(sent("POST")).toMatchObject([
+    {
+      amount: 6000,
+      split: {
+        method: "custom",
+        shares: [
+          { memberId: "m1", amount: 4500 },
+          { memberId: "m2", amount: 1500 },
+        ],
+      },
+    },
+  ]);
+});
+
+test("負担額が支出の金額を超えていれば、入れた欄に理由を出して保存しない", async () => {
+  const { user, sent } = renderAt(NEW);
+  await heading("追加");
+  await user.type(field("金額"), "5000");
+  await chooseCategory(user, "食費");
+  await pick(user, "負担の分け方", "カスタム");
+  await user.type(field("はなこの負担"), "6000");
+  expect(field("たろうの負担")).toHaveValue("");
+  await user.click(save());
+
+  expect(field("はなこの負担")).toHaveFocus();
+  expect(field("はなこの負担")).toHaveAccessibleDescription(
+    "負担額の合計を支出の金額と同じにしてください",
+  );
+  expect(field("たろうの負担")).toBeValid();
+  expect(sent("POST")).toEqual([]);
+
+  // 金額を直すと、理由も消える。
+  change("金額", "7000");
+  expect(field("はなこの負担")).toBeValid();
+  expect(field("たろうの負担")).toHaveValue("1,000");
+});
+
+test.each([
+  ["", "負担額は0円以上の整数で入力してください"],
+  ["1.5", "負担額は0円以上の整数で入力してください"],
+])("カスタムの負担額が「%s」なら理由を出す", async (text, reason) => {
+  const { user, sent } = renderAt(NEW);
+  await heading("追加");
+  await user.type(field("金額"), "5000");
+  await chooseCategory(user, "食費");
+  await pick(user, "負担の分け方", "カスタム");
+  change("たろうの負担", text);
+  await user.click(save());
+
+  expect(field("たろうの負担")).toHaveFocus();
+  expect(field("たろうの負担")).toHaveValue(text);
+  expect(field("たろうの負担")).toHaveAccessibleDescription(reason);
+  expect(sent("POST")).toEqual([]);
+});
+
+test.each([
+  ["", "金額を整数で入力してください"],
+  ["0", "金額は1円以上で入力してください"],
+  ["100000000", "金額は99,999,999円以下で入力してください"],
+  ["-500", "金額を整数で入力してください"],
+  ["12.5", "金額を整数で入力してください"],
+  ["千円", "金額を整数で入力してください"],
+])(
+  "金額が「%s」なら理由を出し、ほかの項目の理由も一緒に出す",
+  async (text, reason) => {
+    const { user, sent } = renderAt(NEW);
+    await heading("追加");
+    change("金額", text);
+    change("日付", "");
+    await user.click(save());
+
+    expect(field("金額")).toHaveFocus();
+    expect(field("金額")).toHaveAccessibleDescription(reason);
+    expect(button(/^カテゴリ: /)).toHaveAccessibleDescription(
+      "カテゴリを選んでください",
+    );
+    expect(sent("POST")).toEqual([]);
+  },
+);
+
+test("貼り付けた全角の金額も読み、変換の途中の文字は確定するまで変えない", async () => {
+  const { user } = renderAt(NEW);
+  await heading("追加");
+  const amount = field("金額") as HTMLInputElement;
+  await user.click(amount);
+  await user.paste("￥１，２３４円");
+  expect(amount).toHaveValue("1,234");
+
+  await user.clear(amount);
+  fireEvent.compositionStart(amount);
+  fireEvent.change(amount, { target: { value: "５０００" } });
+  expect(amount).toHaveValue("５０００");
+  expect(shares()[0]).toEqual(["たろうの負担", "￥5,000"]);
+  fireEvent.compositionEnd(amount);
+  expect(amount).toHaveValue("5,000");
+});
+
+test("途中を直しても、カーソルは打った数字の後に残る", async () => {
+  const { user } = renderAt(NEW);
+  await heading("追加");
+  const amount = field("金額") as HTMLInputElement;
+  await user.type(amount, "1234567");
+  expect(amount).toHaveValue("1,234,567");
+
+  const edit = (value: string, caret: number, inputType: string) => {
+    const event = createEvent.input(amount, { inputType });
+    // Reactが変わったことに気付くように、元のsetterで入れる。
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(amount, value);
+    amount.setSelectionRange(caret, caret);
+    fireEvent(amount, event);
+  };
+  edit("1,2934,567", 4, "insertText");
+  expect(amount).toHaveValue("12,934,567");
+  expect(amount.selectionStart).toBe(4);
+  // カンマを消しても数字は変わらず、続けて消せる位置に進む。
+  edit("12934,567", 2, "deleteContentBackward");
+  expect(amount).toHaveValue("12,934,567");
+  expect(amount.selectionStart).toBe(2);
+  edit("12934,567", 2, "deleteContentForward");
+  expect(amount.selectionStart).toBe(3);
+});
+
+test("4つの種類を行き来しても、それぞれの入力が残る", async () => {
+  const { user } = renderAt("/events/new?day=2027-01-20&member=m2");
+  await heading("追加");
+  await user.type(field("予定名"), "ランチ");
+  await pick(user, "追加するもの", "支出");
+  await screen.findByLabelText("金額");
+  await waitFor(() =>
+    expect(screen.getByRole("radio", { name: "支出" })).toHaveFocus(),
+  );
+  // 予定の人は引き継がない。
+  expect(shares()[0]).toEqual(["たろうの負担", "–"]);
+  expect(field("日付")).toHaveValue("2027-01-20");
+  await user.type(field("金額"), "1200");
+  change("日付", "2027-01-21");
+  await user.type(field("メモ"), "駅前");
+  await pick(user, "負担の分け方", "割り勘");
+  await chooseCategory(user, "外食");
+
+  await pick(user, "追加するもの", "収入");
+  await screen.findByRole("group", { name: "受け取った人" });
+  expect(screen.getByRole("radio", { name: "収入" })).toHaveFocus();
+  expect(field("金額")).toHaveValue("1,200");
+  expect(field("日付")).toHaveValue("2027-01-21");
+  expect(field("メモ")).toHaveValue("駅前");
+  expect(checked("受け取った人")).toBe("たろう");
+  expect(button("カテゴリ: 選択する")).toBeInTheDocument();
+  await chooseCategory(user, "給与");
+
+  await pick(user, "追加するもの", "Todo");
+  expect(await screen.findByLabelText("タイトル")).toHaveValue("ランチ");
+  await pick(user, "追加するもの", "支出");
+  await screen.findByRole("group", { name: "負担の分け方" });
+  expect(button("カテゴリ: 外食")).toBeInTheDocument();
+  expect(field("金額")).toHaveValue("1,200");
+  expect(checked("負担の分け方")).toBe("割り勘");
+  await pick(user, "追加するもの", "予定");
+  expect(await screen.findByLabelText("予定名")).toHaveValue("ランチ");
+  expect(checked("誰の予定")).toBe("はなこ");
+});
+
+test("カテゴリは種類ごとに出し、「なし」はなく、その場で足せる", async () => {
+  const { user, server } = renderAt(NEW);
+  await heading("追加");
+  await user.click(button(/^カテゴリ: /));
+  await screen.findByRole("button", { name: "食費" });
+  expect(
+    screen.getAllByRole("listitem").map(({ textContent }) => textContent),
+  ).toEqual(["食費", "外食"]);
+
+  await user.click(button("＋ カテゴリを追加"));
+  await user.type(await screen.findByLabelText("名前"), "書籍");
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "保存" }),
+  );
+  await closed();
+
+  expect(button("カテゴリ: 書籍")).toHaveFocus();
+  expect(server.categories.at(-1)).toMatchObject({
+    name: "書籍",
+    kind: "expense",
+  });
+});
+
+test("1人のグループでは分け方を出さず、自分の負担にする", async () => {
+  const { user, sent } = renderAt(NEW, { group: alone });
+  await heading("追加");
+  expect(screen.queryByRole("group", { name: "負担の分け方" })).toBeNull();
+  expect(screen.queryByText("たろうの負担")).toBeNull();
+  await user.type(field("金額"), "300");
+  await chooseCategory(user, "食費");
+  await user.click(save());
+  await findHome();
+  expect(sent("POST")).toMatchObject([
+    { split: { method: "single", memberId: "m1" } },
+  ]);
+});
+
+test("分け方をサーバーが断ったら、分け方に理由を出す", async () => {
+  const { user, routes } = renderAt(NEW);
+  const reason = "この分け方は使えません。選び直してください";
+  routes[`POST ${TRANSACTIONS}`] = () => rejected("split", reason);
+  await heading("追加");
+  await user.type(field("金額"), "5000");
+  await chooseCategory(user, "食費");
+  await pick(user, "負担の分け方", "割り勘");
+  await user.click(save());
+
+  await waitFor(() =>
+    expect(group("負担の分け方")).toHaveAccessibleDescription(reason),
+  );
+  expect(screen.getByRole("radio", { name: "割り勘" })).toHaveFocus();
+  expect(field("金額")).toHaveValue("5,000");
+
+  await pick(user, "負担の分け方", "カスタム");
+  expect(screen.queryByText(reason)).toBeNull();
+  await user.type(field("たろうの負担"), "1");
+  await user.click(save());
+  await waitFor(() =>
+    expect(field("たろうの負担")).toHaveAccessibleDescription(reason),
+  );
+});
+
+test("通信に失敗したら入力を残し、もう一度保存できる", async () => {
+  const { user, routes, sent } = renderAt(NEW);
+  const works = routes[`POST ${TRANSACTIONS}`] ?? offline;
+  routes[`POST ${TRANSACTIONS}`] = offline;
+  await heading("追加");
+  await user.type(field("金額"), "5000");
+  await chooseCategory(user, "食費");
+  await user.click(save());
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "保存できませんでした",
+  );
+  expect(field("金額")).toHaveValue("5,000");
+
+  routes[`POST ${TRANSACTIONS}`] = works;
+  await user.dblClick(save());
+  await findHome();
+  expect(sent("POST")).toHaveLength(2);
+});
+
+test("支出を編集すると、versionと一緒に送って元の画面に戻る", async () => {
+  const { user, sent } = renderAt("/transactions/dinner/edit", {
+    initial: [
+      {
+        ...dinner,
+        kind: "expense",
+        split: {
+          method: "custom",
+          shares: [
+            { memberId: "m2", amount: 2000 },
+            { memberId: "m1", amount: 3000 },
+          ],
+        },
+      },
+    ],
+  });
+  await heading("支出を編集");
+  expect(screen.queryByRole("group", { name: "追加するもの" })).toBeNull();
+  expect(await screen.findByLabelText("金額")).toHaveValue("5,000");
+  expect(field("日付")).toHaveValue(dinner.date);
+  expect(button("カテゴリ: 外食")).toBeInTheDocument();
+  expect(checked("負担の分け方")).toBe("カスタム");
+  expect(field("たろうの負担")).toHaveValue("3,000");
+  expect(field("はなこの負担")).toHaveValue("2,000");
+  expect(field("メモ")).toHaveValue("記念日");
+
+  await user.clear(field("メモ"));
+  await user.click(save());
+  await findHome();
+  expect(sent("PUT")).toEqual([
+    {
+      kind: "expense",
+      amount: 5000,
+      date: dinner.date,
+      categoryId: "dining",
+      note: null,
+      split: {
+        method: "custom",
+        shares: [
+          { memberId: "m1", amount: 3000 },
+          { memberId: "m2", amount: 2000 },
+        ],
+      },
+      version: 1,
+    },
+  ]);
+  expect(window.location.search).toContain("view=account-book");
+});
+
+test("相手が参加する前の支出は「一人」で開き、そのまま保存しても変わらない", async () => {
+  const { user, sent } = renderAt("/transactions/dinner/edit", {
+    initial: [dinner],
+  });
+  await heading("支出を編集");
+  expect(checked("負担の分け方")).toBe("一人");
+  expect(shares()).toEqual([
+    ["たろうの負担", "￥5,000"],
+    ["はなこの負担", "￥0"],
+  ]);
+  await user.click(save());
+  await findHome();
+  expect(sent("PUT")).toMatchObject([
+    { amount: 5000, split: { method: "single", memberId: "m1" } },
+  ]);
+});
+
+test("相手が「一人」で記録した支出は、開いて金額を直しても、相手の負担のまま変わらない", async () => {
+  const { user, sent } = renderAt("/transactions/present/edit", {
+    initial: [
+      sampleExpense({
+        id: "present",
+        amount: 3000,
+        split: { method: "single", memberId: "m2" },
+      }),
+    ],
+  });
+  await heading("支出を編集");
+  await screen.findByLabelText("金額");
+  expect(checked("負担の分け方")).toBe("一人");
+  change("金額", "3500");
+  await pick(user, "負担の分け方", "割り勘");
+  await pick(user, "負担の分け方", "一人");
+  expect(shares()).toEqual([
+    ["たろうの負担", "￥0"],
+    ["はなこの負担", "￥3,500"],
+  ]);
+  await user.click(save());
+
+  await findHome();
+  expect(sent("PUT")).toMatchObject([
+    { amount: 3500, split: { method: "single", memberId: "m2" } },
+  ]);
+});
+
+test("収入を編集し、削除できる", async () => {
+  const { user, sent, server } = renderAt("/transactions/pay/edit", {
+    initial: [pay],
+  });
+  await heading("収入を編集");
+  expect(checked("受け取った人")).toBe("たろう");
+  expect(screen.queryByRole("group", { name: "負担の分け方" })).toBeNull();
+
+  await user.click(button("収入を削除"));
+  const dialog = screen.getByRole("alertdialog", {
+    name: "「給与 ￥260,000」を削除しますか？",
+  });
+  await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+  expect(sent("DELETE")).toEqual([]);
+  await user.click(button("収入を削除"));
+  await user.click(button("削除する"));
+  await findHome();
+  expect(sent("DELETE")).toHaveLength(1);
+  expect(server.transactions.size).toBe(0);
+});
+
+test("ほかの人が先に変えていたら上書きせず、最新を読み込める", async () => {
+  const { user, server, sent } = renderAt("/transactions/dinner/edit", {
+    initial: [dinner],
+  });
+  await heading("支出を編集");
+  server.transactions.set("dinner", { ...dinner, amount: 8000, version: 2 });
+  change("金額", "7000");
+  await user.click(save());
+
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "ほかの人が先に変更しました",
+  });
+  await user.click(within(dialog).getByRole("button", { name: "編集に戻る" }));
+  expect(field("金額")).toHaveValue("7,000");
+  await user.click(save());
+  await user.click(
+    await screen.findByRole("button", { name: "最新を読み込む" }),
+  );
+  await waitFor(() => expect(field("金額")).toHaveValue("8,000"));
+  await user.click(save());
+  await findHome();
+  expect(sent("PUT").at(-1)).toMatchObject({ amount: 8000, version: 2 });
+});
+
+test.each(["保存", "削除"])(
+  "相手が先に消していたら、%sのときに知らせる",
+  async (action) => {
+    const { user, server } = renderAt("/transactions/dinner/edit", {
+      initial: [dinner],
+    });
+    await heading("支出を編集");
+    server.transactions.clear();
+    if (action === "保存") {
+      await user.click(save());
+    } else {
+      await user.click(button("支出を削除"));
+      await user.click(button("削除する"));
+    }
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "この記録は削除されています",
+    );
+    expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
+    await user.click(screen.getByRole("link", { name: "カレンダーへ戻る" }));
+    await findHome();
+    expect(window.location.search).toBe("?view=account-book");
+  },
+);
+
+test("読み込めなければ、もう一度試せる", async () => {
+  const { user, routes } = renderAt("/transactions/dinner/edit", {
+    initial: [dinner],
+  });
+  const works = routes[`GET ${TRANSACTIONS}/dinner`] ?? offline;
+  routes[`GET ${TRANSACTIONS}/dinner`] = offline;
+  await heading("編集");
+  await skipRetries();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "読み込めませんでした",
+  );
+  routes[`GET ${TRANSACTIONS}/dinner`] = works;
+  await user.click(button("もう一度試す"));
+  expect(await screen.findByLabelText("金額")).toHaveValue("5,000");
+});
+
+// 画面を開くたびに、自分の情報も読み直す。それをやめると、分け方が出ず、保存もできなくなる。
+test("参加したばかりの相手の負担があれば、グループを読み直して分け方を出す", async () => {
+  const halved = sampleExpense({
+    ...dinner,
+    kind: "expense",
+    split: { method: "half" },
+    shares: [
+      { memberId: "m1", amount: 2500 },
+      { memberId: "m2", amount: 2500 },
+    ],
+  });
+  const { session, routes } = renderAt("/transactions/dinner/edit", {
+    group: alone,
+    initial: [halved],
+  });
+  // グループを読み込んだ後に、相手が参加する。
+  routes[`GET ${TRANSACTIONS}/dinner`] = () => {
+    session.group = sampleGroup;
+    return json(halved);
+  };
+  await heading("支出を編集");
+  await screen.findByRole("group", { name: "負担の分け方" });
+  expect(checked("負担の分け方")).toBe("割り勘");
+});
+
+test("種類を切り替えると、前の種類で出した理由は消える", async () => {
+  const { user } = renderAt(NEW);
+  await heading("追加");
+  await user.click(save());
+  expect(button(/^カテゴリ: /)).toHaveAccessibleDescription(
+    "カテゴリを選んでください",
+  );
+  await pick(user, "追加するもの", "収入");
+  await screen.findByRole("group", { name: "受け取った人" });
+  expect(button(/^カテゴリ: /)).not.toHaveAccessibleDescription();
+});
+
+// 月の明細を出す画面はまだないので、読み直しを頼んだことだけを確かめる。
+test("支出のカテゴリを変えると、読み込み済みの家計簿を読み直す", async () => {
+  const { user, routes } = renderAt("/settings/categories/dining?kind=expense");
+  routes[`PUT ${CATEGORIES}/dining`] = (body) =>
+    json({ ...dining, ...(body as CategoryDraft) });
+  const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+  await screen.findByLabelText("名前");
+  change("名前", "レストラン");
+  await user.click(save());
+  await heading("カテゴリ");
+
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: ["account-book", "g1"],
+  });
+  expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["events", "g1"] });
+});

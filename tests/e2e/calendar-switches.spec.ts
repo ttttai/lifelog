@@ -1,35 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
-import { clearGroups } from "./clear-groups";
+import { makeGroupOfTwo } from "./group-of-two";
 import { homeHeading } from "./home";
 import { layout } from "./layout";
-import { logIn } from "./login";
 
 // グループを作り直すので、ほかのテストがすべて終わってから動かす。
 const SELF = "あ".repeat(20);
 const PARTNER = "W".repeat(20);
+const NAMES = [SELF, PARTNER] as const;
 const RENAMED = "はなこ";
-
-async function makeGroupOfTwo(page: Page, partner: Page) {
-  clearGroups();
-  await page.goto("/");
-  await logIn(page, "user1@example.com");
-  const created = await page.request.post("/api/groups", {
-    data: { name: "ふたりの家", displayName: SELF },
-  });
-  expect(created.status()).toBe(201);
-  const { id } = await created.json();
-  const invited = await page.request.post(`/api/groups/${id}/invitations`, {
-    data: {},
-  });
-  const { token } = await invited.json();
-
-  await partner.goto("/");
-  await logIn(partner, "user2@example.com");
-  const accepted = await partner.request.post("/api/invitations/accept", {
-    data: { token, displayName: PARTNER },
-  });
-  expect(accepted.status()).toBe(200);
-}
 
 // 中身が1行に収まらないと、横か縦にはみ出す。
 const overflow = (page: Page) =>
@@ -45,7 +23,7 @@ test("切り替えても、カレンダーの位置とマスの大きさが変�
 }) => {
   await page.clock.setFixedTime(new Date("2026-12-29T03:00:00Z"));
   const partner = await (await browser.newContext()).newPage();
-  await makeGroupOfTwo(page, partner);
+  await makeGroupOfTwo(page, partner, NAMES);
 
   const member = page.getByRole("group", { name: "表示するメンバー" });
   const view = page.getByRole("group", { name: "表示する内容" });
@@ -136,7 +114,7 @@ test("相手だけの予定は全体と相手だけに出て、相手が消し�
 }) => {
   const context = await browser.newContext();
   const partner = await context.newPage();
-  await makeGroupOfTwo(page, partner);
+  await makeGroupOfTwo(page, partner, NAMES);
   const add = async (target: Page, title: string, owner: string) => {
     await target.goto("/?month=2027-01&day=2027-01-20");
     await target.getByRole("link", { name: "この日に追加" }).click();

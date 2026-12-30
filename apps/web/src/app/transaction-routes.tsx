@@ -1,0 +1,56 @@
+import {
+  type Group,
+  isCalendarDate,
+  type TransactionKind,
+} from "@lifelog/contract";
+import { useParams, useSearch } from "@tanstack/react-router";
+import { AddTransactionScreen } from "../features/account-book/add-transaction-screen";
+import { EditTransactionScreen } from "../features/account-book/edit-transaction-screen";
+import { useToday } from "../lib/use-today";
+import { AddKindSwitch, useAddDraft } from "./add-kind-switch";
+import { useCategoryPicker } from "./use-category-picker";
+import { useLeave } from "./use-leave";
+import { withGroup } from "./with-group";
+
+export const AddTransaction = withGroup(function AddTransaction({ group }) {
+  const { kind } = useSearch({ from: "/transactions/new" });
+  // 支出と収入の切り替えでも、ほかの種類と同じように、画面ごと作り直す。
+  return <AddOfKind key={kind} group={group} kind={kind} />;
+});
+
+function AddOfKind({ group, kind }: { group: Group; kind: TransactionKind }) {
+  const { day } = useSearch({ from: "/transactions/new" });
+  const today = useToday();
+  const draft = useAddDraft(group);
+  const categoryPicker = useCategoryPicker(group);
+  const leave = useLeave("/", "account-book");
+  return (
+    <AddTransactionScreen
+      group={group}
+      kind={kind}
+      day={day && isCalendarDate(day) ? day : today}
+      draft={draft}
+      kindSwitch={(current) => <AddKindSwitch kind={kind} {...current} />}
+      categoryPicker={categoryPicker}
+      onCancel={leave}
+      onSaved={leave}
+    />
+  );
+}
+
+export const EditTransaction = withGroup(function EditTransaction({ group }) {
+  const { transactionId } = useParams({
+    from: "/transactions/$transactionId/edit",
+  });
+  const categoryPicker = useCategoryPicker(group);
+  const leave = useLeave("/", "account-book");
+  return (
+    <EditTransactionScreen
+      key={transactionId}
+      group={group}
+      transactionId={transactionId}
+      categoryPicker={categoryPicker}
+      onClose={leave}
+    />
+  );
+});
