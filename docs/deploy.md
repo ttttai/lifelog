@@ -140,7 +140,7 @@ Terraformが作るのは箱だけなので、値は管理画面で入れます�
    - Authorized JavaScript origins: `https://<チーム名>.cloudflareaccess.com`
    - Authorized redirect URIs: `https://<チーム名>.cloudflareaccess.com/cdn-cgi/access/callback`
 4. **Client ID** と **Client secret** を、Cloudflareに直接貼り付けます。**Zero Trust > Integrations > Identity providers** で「Google」を編集し、**App ID** にClient ID、**Client secret** に同じ名前の値を入れて保存します。
-5. **Audience** の画面で **Publish app** を押します。テスト中のままだと、Googleに登録したテスト用の利用者しかログインできません。公開しても、LifeLogを開けるのはAccessで許可した3つのアカウントだけです。
+5. **Audience** の公開状態は **Testing** のままにします。ログインだけに使うアプリは、[テスト用の利用者の登録も、7日間の期限も要りません](https://support.google.com/cloud/answer/15549945)。公開しようとすると、ホームページやプライバシーポリシーのURLを求められます。
 
 **許可するアカウント**
 
