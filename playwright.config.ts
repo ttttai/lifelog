@@ -7,6 +7,7 @@ const EVENT_CATEGORIES = "**/event-categories.spec.ts";
 const INVITATION = "**/invitation.spec.ts";
 const SWITCHES = "**/calendar-switches.spec.ts";
 const ACCOUNT_BOOK = "**/account-book.spec.ts";
+const ASSETS = "**/assets.spec.ts";
 const ACCEPTANCE = "**/acceptance.spec.ts";
 
 const chromium = (width: number, height: number) => ({
@@ -65,6 +66,7 @@ export default defineConfig({
         INVITATION,
         SWITCHES,
         ACCOUNT_BOOK,
+        ASSETS,
         ACCEPTANCE,
       ],
       use: chromium(375, 812),
@@ -78,6 +80,7 @@ export default defineConfig({
         INVITATION,
         SWITCHES,
         ACCOUNT_BOOK,
+        ASSETS,
         ACCEPTANCE,
       ],
       use: chromium(1280, 800),
@@ -160,11 +163,23 @@ export default defineConfig({
       dependencies: ["mobile-account-book"],
       use: chromium(1280, 800),
     },
+    {
+      name: "mobile-assets",
+      testMatch: ASSETS,
+      dependencies: ["desktop-account-book"],
+      use: chromium(375, 812),
+    },
+    {
+      name: "desktop-assets",
+      testMatch: ASSETS,
+      dependencies: ["mobile-assets"],
+      use: chromium(1280, 800),
+    },
     // 受け入れ条件のテストもグループを作り直すので、最後に1つずつ動かす。
     {
       name: "mobile-acceptance",
       testMatch: ACCEPTANCE,
-      dependencies: ["desktop-account-book"],
+      dependencies: ["desktop-assets"],
       use: chromium(375, 812),
     },
     {

@@ -9,6 +9,7 @@ import {
   type YearMonth,
 } from "@lifelog/contract";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { LoadErrorNotice } from "../../components/load-error";
 import { MemberSwitch } from "../../components/member-switch";
 import { MonthHeading } from "../../components/month-heading";
@@ -61,6 +62,8 @@ type Props = {
     retrying: boolean;
     onRetry: () => Promise<{ isError: boolean }>;
   };
+  /** 集計欄の下に並べる、資産と統計のカード。 */
+  cards: ReactNode;
   onMonthChange: ChangeMonth;
   onMemberChange: (member: string | undefined) => void;
   onTabChange: (tab: AccountBookTab | undefined) => void;
@@ -79,6 +82,7 @@ export function AccountBookScreen({
   fixedCosts,
   addDay,
   failure,
+  cards,
   onMonthChange,
   onMemberChange,
   onTabChange,
@@ -133,6 +137,9 @@ export function AccountBookScreen({
             view="account-book"
             totals={entries && totalsOf(entries, member)}
           />
+        </div>
+        <div className="flex gap-2 px-4 pt-0.5 pb-2 md:px-6 lg:col-span-3 lg:row-start-3">
+          {cards}
         </div>
         <div className="px-4 pt-1 md:px-6 lg:pt-0 lg:pl-0">
           <SegmentedControl

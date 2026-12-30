@@ -7,7 +7,9 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { AccountBookScreen } from "../features/account-book/account-book-screen";
 import { fixedCostsQuery } from "../features/account-book/fixed-cost-queries";
 import { useMonthEntries } from "../features/account-book/use-account-book";
+import { AssetCard } from "../features/assets/asset-card";
 import { categoriesQuery } from "../features/categories/category-queries";
+import { StatisticsCard } from "../features/statistics/statistics-card";
 import { knownMember } from "../lib/member-owner";
 import { hasFailed, refetchAll } from "../lib/query-client";
 import { useToday } from "../lib/use-today";
@@ -70,12 +72,13 @@ export const AccountBook = withGroup(function AccountBook({ group }) {
     ...(showsFixedCosts ? [costsQuery] : []),
   ].filter(hasFailed);
 
+  const member = knownMember(group, search.member);
   return (
     <AccountBookScreen
       month={month}
       today={today}
       group={group}
-      member={knownMember(group, search.member)}
+      member={member}
       tab={search.tab}
       category={category}
       findingCategory={unread.length > 0}
@@ -89,6 +92,12 @@ export const AccountBook = withGroup(function AccountBook({ group }) {
               onRetry: () => refetchAll(failures),
             }
           : undefined
+      }
+      cards={
+        <>
+          <AssetCard group={group} member={member} />
+          <StatisticsCard />
+        </>
       }
       onMonthChange={(update) =>
         change((current) => ({ month: update(current.month) }))
