@@ -78,11 +78,13 @@ export function useAddDraft(group: Group, member?: string): AddDraft {
     memberId = member,
     category = null,
     transaction,
+    transactionDate,
   } = useLocation({ select: ({ state }) => state.addDraft }) ?? {};
   return {
     title,
     category,
     transaction,
+    transactionDate,
     // 知らないメンバーは、カレンダーと同じく全体として扱う。
     memberId: group.members.find(({ id }) => id === memberId)?.id ?? null,
   };

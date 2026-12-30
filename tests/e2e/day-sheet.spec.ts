@@ -357,3 +357,40 @@ test("同じマスの中のスワイプでも、月が変わり、日付は開�
   await expect(sheet(page)).toBeHidden();
   await expect(page).toHaveURL("/?month=2027-03");
 });
+
+test("詳細を下までスクロールして予定を開き、戻ると、同じ位置に戻る", async ({
+  page,
+}) => {
+  const date = inYear("11-12");
+  await openCalendar(page, NOW, `/?month=${inYear("11")}`);
+  const removeEvents = await createEvents(
+    page,
+    Array.from({ length: 16 }, (_, index) => ({
+      title: `用事${index}`,
+      startDate: date,
+    })),
+  );
+  await page.setViewportSize({ width: 375, height: 568 });
+  await page.reload();
+  await day(page, date).click();
+  await expect(entries(page)).toHaveCount(16);
+  await settled(page);
+  // 中身がスクロールする部分の位置。
+  const scrolled = () =>
+    sheet(page).evaluate((element) =>
+      Math.max(
+        ...[...element.querySelectorAll("*")].map((each) => each.scrollTop),
+      ),
+    );
+  await entries(page).last().scrollIntoViewIfNeeded();
+  const before = await scrolled();
+  expect(before).toBeGreaterThan(200);
+
+  await entries(page).last().getByRole("link").click();
+  await expect(sheet(page)).toBeHidden();
+  await page.goBack();
+  await expect(entries(page)).toHaveCount(16);
+  await expect(async () => expect(await scrolled()).toBe(before)).toPass();
+
+  await removeEvents();
+});

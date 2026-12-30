@@ -2,8 +2,9 @@ import { Link, Outlet, useMatches, useSearch } from "@tanstack/react-router";
 import { Fragment } from "react";
 import { useMe } from "../features/auth/use-me";
 import { cn } from "../lib/cn";
+import { useToday } from "../lib/use-today";
+import { dayToAdd } from "./calendar-search";
 
-// 画面を作る段階で項目を足す。
 const items = [
   {
     to: "/",
@@ -19,6 +20,12 @@ const items = [
     icon: "M3 3H19V19H3ZM8 11L10 13L14 9",
   },
   {
+    to: "/account-book",
+    label: "家計簿",
+    exact: false,
+    icon: "M2 4H20V18H2ZM2 9H20",
+  },
+  {
     to: "/settings",
     label: "設定",
     exact: false,
@@ -26,7 +33,7 @@ const items = [
   },
 ] as const;
 
-// スマホの「追加」の位置。項目がそろうと真ん中になる。
+// スマホの「追加」の位置。項目の真ん中にする。
 const ADD_INDEX = 2;
 
 export function AppShell() {
@@ -100,14 +107,19 @@ export function AppShell() {
 function AddItem({ className }: { className: string }) {
   const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   // 1日の詳細を開いていれば、その日に追加する。
-  const { day, event, kind, todoMember, view } = useSearch({ strict: false });
+  const { day, event, kind, month, todoMember, view } = useSearch({
+    strict: false,
+  });
+  const today = useToday();
   const isAddingTransaction = routeId === "/transactions/new";
   const isAdding =
     routeId === "/events/new" ||
     routeId === "/todos/new" ||
     isAddingTransaction;
   // 家計簿を表示中なら、支出を追加する。
-  const addsExpense = routeId === "/" && view === "account-book";
+  const isAccountBook = routeId === "/account-book";
+  const addsExpense =
+    isAccountBook || (routeId === "/" && view === "account-book");
 
   return (
     <li
@@ -142,7 +154,9 @@ function AddItem({ className }: { className: string }) {
           // 担当者は、Todoの一覧で選んでいる人にする。
           (routeId === "/todos"
             ? { addDraft: { title: "", memberId: todoMember ?? null } }
-            : {})
+            : isAccountBook
+              ? { addDraft: { transactionDate: dayToAdd(month, today) } }
+              : {})
         }
         activeOptions={{ includeSearch: false }}
         className="flex size-[46px] items-center justify-center gap-1.5 rounded-full bg-ink text-sm font-bold text-white outline-offset-2 md:h-[42px] md:w-full md:rounded-[10px]"
