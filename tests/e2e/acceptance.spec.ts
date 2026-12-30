@@ -835,13 +835,15 @@ test.describe("issue #8の受け入れ条件", () => {
           const target = await openCuttable(page);
           await target.page.goto(path);
           await expect(target.page.getByText(content).first()).toBeVisible();
-          await target.page.waitForLoadState("networkidle");
           target.setConnected(false);
-          await returnToApp(target.page);
-          await expect(
-            messages(target.page).filter({ hasText: FAILED }),
-            path,
-          ).toBeVisible({ timeout: 20_000 });
+          // 切れる前に始まった読み込みは成功することがあるので、知らせが出るまで戻り直す。
+          await expect(async () => {
+            await returnToApp(target.page);
+            await expect(
+              messages(target.page).filter({ hasText: FAILED }),
+              path,
+            ).toBeVisible({ timeout: 12_000 });
+          }).toPass({ timeout: 40_000 });
           // 出ていた内容は消えない。
           await expect(target.page.getByText(content).first()).toBeVisible();
           await expectRecovery(target, path, content);
@@ -1191,7 +1193,8 @@ test.describe("issue #8の受け入れ条件", () => {
         await expect(page.locator("h1").first()).toBeVisible();
         await page.waitForLoadState("networkidle");
         await expect(page.getByText("読み込み中…")).toHaveCount(0);
-        expect(await collisions(page), path).toEqual([]);
+        // 崩れた画面がほかにもあれば、一度にわかるようにする。
+        expect.soft(await collisions(page), path).toEqual([]);
       }
     });
   }
@@ -1315,8 +1318,9 @@ function collisions(page: Page) {
           Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
         const y =
           Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
-        // 文字の枠には、字の周りの余白も入る。
-        if (x > 2 && y > 2) found.push(`重なり: ${a.name} と ${b.name}`);
+        // 文字の枠には、字の周りの余白も入る。金額の「￥」の枠は、ちょうど2px重なる。
+        // WebKitでは端数が出て2pxをわずかに超えるので、その分のゆとりを持たせる。
+        if (x > 2.1 && y > 2.1) found.push(`重なり: ${a.name} と ${b.name}`);
       }
     });
     return [...new Set(found)];
