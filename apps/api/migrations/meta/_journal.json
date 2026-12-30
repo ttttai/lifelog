@@ -71,6 +71,13 @@
       "when": 1798629989146,
       "tag": "0009_more_category_colors",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798631779104,
+      "tag": "0010_assets",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,8 @@ import type { FixedCostRepository } from "./modules/account-book/application/fix
 import type { TransactionRepository } from "./modules/account-book/application/transaction-repository";
 import { accountBookRoutes } from "./modules/account-book/presentation/account-book-routes";
 import { fixedCostRoutes } from "./modules/account-book/presentation/fixed-cost-routes";
+import type { AssetRepository } from "./modules/assets/application/asset-repository";
+import { assetRoutes } from "./modules/assets/presentation/asset-routes";
 import {
   identifyUser,
   type UserRepository,
@@ -54,6 +56,7 @@ export function createApp(deps: {
   categories: CategoryRepository;
   transactions: TransactionRepository;
   fixedCosts: FixedCostRepository;
+  assets: AssetRepository;
   clock: Clock;
   localLoginEnabled: boolean;
   verifyAccess: VerifyAccess;
@@ -85,6 +88,7 @@ export function createApp(deps: {
       .route("/api/groups", categoryRoutes(deps))
       .route("/api/groups", accountBookRoutes(deps))
       .route("/api/groups", fixedCostRoutes(deps))
+      .route("/api/groups", assetRoutes(deps))
       .route(
         "/api/invitations",
         invitationRoutes({ ...deps, requireUser: signedIn }),

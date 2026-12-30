@@ -1,4 +1,5 @@
 import {
+  ASSET_KINDS,
   CATEGORY_COLORS,
   CATEGORY_KINDS,
   MEMBER_COLORS,
@@ -340,5 +341,54 @@ export const fixedCostShares = sqliteTable(
       columns: [table.groupId, table.memberId],
       foreignColumns: [memberships.groupId, memberships.id],
     }),
+  ],
+);
+
+// 資産の口座。
+export const assetAccounts = sqliteTable(
+  "asset_accounts",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id),
+    // nullは二人の口座。
+    memberId: text("member_id"),
+    kind: text("kind", { enum: ASSET_KINDS }).notNull(),
+    name: text("name").notNull(),
+    // 同じ種類の口座を、作った順に並べる。
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    check(
+      "asset_accounts_kind",
+      sql`${table.kind} IN ('bank', 'securities', 'pension', 'cash')`,
+    ),
+    // 月末の金額が、グループの番号と組で口座を参照する。
+    unique().on(table.groupId, table.id),
+    foreignKey({
+      columns: [table.groupId, table.memberId],
+      foreignColumns: [memberships.groupId, memberships.id],
+    }),
+  ],
+);
+
+// 口座の月末の金額。月は`YYYY-MM`で持つ。
+export const assetBalances = sqliteTable(
+  "asset_balances",
+  {
+    groupId: text("group_id").notNull(),
+    accountId: text("account_id").notNull(),
+    month: text("month").notNull(),
+    amount: integer("amount").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.month] }),
+    check("asset_balances_amount", sql`${table.amount} >= 0`),
+    foreignKey({
+      columns: [table.groupId, table.accountId],
+      foreignColumns: [assetAccounts.groupId, assetAccounts.id],
+    }).onDelete("cascade"),
+    index("asset_balances_group_month").on(table.groupId, table.month),
   ],
 );
