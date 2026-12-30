@@ -14,7 +14,7 @@
 
 - 実際のデータの取り出しは、利用者がコマンドを動かして行う。本番への書き込みは、`report.md` を見た利用者がもう一度了承してから行う。
 - 実際の記録、氏名、メールアドレス、接続情報を、コード、テスト、文書、issue、PR、CIのログに書かない。テストには作ったデータだけを使う。
-- 実際のデータのファイルは `~/lifelog-import`（権限700）だけに置く。`CI` があるときと、置き場所がリポジトリの中のときは、道具を動かさない。
+- 実際のデータのファイルは `~/lifelog-import` と、全体のコピーを置く `~/account-book-backup`（どちらも権限700）だけに置く。`CI` があるときと、置き場所がリポジトリの中のときは、道具を動かさない。
 - 画面には、件数と、合っているかどうかだけを出す。金額と名前は `report.md` に書く。
 - 「わが家計」のデータベースには、読み取り専用のトランザクションでだけつなぐ。
 - LifeLogのテーブル、API、画面は変えない。
@@ -200,7 +200,7 @@ git commit -m "feat: 「わが家計」の記録をLifeLogの形に変換する"
 
 | コマンド | 読むもの | 作るもの |
 | --- | --- | --- |
-| `export-old.sh <わが家計のフォルダ>` | そのフォルダの `.env` の `PROD_DB_URL` | `old.json` |
+| `export-old.sh <わが家計のフォルダ>` | そのフォルダの `.env` の `PROD_DB_URL` | `old.json` と、`public` と `app_private` のすべての表のコピー（`~/account-book-backup/account-book.sql`） |
 | `node run.mjs prepare` | `old.json`、`lifelog.sql`、`settings.json` | `import.sql`、`report.md` |
 | `node run.mjs verify` | `old.json`、`lifelog-after.sql`、`settings.json` | 画面に結果だけ |
 
@@ -281,4 +281,4 @@ pnpm --filter @lifelog/api exec wrangler d1 execute lifelog --remote --file ~/li
 
 - [ ] **Step 1: 取り込みから7日たつか、利用者が問題ないと言うまで待つ。** D1を戻せるのは7日以内。
 - [ ] **Step 2: 道具を消し、仕様書を直すPRを作る。** `git commit -m "chore: 終わった「わが家計」の取り込みの道具を消す"`
-- [ ] **Step 3: 利用者に確かめてから、`~/lifelog-import` のファイルを消す。**
+- [ ] **Step 3: 利用者に確かめてから、`~/lifelog-import` のファイルを消す。** `~/account-book-backup` のコピーは残す。
