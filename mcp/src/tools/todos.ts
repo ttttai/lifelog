@@ -14,7 +14,6 @@ import { updateRecord } from "../records/update-record";
 import { dateField, dateRangeQuery } from "./date-range";
 import {
   adding,
-  confirmedField,
   deleteInput,
   deleting,
   manyOf,
@@ -58,7 +57,6 @@ const addInput = z.strictObject({
       .partial()
       .extend({ title }),
   ),
-  confirmed: confirmedField,
 });
 const updateInput = z
   .strictObject({
@@ -86,11 +84,11 @@ export function registerTodoTools(server: McpServer, api: Api): void {
     {
       title: "Todoを追加する",
       description:
-        "Todoを100件まで追加する。省いた項目は、締切なしの、全員のTodoになる。2件以上のときは、1回目は何も追加せずに内容を返す。",
+        "Todoを100件まで追加する。省いた項目は、締切なしの、全員のTodoになる。",
       inputSchema: addInput,
       annotations: adding,
     },
-    ({ todos, confirmed }) =>
+    ({ todos }) =>
       runTool(() =>
         addRecords({
           api,
@@ -105,7 +103,6 @@ export function registerTodoTools(server: McpServer, api: Api): void {
             ...todo,
           }),
           schema: createTodoRequestSchema,
-          confirmed,
         }),
       ),
   );

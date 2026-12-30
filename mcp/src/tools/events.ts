@@ -14,7 +14,6 @@ import { updateRecord } from "../records/update-record";
 import { dateField, dateRangeInput, dateRangeQuery } from "./date-range";
 import {
   adding,
-  confirmedField,
   deleteInput,
   deleting,
   manyOf,
@@ -57,7 +56,6 @@ const newEvent = z
 
 const addInput = z.strictObject({
   events: manyOf(newEvent),
-  confirmed: confirmedField,
 });
 const updateInput = z
   .strictObject(fields)
@@ -98,11 +96,11 @@ export function registerEventTools(server: McpServer, api: Api): void {
     {
       title: "予定を追加する",
       description:
-        "予定を100件まで追加する。省いた項目は、全員の、終日の、1日だけの、繰り返さない予定になる。2件以上のときは、1回目は何も追加せずに内容を返す。",
+        "予定を100件まで追加する。省いた項目は、全員の、終日の、1日だけの、繰り返さない予定になる。",
       inputSchema: addInput,
       annotations: adding,
     },
-    ({ events, confirmed }) =>
+    ({ events }) =>
       runTool(() =>
         addRecords({
           api,
@@ -122,7 +120,6 @@ export function registerEventTools(server: McpServer, api: Api): void {
             ...event,
           }),
           schema: createEventRequestSchema,
-          confirmed,
         }),
       ),
   );

@@ -16,34 +16,23 @@ const event = (title: string, sourceId?: string) => ({
 });
 const saved = { "POST events": ({ body }: Sent) => body as object };
 
-test("1件は、すぐに保存する", async () => {
+test("何件でも、確かめずに保存する", async () => {
   const fake = fakeLifelog(saved);
   const { call } = await connect(fake);
-  const { data } = await call("add_events", { events: [event("歯医者")] });
+  const { data } = await call("add_events", {
+    events: [event("歯医者"), event("美容院")],
+  });
   expect(data).toMatchObject({
     status: "done",
-    results: [{ index: 0, status: "saved", id: expect.any(String) }],
+    results: [
+      { index: 0, status: "saved", id: expect.any(String) },
+      { index: 1, status: "saved", id: expect.any(String) },
+    ],
   });
-  expect(fake.writes()).toHaveLength(1);
-});
-
-test("2件以上は、確かめてから保存する", async () => {
-  const fake = fakeLifelog(saved);
-  const { call } = await connect(fake);
-  const events = [event("歯医者"), event("美容院")];
-
-  const first = await call("add_events", { events });
-  expect(first.data).toMatchObject({
-    status: "needs_confirmation",
-    records: [{ title: "歯医者" }, { title: "美容院" }],
-  });
-  expect(fake.writes()).toEqual([]);
-
-  const second = await call("add_events", { events, confirmed: true });
-  expect(second.data).toMatchObject({
-    results: [{ status: "saved" }, { status: "saved" }],
-  });
-  expect(fake.writes()).toHaveLength(2);
+  expect(fake.writes()).toMatchObject([
+    { body: { title: "歯医者" } },
+    { body: { title: "美容院" } },
+  ]);
 });
 
 test("1件でも誤りがあれば、何も保存しない", async () => {
@@ -51,7 +40,6 @@ test("1件でも誤りがあれば、何も保存しない", async () => {
   const { call } = await connect(fake);
   const { data } = await call("add_events", {
     events: [event("歯医者"), event("")],
-    confirmed: true,
   });
   expect(data).toEqual({
     status: "invalid",
@@ -66,7 +54,6 @@ test("登録済みの記録は、変えずに知らせる", async () => {
   const { call } = await connect(fake);
   const { data } = await call("add_events", {
     events: [event("歯医者", "notion:1"), event("美容院", "notion:2")],
-    confirmed: true,
   });
   expect(data).toMatchObject({
     results: [{ status: "already_exists", id }, { status: "saved" }],
@@ -79,7 +66,6 @@ test("同じ元の番号が2つあれば、何も保存しない", async () => {
   const { call } = await connect(fake);
   const { data } = await call("add_events", {
     events: [event("歯医者", "notion:1"), event("美容院", "notion:1")],
-    confirmed: true,
   });
   expect(data).toMatchObject({
     status: "invalid",
@@ -92,14 +78,13 @@ test("101件は受け付けない", async () => {
   const fake = fakeLifelog(saved);
   const { call } = await connect(fake);
   const events = Array.from({ length: 101 }, () => event("歯医者"));
-  const { isError } = await call("add_events", { events, confirmed: true });
+  const { isError } = await call("add_events", { events });
   expect(isError).toBe(true);
   expect(fake.sent).toEqual([]);
 });
 
 const three = {
   events: [event("1"), event("2"), event("3")],
-  confirmed: true,
 };
 
 test("1件をAPIが断っても、残りを保存する", async () => {

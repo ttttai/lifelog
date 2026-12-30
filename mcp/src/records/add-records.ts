@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { Api } from "../lifelog/api";
 import { ApiError, type FieldError } from "../lifelog/errors";
-import { needsConfirmation } from "./confirmation";
 import { type RecordKind, recordId } from "./record-id";
 import { runEach } from "./run-each";
 
@@ -15,7 +14,6 @@ export async function addRecords<Item extends NewItem>({
   items,
   toRequest,
   schema,
-  confirmed,
   exists = (id) => canRead(api, `${path}/${id}`),
 }: {
   api: Api;
@@ -26,7 +24,6 @@ export async function addRecords<Item extends NewItem>({
   /** 省かれた項目を埋める。 */
   toRequest: (item: Item) => object;
   schema: z.ZodType<{ id: string }>;
-  confirmed: boolean;
   exists?: (id: string) => Promise<boolean>;
 }) {
   const groupId = await api.groupId();
@@ -53,9 +50,6 @@ export async function addRecords<Item extends NewItem>({
     }
   }
   if (errors.length > 0) return { status: "invalid" as const, errors };
-  if (items.length > 1 && !confirmed) {
-    return needsConfirmation(requests.map(({ id, ...record }) => record));
-  }
 
   const results = await runEach(requests, async ({ sourceId, ...request }) => {
     // APIは、追加した後に変わっていない記録に同じ番号で送ると、内容を置き換える。
