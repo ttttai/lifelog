@@ -1,3 +1,4 @@
+import { daysBetween } from "../calendar/days";
 import type { LocalDate } from "../calendar/month-grid";
 import { parseName } from "../groups/parse-name";
 
@@ -49,7 +50,6 @@ export type EventError = { path: keyof EventDraft; reason: EventProblem };
 
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function isLocalDate(value: string): boolean {
   if (!LOCAL_DATE.test(value)) return false;
@@ -59,8 +59,7 @@ export function isLocalDate(value: string): boolean {
 }
 
 // 両端の日を含めて数える。
-const countDays = (from: LocalDate, to: LocalDate) =>
-  (Date.parse(to) - Date.parse(from)) / DAY_MS + 1;
+const countDays = (from: LocalDate, to: LocalDate) => daysBetween(from, to) + 1;
 
 /** 予定の一覧を読める期間かどうか。fromとtoは存在する日付。 */
 export function isEventRange(from: LocalDate, to: LocalDate): boolean {

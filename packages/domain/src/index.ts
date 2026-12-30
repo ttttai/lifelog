@@ -1,3 +1,4 @@
+export { addDays, daysBetween } from "./calendar/days";
 export { holidayName } from "./calendar/holidays";
 export {
   type LocalDate,
@@ -26,6 +27,7 @@ export {
   RECURRENCES,
   type Recurrence,
 } from "./events/event-rules";
+export { type Occurrence, occurrencesBetween } from "./events/occurrences";
 export {
   DISPLAY_NAME_MAX_LENGTH,
   parseDisplayName,
