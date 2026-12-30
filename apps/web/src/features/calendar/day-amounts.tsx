@@ -9,7 +9,8 @@ const shorten = (amount: number) =>
     ? `${exact(Math.floor(amount / 10_000))}万`
     : `${exact(Math.floor(amount / 10_000_000) / 10)}億`;
 
-// 狭いマスと、768px以上のマスに入る長さ。
+// 狭いマスと、768px以上のマスに入る長さ。日付の右に出す低い画面（beside）は、
+// 768px以上でも狭いほうを使う。
 const NARROW_LENGTH = 7;
 const WIDE_LENGTH = 10;
 
