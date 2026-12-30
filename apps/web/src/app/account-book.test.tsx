@@ -141,8 +141,8 @@ const skipRetries = () => act(() => vi.advanceTimersByTimeAsync(10_000));
 const waitForNextTap = () => act(() => vi.advanceTimersByTimeAsync(450));
 
 const BREAKDOWN = [
-  ["支出", "住居 ￥98,000", "外食 ￥5,601"],
-  ["収入", "給与 ￥260,000"],
+  ["支出", "住居 95% ￥98,000", "外食 5% ￥5,601"],
+  ["収入", "給与 100% ￥260,000"],
 ];
 
 test("メニューから開くと、その月のカテゴリ別の金額と合計を出す", async () => {
@@ -174,13 +174,30 @@ test("棒の長さは、同じ種類の中で最も多いものを端までと�
   expect(widths[2]).toBe(100);
 });
 
+test("円グラフは、支出を一覧と同じ順に並べ、選んだメンバーの額に合わせる", async () => {
+  const slices = () =>
+    [...screen.getByTestId("category-chart").querySelectorAll("title")].map(
+      ({ textContent }) => textContent,
+    );
+  const { user } = renderAt("/account-book");
+  await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
+  expect(slices()).toEqual(["住居 ￥98,000（95%）", "外食 ￥5,601（5%）"]);
+
+  await user.click(radio("たろう"));
+  await waitFor(() =>
+    expect(slices()).toEqual(["住居 ￥49,000（94%）", "外食 ￥3,101（6%）"]),
+  );
+});
+
 test("メンバーを選ぶと、その人の負担額と受け取った額になる", async () => {
   const { user } = renderAt("/account-book");
   await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
   await user.click(radio("たろう"));
 
   await waitFor(() =>
-    expect(sections()).toEqual([["支出", "住居 ￥49,000", "外食 ￥3,101"]]),
+    expect(sections()).toEqual([
+      ["支出", "住居 94% ￥49,000", "外食 6% ￥3,101"],
+    ]),
   );
   expect(summary()).toBe("支出￥52,101収入￥0収支−￥52,101");
   expect(url()).toBe("/account-book?member=m1");
@@ -453,7 +470,7 @@ test("絞り込んだまま月とメンバーを変えてカテゴリ別を選�
     expect(url()).toBe("/account-book?month=2026-12&member=m1"),
   );
   expect(await month("2026年12月")).toBeInTheDocument();
-  expect(sections()).toEqual([["支出", "住居 ￥4,300"]]);
+  expect(sections()).toEqual([["支出", "住居 100% ￥4,300"]]);
   back();
   await screen.findByRole("heading", { level: 1, name: "Todo" });
 });
