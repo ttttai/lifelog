@@ -494,7 +494,7 @@ test("ほかの月からの追加で予定とTodoに切り替えると、日付�
   await user.click(radio("予定"));
   expect(await screen.findByLabelText("開始日")).toHaveValue("2027-01-14");
   await user.click(radio("Todo"));
-  expect(await screen.findByLabelText(/^締切日（/)).toHaveValue("");
+  expect(await screen.findByLabelText("締切日")).toHaveValue("");
   await user.click(radio("収入"));
   expect(await screen.findByLabelText("日付")).toHaveValue("2027-03-01");
 });
