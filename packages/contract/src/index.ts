@@ -43,6 +43,7 @@ export {
   LAST_DATE,
   type LocalDate,
   MAX_GROUP_MEMBERS,
+  type MonthTotal,
   monthGrid,
   monthToRecord,
   msUntilNextDayInJapan,
@@ -57,6 +58,7 @@ export {
   type SplitMethod,
   splitAmount,
   splitFrom,
+  sumTotals,
   type TodoDraft,
   type TodoError,
   type TodoProblem,
@@ -66,6 +68,7 @@ export {
   type TransactionProblem,
   todayInJapan,
   totalsOf,
+  totalsUntil,
   toYearMonth,
   type YearMonth,
 } from "@lifelog/domain";
@@ -155,6 +158,11 @@ export {
   previewInvitationRequestSchema,
   previewInvitationResponseSchema,
 } from "./invitations";
+export {
+  type MonthlyTotalsResponse,
+  monthlyTotalsQuerySchema,
+  monthlyTotalsResponseSchema,
+} from "./monthly-totals";
 export type { NewRecord } from "./new-record";
 export {
   type CompletedTodosResponse,

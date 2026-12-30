@@ -28,6 +28,12 @@ export {
   sortByDate,
 } from "./account-book/fixed-costs";
 export {
+  type MonthTotal,
+  monthlyTotals,
+  sumTotals,
+  totalsUntil,
+} from "./account-book/monthly-totals";
+export {
   hasSameSplit,
   remainingShare,
   type Share,

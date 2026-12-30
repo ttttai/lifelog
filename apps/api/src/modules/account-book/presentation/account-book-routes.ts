@@ -1,6 +1,7 @@
 import {
   createTransactionRequestSchema,
   dateRangeQuerySchema,
+  monthlyTotalsQuerySchema,
   updateTransactionRequestSchema,
 } from "@lifelog/contract";
 import { Hono } from "hono";
@@ -11,6 +12,7 @@ import {
 } from "../../../shared/presentation/validate-json";
 import type { FixedCostRepository } from "../application/fixed-cost-repository";
 import { listAccountBook } from "../application/list-account-book";
+import { listMonthlyTotals } from "../application/list-monthly-totals";
 import type { TransactionRepository } from "../application/transaction-repository";
 import {
   createTransaction,
@@ -30,6 +32,14 @@ export function accountBookRoutes(deps: {
       validateQuery(dateRangeQuerySchema),
       async (c) =>
         c.json(await listAccountBook(deps, c.var.access, c.req.valid("query"))),
+    )
+    .get(
+      "/:groupId/monthly-totals",
+      validateQuery(monthlyTotalsQuerySchema),
+      async (c) => {
+        const { year } = c.req.valid("query");
+        return c.json(await listMonthlyTotals(deps, c.var.access, year));
+      },
     )
     .post(
       "/:groupId/transactions",

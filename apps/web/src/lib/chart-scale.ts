@@ -1,11 +1,10 @@
 /** 目盛り。0から、一番大きい金額以上まで、きりのよい間隔で並べる。 */
-export function axisTicks(max: number): number[] {
-  const MAX_INTERVALS = 4;
+export function axisTicks(max: number, maxIntervals = 4): number[] {
   let unit = 1;
   for (;;) {
-    for (const step of [unit, unit * 2, unit * 5]) {
+    for (const step of [unit, unit * 2, unit * 4, unit * 5]) {
       const count = Math.max(Math.ceil(max / step), 1);
-      if (count <= MAX_INTERVALS) {
+      if (count <= maxIntervals) {
         return Array.from({ length: count + 1 }, (_, i) => i * step);
       }
     }
