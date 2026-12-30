@@ -117,7 +117,7 @@ export function TodoForm({
           />
         </div>
         <FormRow
-          label="締切日（なしでもよい）"
+          label="締切日"
           htmlFor={fieldId("dueDate")}
           wraps
           errors={errorOf("dueDate")}

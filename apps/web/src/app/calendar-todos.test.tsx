@@ -604,9 +604,7 @@ test("「この日に追加」でTodoに切り替えて保存すると、詳細�
   await user.click(await screen.findByRole("link", { name: /この日に追加/ }));
   await screen.findByLabelText("予定名");
   await user.click(radio("Todo"));
-  expect(await screen.findByLabelText("締切日（なしでもよい）")).toHaveValue(
-    "2027-01-20",
-  );
+  expect(await screen.findByLabelText("締切日")).toHaveValue("2027-01-20");
   await user.type(screen.getByLabelText("タイトル"), "本を返す");
   await user.click(screen.getByRole("button", { name: "保存" }));
 
