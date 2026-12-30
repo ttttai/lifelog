@@ -26,7 +26,12 @@ wrangler deploy
 
 echo "--- ログインしていない人が開けないことを確かめる"
 for path in / /api/me; do
-  status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 --retry 3 --user-agent lifelog-deploy-check "$APP_URL$path")" || status="000"
+  # URLを有効にした直後は、反映されるまで404が返る。1分まで待つ。
+  for _ in {1..12}; do
+    status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 --retry 3 --user-agent lifelog-deploy-check "$APP_URL$path")" || status="000"
+    [ "$status" = 404 ] || break
+    sleep 5
+  done
   case "$status" in
   302 | 401) echo "$path: $status" ;;
   *) fail "$path が $status を返しました。Accessが働いていないおそれがあります。すぐにdocs/deploy.mdの「ログインしなくても開けるとき」を見てください。" ;;

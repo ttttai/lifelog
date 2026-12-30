@@ -50,8 +50,9 @@ function run({ env = {}, failAt = "", codes = {} } = {}) {
   fake("wrangler", `line="wrangler $*"\n${record}`);
   fake(
     "curl",
-    `for last; do :; done\nline="curl \${last#${appUrl}}"\n${record}\ncase "$line" in\n"curl /") printf '%s' '${codes.page ?? 302}' ;;\n*) printf '%s' '${codes.api ?? 302}' ;;\nesac`,
+    `for last; do :; done\nline="curl \${last#${appUrl}}"\n${record}\ncase "$line" in\n"curl /") codes=(${[codes.page ?? 302].flat().join(" ")}) ;;\n*) codes=(${[codes.api ?? 302].flat().join(" ")}) ;;\nesac\ncount="$(grep -cxF "$line" '${log}')"\n[ "$count" -le "\${#codes[@]}" ] || count="\${#codes[@]}"\nprintf '%s' "\${codes[count - 1]}"`,
   );
+  fake("sleep", "exit 0");
   const result = spawnSync("bash", [script], {
     encoding: "utf8",
     env: {
@@ -101,12 +102,30 @@ for (const [name, codes] of [
   ["ログインせずにAPIが使える", { api: 200 }],
   ["画面がサーバーのエラーになる", { page: 500 }],
   ["つながらない", { page: "000" }],
+  ["404のまま変わらない", { page: 404 }],
+  ["404の後に、ログインせずに画面が開ける", { page: [404, 200] }],
 ]) {
   test(`公開の後の確認で失敗にする: ${name}`, () => {
     const result = run({ codes });
     assert.notEqual(result.status, 0);
   });
 }
+
+test("URLが有効になるまでの404は、待って確かめ直す", () => {
+  const result = run({ codes: { page: [404, 404, 302] } });
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(result.calls.slice(4), [
+    "curl /",
+    "curl /",
+    "curl /",
+    "curl /api/me",
+  ]);
+});
+
+test("ログインせずに開けたら、待たずに失敗にする", () => {
+  const result = run({ codes: { page: 200 } });
+  assert.deepEqual(result.calls.slice(4), ["curl /"]);
+});
 
 test("APIが401を返すのは正しい", () => {
   assert.equal(run({ codes: { api: 401 } }).status, 0);
