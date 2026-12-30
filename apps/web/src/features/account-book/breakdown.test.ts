@@ -1,7 +1,7 @@
 import { totalsOf } from "@lifelog/contract";
 import { expect, test } from "vitest";
 import { sampleEntry } from "../../test-api";
-import { categoryBreakdown } from "./breakdown";
+import { categoryBreakdown, shareLabel } from "./breakdown";
 
 const category = (name: string) =>
   ({ id: `id-${name}`, name, color: "green" }) as const;
@@ -90,3 +90,11 @@ test.each([undefined, "m1", "m2"])(
     expect([sum("expense"), sum("income")]).toEqual([expense, income]);
   },
 );
+
+test("割合は、残りがあれば99%まで、金額があれば「1%未満」からにする", () => {
+  expect(shareLabel(1, 3)).toBe("33%");
+  expect(shareLabel(5, 5)).toBe("100%");
+  expect(shareLabel(999, 1000)).toBe("99%");
+  expect(shareLabel(1, 100)).toBe("1%");
+  expect(shareLabel(9, 1000)).toBe("1%未満");
+});

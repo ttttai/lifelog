@@ -6,7 +6,8 @@ import { categoryColors } from "../../lib/category-colors";
 import { cn } from "../../lib/cn";
 import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
 import { formatYen } from "../../lib/yen";
-import type { CategoryAmount } from "./breakdown";
+import { type CategoryAmount, shareLabel } from "./breakdown";
+import { CategoryChart } from "./category-chart";
 
 /** カテゴリ別の金額。押すと、そのカテゴリの明細に進む。 */
 export function CategoryBreakdown({ items }: { items: CategoryAmount[] }) {
@@ -17,6 +18,7 @@ export function CategoryBreakdown({ items }: { items: CategoryAmount[] }) {
         name="支出"
         headingClassName="sr-only"
         items={items.filter(({ kind }) => kind === "expense")}
+        withChart
       />
       <Section
         name="収入"
@@ -31,26 +33,37 @@ function Section({
   name,
   headingClassName,
   items,
+  withChart = false,
 }: {
   name: string;
   headingClassName: string;
   items: CategoryAmount[];
+  withChart?: boolean;
 }) {
   const headingId = useId();
   if (items.length === 0) return null;
   const largest = Math.max(...items.map(({ amount }) => amount));
+  const total = items.reduce((sum, { amount }) => sum + amount, 0);
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className={headingClassName}>
         {name}
       </h2>
-      <ul>
-        {items.map((item) => (
-          <li key={item.category.id}>
-            <Row item={item} largest={largest} />
-          </li>
-        ))}
-      </ul>
+      <div
+        className={cn(
+          withChart &&
+            "md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:items-start md:gap-x-8",
+        )}
+      >
+        {withChart && <CategoryChart name={name} items={items} total={total} />}
+        <ul>
+          {items.map((item) => (
+            <li key={item.category.id}>
+              <Row item={item} largest={largest} total={total} />
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
@@ -58,9 +71,11 @@ function Section({
 function Row({
   item: { category, amount },
   largest,
+  total,
 }: {
   item: CategoryAmount;
   largest: number;
+  total: number;
 }) {
   return (
     <Link
@@ -77,8 +92,11 @@ function Row({
     >
       <span className="flex items-center justify-between gap-3 text-[15px]/5">
         <CategoryLabel category={category} />{" "}
-        <span className="shrink-0 font-bold tabular-nums">
-          {formatYen(amount)}
+        <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
+          <span className="text-[12px] text-sub">
+            {shareLabel(amount, total)}
+          </span>{" "}
+          <span className="font-bold">{formatYen(amount)}</span>
         </span>
       </span>
       <Chevron />
