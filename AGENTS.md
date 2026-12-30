@@ -48,7 +48,7 @@ GitHubの[Stacked PRs](https://docs.github.com/en/pull-requests/reference/stacke
 
 ## Codexのレビュー
 
-PRでCodexのレビューを受け、指摘に対応する。Codexとの往復は2回までとする。意見が割れたら利用者が判断する。
+PRでCodexのレビューを受け、指摘に対応する。Codexとの往復は3回までとする。意見が割れたら利用者が判断する。
 
 ## コメントの言語
 
