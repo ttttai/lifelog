@@ -92,6 +92,10 @@ test("相手だけの予定は全体と相手だけに出て、相手が消し�
 }) => {
   const context = await browser.newContext();
   const partner = await context.newPage();
+  // 開始時刻の初期値は今の時で決まるので、途中で時をまたぐと、並ぶ順が変わる。
+  for (const each of [page, partner]) {
+    await each.clock.setFixedTime(new Date("2026-12-29T03:00:00Z"));
+  }
   await makeGroupOfTwo(page, partner, NAMES);
   const add = async (target: Page, title: string, owner: string) => {
     await target.goto("/?month=2027-01&day=2027-01-20");
