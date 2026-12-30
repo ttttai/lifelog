@@ -13,11 +13,12 @@ import {
 import { Loading } from "../../components/loading";
 import { Screen } from "../../components/screen";
 import { Button } from "../../components/ui/button";
-import { ApiError, requestJson } from "../../lib/api-client";
+import { requestJson } from "../../lib/api-client";
 import { hasFailed } from "../../lib/query-client";
 import { retryWithFocus } from "../../lib/retry-with-focus";
 import { useSession } from "../../lib/session";
 import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
+import { AccessLogin, isAccessLogin } from "./access-login";
 import { ExpiredLogin } from "./expired-login";
 
 const TITLE = "LifeLog";
@@ -35,10 +36,18 @@ export function LoginScreen({ expired }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const users = useQuery({
     queryKey: ["local-login-users"],
-    queryFn: () =>
-      requestJson("/api/local-login/users", {
-        schema: localLoginUsersResponseSchema,
-      }),
+    queryFn: async () => {
+      try {
+        return await requestJson("/api/local-login/users", {
+          schema: localLoginUsersResponseSchema,
+        });
+      } catch (error) {
+        // 公開した環境では、期限が切れていれば401、切れていなければ一覧のAPIがないので404になる。
+        // 失敗のままにすると、401のたびに自分の情報を読み直して、この画面が作り直され続ける。
+        if (isAccessLogin(error)) return null;
+        throw error;
+      }
+    },
     retry: false,
   });
   const login = useMutation({
@@ -55,20 +64,18 @@ export function LoginScreen({ expired }: Props) {
     },
   });
 
-  // 仮ログインが使えない場所では、一覧のAPIがない。
-  const unavailable =
-    users.error instanceof ApiError && users.error.status === 404;
+  const usesAccess = users.data === null;
   if (!expired && users.isPending) {
     return <Loading />;
   }
-  if (!expired && !users.data && !unavailable) {
+  if (!expired && !users.data && !usesAccess) {
     return <LoadError onRetry={() => users.refetch()} />;
   }
 
   const choices = (
     <div className="mt-[72px] flex flex-col gap-3">
-      {unavailable ? (
-        <p>ログインが必要です</p>
+      {usesAccess ? (
+        <AccessLogin expired={expired} />
       ) : (
         <>
           <p className="text-xs text-sub">開発用のログイン</p>
@@ -112,7 +119,7 @@ export function LoginScreen({ expired }: Props) {
           </>
         }
       >
-        {users.data || unavailable ? (
+        {users.data || usesAccess ? (
           choices
         ) : hasFailed(users) ? (
           <div className="mt-[72px] flex flex-col items-center gap-4">

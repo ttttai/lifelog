@@ -147,10 +147,42 @@ test("bodyがあればJSONで送る", async () => {
 
   expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/groups", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "X-Requested-With": "XMLHttpRequest",
+      "Content-Type": "application/json",
+    },
+    redirect: "manual",
     body: '{"name":"a"}',
     signal: expect.any(AbortSignal),
   });
+});
+
+test("本文がなくても、期限切れを401で受け取るためのヘッダーを付け、転送は追わない", async () => {
+  const fetch = respondWith(JSON.stringify({ status: "ok", database: "ok" }));
+
+  await load();
+
+  expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/health", {
+    method: "GET",
+    headers: { "X-Requested-With": "XMLHttpRequest" },
+    redirect: "manual",
+    signal: expect.any(AbortSignal),
+  });
+});
+
+test("ほかのサイトへの転送は、ログイン切れとみなす", async () => {
+  // Responseでは作れないので、ブラウザが返す形を真似る。
+  vi.stubGlobal("fetch", async () => ({
+    type: "opaqueredirect",
+    ok: false,
+    status: 0,
+    text: async () => "",
+  }));
+
+  const error = await failure();
+
+  expect(error).toBeInstanceOf(ApiError);
+  expect(error).toMatchObject({ status: 401 });
 });
 
 test("204は本文を読まない", async () => {

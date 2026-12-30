@@ -1,7 +1,8 @@
 import { onlineManager } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { leavePage } from "../lib/leave-page";
 import { apiError, offline, sampleGroup, stubSession } from "../test-api";
 import { findHome } from "../test-home";
 import { App } from "./app";
@@ -69,6 +70,55 @@ test("ログアウトするとログイン画面に戻り、URLは変わらな�
 
   expect(await findLoginButton()).toBeVisible();
   expect(window.location.pathname).toBe("/settings");
+});
+
+test.each([
+  ["ログイン中", () => apiError("not_found", 404)],
+  ["期限切れ", () => apiError("unauthenticated", 401)],
+])("公開した環境では、Accessのログアウトに移る: %s", async (_, respond) => {
+  const goTo = vi.spyOn(leavePage, "goTo").mockReturnValue();
+  const { routes } = stubSession("user1@example.com");
+  routes["DELETE /api/local-login"] = respond;
+  render(<App />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "ログアウト" }));
+
+  await waitFor(() =>
+    expect(goTo).toHaveBeenCalledExactlyOnceWith(
+      `/cdn-cgi/access/logout?returnTo=${encodeURIComponent(`${window.location.origin}/`)}`,
+    ),
+  );
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  goTo.mockRestore();
+});
+
+test("公開した環境で、開いたときに切れていたら、「ログイン」を出したままにする", async () => {
+  const { routes, fetch } = stubSession();
+  routes["GET /api/local-login/users"] = () => apiError("unauthenticated", 401);
+  render(<App />);
+  await screen.findByRole("button", { name: "ログイン" });
+
+  await new Promise((resolve) => setTimeout(resolve, 200));
+
+  // 401のたびに読み直すと、読み込み中の画面との間で切り替わり続ける。
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("button", { name: "ログイン" })).toBeVisible();
+});
+
+test("ログインが済んだタブでは、元の画面に戻るように伝え、APIは呼ばない", async () => {
+  window.history.pushState(null, "", "/login-complete");
+  const { fetch } = stubSession();
+  render(<App />);
+
+  expect(
+    await screen.findByRole("heading", { name: "ログインしました" }),
+  ).toBeVisible();
+  expect(screen.getByRole("main")).toHaveTextContent(
+    "このタブを閉じて、元の画面に戻ってください",
+  );
+  expect(fetch).not.toHaveBeenCalled();
+  window.history.pushState(null, "", "/");
 });
 
 test("ログアウトできなければ、そのことを伝える", async () => {
