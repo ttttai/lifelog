@@ -48,6 +48,8 @@ export default defineConfig({
   // tests/layer-rulesの*.test.tsは違反の見本なので、実行しない。
   testDir: "tests/e2e",
   forbidOnly: Boolean(process.env.CI),
+  // CIのログで、時間のかかるテストがわかるようにする。
+  reporter: "list",
   use: {
     baseURL: BASE_URL,
     screenshot: "only-on-failure",

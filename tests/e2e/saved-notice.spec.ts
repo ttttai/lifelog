@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ensureGroup, logIn } from "./login";
+import { skipRetryWaits } from "./skip-retry-waits";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -47,6 +48,7 @@ const hold = (page: Page, css = "") =>
   });
 
 async function open(page: Page, path: string) {
+  await page.clock.install();
   await page.goto("/");
   await logIn(page);
   await ensureGroup(page);
@@ -195,7 +197,7 @@ test("戻った先を読み込めないことの知らせとも重ならない",
 
   await expect(card(page)).toBeVisible();
   const retry = button(page, /もう一度試す/);
-  await expect(retry).toBeVisible({ timeout: 15_000 });
+  await skipRetryWaits(page, retry);
   await expectStacked(card(page), retry);
   await remove();
 });
@@ -236,7 +238,7 @@ test("知らせが出ている間に1日の詳細を閉じても、ほかの知�
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(card(page)).toBeVisible();
   const retry = button(page, /もう一度試す/);
-  await expect(retry).toBeVisible({ timeout: 15_000 });
+  await skipRetryWaits(page, retry);
   const isMobile = test.info().project.name === "mobile";
   await expectStacked(
     card(page),
@@ -272,7 +274,7 @@ for (const { name, path, reload } of [
     await saveAsIs(page, reload);
 
     const retry = button(page, /もう一度試す/);
-    await expect(retry).toBeVisible({ timeout: 15_000 });
+    await skipRetryWaits(page, retry);
     await expectStacked(card(page), retry);
     await expectFits(page);
   });
@@ -287,7 +289,7 @@ test("カテゴリに戻って読み直せなくても、保存の知らせは�
   await saveAsIs(page, "**/categories?*");
 
   const retry = button(page, /もう一度試す/);
-  await expect(retry).toBeVisible({ timeout: 15_000 });
+  await skipRetryWaits(page, retry);
   await expectStacked(card(page), retry);
   await expectFits(page);
 });
