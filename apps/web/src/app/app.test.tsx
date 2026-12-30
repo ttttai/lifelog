@@ -38,16 +38,16 @@ test("利用者を選ぶとログイン後の画面になる", async () => {
 });
 
 test("ログインしてもURLは変わらず、開いていた画面が出る", async () => {
-  window.history.replaceState(null, "", "/todos");
+  window.history.replaceState(null, "", "/unknown");
   stubSession();
   const { user } = renderApp();
   await user.click(await findLoginButton());
   expect(await screen.findByText("ページが見つかりません")).toBeVisible();
-  expect(window.location.pathname).toBe("/todos");
+  expect(window.location.pathname).toBe("/unknown");
 });
 
 test("知らないURLではカレンダーへ戻れる", async () => {
-  window.history.replaceState(null, "", "/todos");
+  window.history.replaceState(null, "", "/unknown");
   stubSession("user1@example.com", sampleGroup);
   const { user } = renderApp();
   await user.click(
@@ -58,7 +58,7 @@ test("知らないURLではカレンダーへ戻れる", async () => {
 });
 
 test("ログアウトするとログイン画面に戻り、URLは変わらない", async () => {
-  window.history.replaceState(null, "", "/todos");
+  window.history.replaceState(null, "", "/unknown");
   stubSession("user1@example.com", sampleGroup);
   const { user } = renderApp();
   await user.click(

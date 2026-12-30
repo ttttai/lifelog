@@ -25,6 +25,8 @@ import {
   Settings,
   SettingsLayout,
 } from "./settings-routes";
+import { validateTodoSearch } from "./todo-search";
+import { Todos } from "./todos-page";
 
 const rootRoute = createRootRoute({
   // 表示中の月、メンバー、内容は、どの画面に移っても引き継ぐ。
@@ -67,6 +69,12 @@ const editEventRoute = createRoute({
   path: "/events/$eventId/edit",
   component: EditEvent,
   staticData: subPage,
+});
+const todosRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/todos",
+  validateSearch: validateTodoSearch,
+  component: Todos,
 });
 const invitePartnerRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -115,6 +123,7 @@ export function createAppRouter() {
       addEventRoute,
       eventRoute,
       editEventRoute,
+      todosRoute,
       invitePartnerRoute,
       invitationRoute,
       settingsRoute.addChildren([

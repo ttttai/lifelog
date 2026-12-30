@@ -8,14 +8,14 @@ import { useId, useRef, useState } from "react";
 import { Screen } from "../../components/screen";
 import { SubHeader } from "../../components/sub-header";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
-import { ApiError } from "../../lib/api-client";
+import { ApiError, isNotFound } from "../../lib/api-client";
 import { focusHeading } from "../../lib/focus-heading";
+import { hasFailed } from "../../lib/query-client";
 import { CancelButton, EventForm, SaveButton } from "./event-form";
 import { editValues } from "./event-form-values";
 import { BackButton, EventDeleted, EventLoading } from "./event-placeholders";
-import { isNotFound } from "./event-queries";
 import { useUpdateEvent } from "./use-event-mutations";
-import { hasFailed, useEvent } from "./use-events";
+import { useEvent } from "./use-events";
 
 type Props = {
   group: Group;

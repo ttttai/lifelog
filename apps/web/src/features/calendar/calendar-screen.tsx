@@ -1,8 +1,8 @@
 import type { Group, LocalDate, YearMonth } from "@lifelog/contract";
 import type { ReactNode } from "react";
+import { MemberSwitch } from "../../components/member-switch";
 import { cn } from "../../lib/cn";
 import type { CalendarItem } from "./calendar-item";
-import { MemberSwitch } from "./member-switch";
 import { MonthCalendar } from "./month-calendar";
 import { MonthHeading } from "./month-heading";
 import { MonthSummary } from "./month-summary";

@@ -1,5 +1,5 @@
 import type { Group } from "@lifelog/contract";
-import { SegmentedControl } from "../../components/ui/segmented-control";
+import { SegmentedControl } from "./ui/segmented-control";
 
 // メンバーの番号と重ならない値。
 const ALL = "all";

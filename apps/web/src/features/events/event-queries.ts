@@ -6,8 +6,8 @@ import {
   type YearMonth,
 } from "@lifelog/contract";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
-import { ApiError, requestJson } from "../../lib/api-client";
-import { ME_QUERY_KEY } from "../../lib/query-client";
+import { isNotFound, requestJson } from "../../lib/api-client";
+import { checkGroup } from "../../lib/query-client";
 import { gridRange } from "./event-items";
 
 /** 読み込み済みのすべての月の予定。 */
@@ -17,13 +17,6 @@ export const eventKey = (groupId: string, eventId: string) => [
   groupId,
   eventId,
 ];
-
-export const isNotFound = (error: unknown) =>
-  error instanceof ApiError && error.code === "not_found";
-
-/** グループから外れていれば、自分の情報を読み直して画面を切り替える。 */
-export const checkGroup = (client: QueryClient) =>
-  void client.invalidateQueries({ queryKey: ME_QUERY_KEY });
 
 // 月ごとに分けて持つので、ほかの月の予定が出ることはない。
 export function monthEventsQuery(groupId: string, month: YearMonth) {

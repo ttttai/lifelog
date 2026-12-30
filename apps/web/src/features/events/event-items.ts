@@ -7,14 +7,8 @@ import {
   toYearMonth,
   type YearMonth,
 } from "@lifelog/contract";
+import { isShownFor, ownerOf } from "../../lib/member-owner";
 import { periodLabel } from "./period-label";
-
-export type Tone = "first" | "second" | "everyone";
-
-const tones: Record<Group["members"][number]["color"], Tone> = {
-  blue: "first",
-  rose: "second",
-};
 
 /** カレンダーの1か月の表に出る、最初の日と最後の日。 */
 export function gridRange(month: YearMonth): {
@@ -35,9 +29,7 @@ const occurrencesOf = (
   to: LocalDate,
 ) =>
   events
-    .filter(
-      ({ memberId }) => !member || memberId === null || memberId === member,
-    )
+    .filter(({ memberId }) => isShownFor(memberId, member))
     .flatMap((event) =>
       occurrencesBetween(event, from, to).map((occurrence) => ({
         ...occurrence,
@@ -47,21 +39,6 @@ const occurrencesOf = (
         order: `${event.startTime ?? ""} ${event.title}`,
       })),
     );
-
-const ownerOf = (event: Event, members: Group["members"]) =>
-  members.find(({ id }) => id === event.memberId);
-
-// 参加したばかりの相手の予定は、メンバーを読み直すまで全員の色になる。
-const toneOf = (event: Event, members: Group["members"]): Tone => {
-  const owner = ownerOf(event, members);
-  return owner ? tones[owner.color] : "everyone";
-};
-
-/** 誰の予定か。まだ読み直していない相手の名前はわからないので、省略する。 */
-export const eventOwner = (event: Event, members: Group["members"]) => ({
-  tone: toneOf(event, members),
-  name: event.memberId === null ? "全員" : ownerOf(event, members)?.displayName,
-});
 
 /** 予定の1回分を、カレンダーに出す1件にする。memberを省略すると全体。 */
 export function eventItems(
@@ -75,7 +52,7 @@ export function eventItems(
       endDate,
       key,
       label: event.title,
-      tone: toneOf(event, members),
+      tone: ownerOf(event.memberId, members).tone,
       order,
     }),
   );
@@ -89,7 +66,7 @@ export function dayEvents(
   return occurrencesOf(events, member, date, date)
     .sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0))
     .map(({ event, startDate, endDate, key }) => {
-      const { tone, name } = eventOwner(event, members);
+      const { tone, name } = ownerOf(event.memberId, members);
       return {
         key,
         eventId: event.id,
