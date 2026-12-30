@@ -153,7 +153,7 @@ function AddItem({ className }: { className: string }) {
           isAdding ||
           // 担当者は、Todoの一覧で選んでいる人にする。
           (routeId === "/todos"
-            ? { addDraft: { title: "", memberId: todoMember ?? null } }
+            ? { addDraft: { memberId: todoMember ?? null } }
             : isAccountBook
               ? { addDraft: { transactionDate: dayToAdd(month, today) } }
               : {})

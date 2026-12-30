@@ -5,7 +5,7 @@ import { useFormSheet } from "./use-form-sheet";
 
 /** フォームで、カテゴリを選ぶ画面。その場で足すこともできる。 */
 export function useCategoryPicker(group: Group): CategoryPickerSlot {
-  const sheet = useFormSheet();
+  const sheet = useFormSheet(group);
   const adding = sheet.name === "newCategory";
 
   return {

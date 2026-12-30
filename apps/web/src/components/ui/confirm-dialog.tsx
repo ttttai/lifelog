@@ -1,5 +1,6 @@
 import { AlertDialog } from "radix-ui";
 import type { ReactNode } from "react";
+import { usePausedDialog } from "../../lib/paused";
 import { Button } from "./button";
 
 type Props = {
@@ -38,7 +39,9 @@ export function ConfirmDialog({
   onAction,
   onReturnFocus,
 }: Props) {
+  const { paused, held } = usePausedDialog();
   const locked = pending && !interruptible;
+  if (held) return null;
   return (
     <AlertDialog.Root
       open
@@ -47,8 +50,12 @@ export function ConfirmDialog({
       }}
     >
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-20 bg-black/35 motion-safe:animate-dim-in" />
+        <AlertDialog.Overlay
+          inert={paused}
+          className="fixed inset-0 z-20 bg-black/35 motion-safe:animate-dim-in"
+        />
         <AlertDialog.Content
+          inert={paused}
           {...(!description && { "aria-describedby": undefined })}
           onCloseAutoFocus={(event) => {
             event.preventDefault();

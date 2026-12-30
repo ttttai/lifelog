@@ -97,11 +97,15 @@ test("ログアウトするとログイン画面に戻り、前の人のデー�
   const lateMutation = deferred();
   routes["GET /api/note"] = () => lateQuery.promise;
   routes["POST /api/note"] = () => lateMutation.promise;
+  await user.type(await screen.findByLabelText("下書き"), "書きかけ");
   await user.click(await screen.findByRole("button", { name: "保存する" }));
   await user.click(screen.getByRole("button", { name: "ログアウト" }));
   const next = await screen.findByRole("button", {
     name: /user2@example\.com/,
   });
+  // 自分でログアウトしたときは、期限が切れたとは伝えない。
+  expect(screen.queryByText(/期限が切れました/)).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("下書き")).not.toBeInTheDocument();
 
   if (load) routes["GET /api/note"] = load;
   await user.click(next);
@@ -116,6 +120,7 @@ test("ログアウトするとログイン画面に戻り、前の人のデー�
     await screen.findByText("メモ: user2@example.comのメモ"),
   ).toBeVisible();
   expect(screen.getByText("保存: なし")).toBeVisible();
+  expect(screen.getByLabelText("下書き")).toHaveValue("");
   expect(screen.queryByText(/user1/)).not.toBeInTheDocument();
 });
 
