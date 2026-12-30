@@ -376,6 +376,30 @@ test("名前だけを変えると、すべての月の名前が変わり、履�
   ).toEqual([{ type: "fixedCost", id: rent.id, name: "駐車場" }]);
 });
 
+test("以前の割り勘で相手が1円多くても、名前だけの変更では負担額が変わらない", async () => {
+  await joinPartner();
+  const rent = await create({ amount: 98_001, split: half });
+  await env.DB.prepare(
+    "UPDATE fixed_cost_shares SET amount = CASE member_id WHEN ? THEN 49001 ELSE 49000 END",
+  )
+    .bind(PARTNER)
+    .run();
+  const before = await entries("2027-01-01", "2027-02-28");
+  expect(before[0]?.shares).toContainEqual({
+    memberId: PARTNER,
+    amount: 49_001,
+  });
+
+  await saved(
+    put(rent, "2027-02", { amount: 98_001, split: half, name: "前の家賃" }),
+  );
+
+  const after = await entries("2027-01-01", "2027-02-28");
+  expect(after.map(({ shares }) => shares)).toEqual(
+    before.map(({ shares }) => shares),
+  );
+});
+
 test("名前だけを変えても、後の変更は消えず、どの月の金額も変わらない", async () => {
   let rent = await create();
   rent = await saved(put(rent, "2027-04", { amount: 100_000 }));

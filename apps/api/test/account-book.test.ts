@@ -218,6 +218,7 @@ beforeEach(async () => {
     "transactions",
     "events",
     "categories",
+    "invitations",
     "memberships",
     "groups",
     "users",
@@ -312,6 +313,35 @@ test("負担額は、0円も含めて、保存したときのメンバー全員�
     ]);
   }
   expect(await shareRows()).toHaveLength(4);
+});
+
+test("割り勘で余る1円は、相手が記録しても、グループを作った人の負担になる", async () => {
+  const invited = await send(`/api/groups/${group.id}/invitations`, {
+    method: "POST",
+    cookie: USER1,
+    body: {},
+  });
+  const { token } = await invited.json<{ token: string }>();
+  const joined = await send("/api/invitations/accept", {
+    method: "POST",
+    cookie: USER2,
+    body: { token, displayName: "はなこ" },
+  });
+  const { myMemberId: partner } = await joined.json<Group>();
+
+  const res = await send(path(), {
+    method: "POST",
+    cookie: USER2,
+    body: expenseDraft({ amount: 5001, split: { method: "half" } }),
+  });
+
+  expect(res.status).toBe(201);
+  expect(await res.json()).toMatchObject({
+    shares: [
+      { memberId: me, amount: 2501 },
+      { memberId: partner, amount: 2500 },
+    ],
+  });
 });
 
 test("明細は、日付、支出と収入、作った順に並び、期間の両端を含む", async () => {
