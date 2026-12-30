@@ -101,7 +101,18 @@ jobs:
       - run: pnpm test
 
   e2e:
-    name: E2E
+    name: E2E（${{ matrix.name }}）
+    strategy:
+      # 1つが失敗しても、残りの結果も一度にわかるようにする。
+      fail-fast: false
+      matrix:
+        # partは、playwright.parts.config.tsのPARTSのキーとothers。
+        include:
+          - { name: スマホ, part: phone }
+          - { name: PC, part: pc }
+          - { name: WebKit, part: webkit }
+          - { name: 受け入れ条件, part: acceptance }
+          - { name: そのほか, part: others }
     needs: same-tree
     if: ${{ !cancelled() && needs.same-tree.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
@@ -117,12 +128,15 @@ jobs:
           require-lockfile: true
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
-      - run: pnpm test:e2e
+      # まだテストがない部分は、何も動かさずに成功にする。
+      - run: pnpm test:e2e -c playwright.parts.config.ts --pass-with-no-tests
         id: e2e
+        env:
+          E2E_PART: ${{ matrix.part }}
       - name: 失敗したときの画像とtraceを残す
         if: failure() && steps.e2e.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-results
+          name: e2e-results-${{ matrix.part }}
           path: test-results/
           retention-days: 7
