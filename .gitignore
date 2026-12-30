@@ -14,6 +14,13 @@ blob-report/
 playwright/.cache/
 
 .superpowers/
+
+# 状態ファイルとplanには、メールアドレスやシークレットが読める形で入る
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+
 .DS_Store
 
 # wrangler typesで生成する
