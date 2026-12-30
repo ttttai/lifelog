@@ -24,6 +24,8 @@ AIエージェント（Claude Codeなど）が、LifeLogの予定、Todo、家�
 | 項目 | 内容 |
 | --- | --- |
 | 動かす場所 | 利用者のMac |
+| コードの置き場所 | `mcp/` |
+| ライブラリ | TypeScriptで標準的に使われているもの |
 | AIに見せる範囲 | 予定、Todo、家計簿の中身がAIに送られてよい |
 | ログイン | なるべく簡単な方法にする |
 | できること | 予定、Todo、家計簿を見る、追加、編集、削除 |
@@ -64,16 +66,21 @@ flowchart LR
   access --> api[LifeLogのAPI]
 ```
 
-- コードは `tools/lifelog-mcp` に置きます。入力の型と確認は `packages/contract` を使います。
+- コードはリポジトリの直下の `mcp/` に置きます。入力の型と確認は `packages/contract` を使います。
+- MCPの処理には、[公式のTypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)のv2（`@modelcontextprotocol/server`）を使います。公式が新しく作るときの安定版としているもので、2025年の仕様を使うAIエージェントともつながります。v1（`@modelcontextprotocol/sdk`）は修正だけを続ける版なので使いません。
 - 1つのファイルにまとめて `~/.lifelog-mcp/server.mjs` に置き、Claude Codeに登録します。リポジトリのブランチを切り替えても動き続けます。
 - 登録には `pnpm mcp:install` を使います。LifeLogのURLを1回だけ聞き、Claude Codeの設定に保存します。URLはリポジトリに書きません。
 - コードを変えたときは、同じコマンドをもう一度動かします。
 
 ## ログイン
 
+操作できる範囲は、ログインした人がアプリで見られるグループの記録だけです。グループのもう一人の記録も含みます。ほかのグループの記録は、APIが断ります。
+
 1. MCPはAPIを呼ぶ前に `cloudflared access token` でトークンをもらいます。
 2. トークンがなければ `cloudflared access login` を始めます。ブラウザが開くので、MCPはすぐに「ブラウザでログインしてから、もう一度頼んでください」と返します。
-3. ログインが済んでいれば、トークンを `cf-access-token` ヘッダーに付けてAPIを呼びます。
+3. 利用者がGoogleでログインすると、Cloudflare Accessが、許可したアカウントかを確かめます。許可していないアカウントにはトークンを出しません。
+4. MCPは、トークンを `cf-access-token` ヘッダーに付けてAPIを呼びます。
+5. Accessがトークンを確かめ、APIは署名の中のメールアドレスで利用者を見分け、グループのメンバーかを確かめます。
 
 トークンは `cloudflared` がMacに保存します。MCPはファイルにもログにも書かず、AIにも返しません。Macを使える人はLifeLogを操作できるので、なくしたときは `docs/deploy.md` の「スマホをなくしたとき」と同じ手順でログインを切ります。
 

@@ -4,9 +4,9 @@
 
 **Goal:** AIエージェントがMacで動くMCPサーバーを通して、LifeLogの予定、Todo、家計簿を見て、追加、編集、削除できるようにする。
 
-**Architecture:** 標準入出力で動くMCPサーバーを `tools/lifelog-mcp` に作り、公開済みのAPIをHTTPSで呼ぶ。ログインは `cloudflared` に任せ、入力の確認は `@lifelog/contract` のスキーマを使う。1つのファイルにまとめて `~/.lifelog-mcp` に置き、Claude Codeに登録する。
+**Architecture:** 標準入出力で動くMCPサーバーを `mcp` に作り、公開済みのAPIをHTTPSで呼ぶ。ログインは `cloudflared` に任せ、入力の確認は `@lifelog/contract` のスキーマを使う。1つのファイルにまとめて `~/.lifelog-mcp` に置き、Claude Codeに登録する。
 
-**Tech Stack:** TypeScript、`@modelcontextprotocol/server` 2.6.0、Zod、Vite（まとめるため）、Vitest、cloudflared。
+**Tech Stack:** TypeScript、公式のTypeScript SDKのv2（`@modelcontextprotocol/server` 2.6.0。テストには同じ版の `@modelcontextprotocol/client`）、Zod、Vite（まとめるため）、Vitest、cloudflared。
 
 **Spec:** `docs/superpowers/specs/2026-12-30-lifelog-mcp-design.md`
 
@@ -43,7 +43,7 @@
 
 ## ファイル
 
-`tools/lifelog-mcp/`（パッケージ名 `@lifelog/lifelog-mcp`）
+`mcp/`（パッケージ名 `@lifelog/mcp`）
 
 | ファイル | 役割 |
 | --- | --- |
@@ -61,8 +61,8 @@
 ### Task 1: 登録、ログイン、見る道具
 
 **Files:**
-- Create: `tools/lifelog-mcp/{package.json,tsconfig.json,vite.config.ts,install.mjs,README.md}`、`src/{main,server,login,api}.ts`、`src/tools/read.ts`、`test/{fake-api,login.test,api.test,read.test}.ts`
-- Modify: `package.json`（`"mcp:install"`）、`pnpm-lock.yaml`、`README.md`（構成と手順へのリンク）
+- Create: `mcp/{package.json,tsconfig.json,vite.config.ts,install.mjs,README.md}`、`src/{main,server,login,api}.ts`、`src/tools/read.ts`、`test/{fake-api,login.test,api.test,read.test}.ts`
+- Modify: `pnpm-workspace.yaml`（`mcp` を足す）、`package.json`（`"mcp:install"`）、`pnpm-lock.yaml`、`README.md`（構成と手順へのリンク）
 
 **Interfaces:**
 
@@ -99,13 +99,13 @@ export function createServer(api: Api): McpServer;
   - 別のURLへの302で、`fetch` は1回だけ呼ばれる。
   - 400の `fields` は `ApiError.fields` に入る。`fetch` の失敗は `Unreachable` になり、文にURLとトークンが入らない。
   - `http://example.com` は起動のときに断り、`http://localhost:5173` は通す。
-- [ ] **Step 3: 見る道具のテストを書く**（`test/read.test.ts`。`InMemoryTransport` でつなぐ）
+- [ ] **Step 3: 見る道具のテストを書く**（`test/read.test.ts`。`createMcpHandler` の `fetch` を `StreamableHTTPClientTransport` に渡してつなぐ）
   - `get_overview` は、自分のメンバーの番号、メンバーの番号と表示名、3種類のカテゴリを返し、`JSON.stringify` した結果に `@` を含まない。
   - `list_events`、`list_account_book` に `{ from, to }` を渡すと、期間を付けてAPIを呼ぶ。101日の期間はAPIを呼ばずに `isError: true` を返す。
   - `list_todos` は `status: "open" | "completed" | "due"`。`due` は `from` と `to` が要る。`completed` は `cursor` で続きを読める。
   - `list_fixed_costs` は、終わったものも返す。
   - `LoginRequired` のとき、`isError: true` と「ブラウザでLifeLogにログインしてから、もう一度頼んでください」を返す。
-- [ ] **Step 4: `pnpm --filter @lifelog/lifelog-mcp test` を動かし、モジュールがなくて失敗することを見る**
+- [ ] **Step 4: `pnpm --filter @lifelog/mcp test` を動かし、モジュールがなくて失敗することを見る**
 - [ ] **Step 5: `src` を実装し、同じコマンドで成功することを見る**
   - `main.ts` は `LIFELOG_URL` を読む。`localhost` のときだけ `LIFELOG_LOCAL_EMAIL` で `/api/local-login` にログインし、Cookieを付ける。
   - `restart()` は、断られたトークンがまだ期限内でも残らないように、新しいログインを始める前に `~/.cloudflared` の該当するトークンを消す必要があるかを、実際の動きで確かめて決める。
