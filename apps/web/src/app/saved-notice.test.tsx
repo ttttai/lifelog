@@ -297,6 +297,7 @@ test.each([
         {
           ...lunch,
           source: { type: "transaction", id: "lunch" },
+          memberId: null,
           splitMethod: "single",
           category: { ...lunch.category, id: "c1" },
         },

@@ -49,7 +49,7 @@ const fixedCost = (
     revisions: [sampleRevision(revision)],
   }),
 });
-const paidBy = (memberId: string) => ({
+const borneBy = (memberId: string) => ({
   shares: [{ memberId, amount: 1000 }],
 });
 
@@ -197,7 +197,7 @@ describe("カレンダー", () => {
     ],
     [
       "予定を見ているときの、選んだ人の負担がない支出",
-      expense({ date: "2026-10-20", ...paidBy("m2") }),
+      expense({ date: "2026-10-20", ...borneBy("m2") }),
       "/?member=m1",
       "家計簿に、はなこの支出として保存しました",
     ],
@@ -215,13 +215,13 @@ describe("カレンダー", () => {
     ],
     [
       "選んだ人の負担がない支出",
-      expense({ date: "2026-10-20", ...paidBy("m2") }),
+      expense({ date: "2026-10-20", ...borneBy("m2") }),
       `${BOOK}&member=m1`,
       "はなこの支出として保存しました",
     ],
     [
-      "選んだ人が払っていなくても、負担がある支出",
-      expense({ date: "2026-10-20", memberId: "m2" }),
+      "選んだ人の負担がある支出",
+      expense({ date: "2026-10-20" }),
       `${BOOK}&member=m1`,
       undefined,
     ],
@@ -277,7 +277,7 @@ describe("1日の詳細を開いたカレンダー", () => {
     ],
     [
       "ほかの日に変えた、選んだ人の負担がない固定費",
-      fixedCost({ dayOfMonth: 20, ...paidBy("m2") }),
+      fixedCost({ dayOfMonth: 20, ...borneBy("m2") }),
       `${OPEN}&member=m1`,
       "はなこの固定費として保存しました",
     ],
@@ -357,7 +357,7 @@ describe("メンバーを選んだまま開いた、ほかの画面", () => {
     ],
     [
       "選んだ人の負担がない支出",
-      expense({ date: "2026-10-20", ...paidBy("m2") }),
+      expense({ date: "2026-10-20", ...borneBy("m2") }),
       "/settings?member=m1",
       "家計簿の2026年10月20日に、はなこの支出として保存しました",
     ],
@@ -369,7 +369,7 @@ describe("メンバーを選んだまま開いた、ほかの画面", () => {
     ],
     [
       "選んだ人の負担がない固定費",
-      fixedCost(paidBy("m2")),
+      fixedCost(borneBy("m2")),
       "/settings?member=m1",
       "はなこの固定費として保存しました",
     ],
@@ -401,7 +401,7 @@ describe("家計簿", () => {
     ],
     [
       "選んだ人の負担がない支出",
-      expense({ date: "2026-10-20", ...paidBy("m2") }),
+      expense({ date: "2026-10-20", ...borneBy("m2") }),
       `${BOOK}?member=m1`,
       "はなこの支出として保存しました",
     ],
@@ -449,7 +449,7 @@ describe("家計簿", () => {
     ],
     [
       "選んだ人の負担がない固定費",
-      fixedCost(paidBy("m2")),
+      fixedCost(borneBy("m2")),
       `${FIXED}&member=m1`,
       "はなこの固定費として保存しました",
     ],
@@ -462,7 +462,7 @@ describe("家計簿", () => {
     ],
     [
       "選んだ人の負担をなくした、明細の固定費",
-      fixedCost(paidBy("m2")),
+      fixedCost(borneBy("m2")),
       `${BOOK}?tab=entries&member=m1`,
       "はなこの固定費として保存しました",
     ],
