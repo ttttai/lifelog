@@ -2,21 +2,19 @@ import { categoryColors } from "../../lib/category-colors";
 import { formatYen } from "../../lib/yen";
 import { type CategoryAmount, shareLabel } from "./breakdown";
 
-const RADIUS = 80;
-const WIDTH = 30;
+const RADIUS = 83;
+const WIDTH = 34;
 // 隣の色と見分けるための、1周を100としたすき間。
 const GAP = 0.4;
 
 /**
- * 金額の割合の円グラフ。一覧と同じ順に、真上から時計回りに並べる。
+ * 支出の割合の円グラフ。一覧と同じ順に、真上から時計回りに並べる。
  * 同じ内容が一覧にあるので、読み上げない。
  */
 export function CategoryChart({
-  name,
   items,
   total,
 }: {
-  name: string;
   items: CategoryAmount[];
   total: number;
 }) {
@@ -33,7 +31,7 @@ export function CategoryChart({
       aria-hidden="true"
       data-testid="category-chart"
       viewBox="0 0 200 200"
-      className="mx-auto my-2 w-44 max-w-full md:w-full"
+      className="mx-auto my-2 w-39 max-w-full md:w-full"
     >
       <g transform="rotate(-90 100 100)" fill="none" strokeWidth={WIDTH}>
         {slices.map(({ category, amount, percent, start }) => {
@@ -58,8 +56,8 @@ export function CategoryChart({
           );
         })}
       </g>
-      <text x={100} y={91} textAnchor="middle" className="fill-sub text-[12px]">
-        {name}
+      <text x={100} y={90} textAnchor="middle" className="fill-sub text-[14px]">
+        支出
       </text>
       <text
         x={100}
@@ -68,7 +66,7 @@ export function CategoryChart({
         // 桁が多いときは、輪の内側に収まる幅に縮める。
         textLength={formatYen(total).length > 11 ? 118 : undefined}
         lengthAdjust="spacingAndGlyphs"
-        className="fill-ink text-[17px] font-bold tabular-nums"
+        className="fill-ink text-[18px] font-bold tabular-nums"
       >
         {formatYen(total)}
       </text>
