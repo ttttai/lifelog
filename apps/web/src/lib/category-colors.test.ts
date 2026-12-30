@@ -11,7 +11,7 @@ const bars = [
   ["none", noCategoryColors.bar],
 ] as [string, string][];
 
-test("丸は、決めた12色で塗る", () => {
+test("丸は、決めた24色で塗る", () => {
   expect(
     CATEGORY_COLORS.map((color) =>
       rgbOf(categoryColors[color].dot, "bg")
@@ -31,6 +31,18 @@ test("丸は、決めた12色で塗る", () => {
     "c026d3",
     "db2777",
     "64748b",
+    "ff8ac4",
+    "facc15",
+    "a3e635",
+    "34dbb0",
+    "38c8f5",
+    "b197fc",
+    "881337",
+    "854d2b",
+    "6b6a12",
+    "14532d",
+    "1e3a8a",
+    "333333",
   ]);
 });
 
@@ -38,6 +50,12 @@ test.each(bars)("帯の文字と背景の明るさの比は4.5以上: %s", (_, b
   expect(contrast(rgbOf(bar, "text"), rgbOf(bar, "bg"))).toBeGreaterThanOrEqual(
     4.5,
   );
+});
+
+test.each(CATEGORY_COLORS)("選んだ印と丸の明るさの比は3以上: %s", (color) => {
+  const { dot, check } = categoryColors[color];
+  const mark = check === "text-white" ? [255, 255, 255] : rgbOf(check, "text");
+  expect(contrast(mark, rgbOf(dot, "bg"))).toBeGreaterThanOrEqual(3);
 });
 
 test("帯の背景は、カテゴリなしの灰色も含めて、どの2つも見分けられる", () => {

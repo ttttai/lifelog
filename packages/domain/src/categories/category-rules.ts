@@ -17,6 +17,18 @@ export const CATEGORY_COLORS = [
   "fuchsia",
   "pink",
   "slate",
+  "peach",
+  "yellow",
+  "spring",
+  "mint",
+  "aqua",
+  "lavender",
+  "wine",
+  "brown",
+  "olive",
+  "forest",
+  "navy",
+  "charcoal",
 ] as const;
 
 export type CategoryColor = (typeof CATEGORY_COLORS)[number];

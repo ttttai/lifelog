@@ -49,8 +49,8 @@ test("上限ちょうどの20文字は通る", () => {
   expect(checkCategory(value)).toEqual({ ok: true, value });
 });
 
-test("用意した12色は、どれも選べる", () => {
-  expect(CATEGORY_COLORS).toHaveLength(12);
+test("用意した24色は、どれも選べる", () => {
+  expect(CATEGORY_COLORS).toHaveLength(24);
   for (const color of CATEGORY_COLORS) {
     expect(checkCategory({ ...draft, color })).toEqual({
       ok: true,

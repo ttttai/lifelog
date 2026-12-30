@@ -121,7 +121,7 @@ test("作成すると一番後ろに入り、種類ごとに分かれて返る",
   expect(await list("income")).toEqual([salary]);
 });
 
-test("用意した12色は、どれも保存できる", async () => {
+test("用意した24色は、どれも保存できる", async () => {
   for (const color of CATEGORY_COLORS) await create({ color });
 
   expect((await list()).map(({ color }) => color)).toEqual([

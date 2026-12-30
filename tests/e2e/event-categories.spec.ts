@@ -56,7 +56,7 @@ test("カテゴリを足しながら予定を作ると帯がその色になり�
   await expect(sheet(page, "カテゴリ")).toBeVisible();
   await expect(button(page, "＋ カテゴリを追加")).toBeFocused();
   await button(page, "＋ カテゴリを追加").click();
-  await page.getByRole("radio", { name: "水色" }).check();
+  await page.getByRole("radio", { name: "水色", exact: true }).check();
   await page.getByLabel("名前").fill(category);
   await page.keyboard.press("Enter");
 

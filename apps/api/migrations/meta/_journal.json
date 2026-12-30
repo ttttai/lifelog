@@ -64,6 +64,13 @@
       "when": 1798599579362,
       "tag": "0008_shares_without_payer",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798629989146,
+      "tag": "0009_more_category_colors",
+      "breakpoints": true
     }
   ]
 }
