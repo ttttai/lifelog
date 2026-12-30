@@ -2,6 +2,9 @@ import { type Group, isCalendarDate, toYearMonth } from "@lifelog/contract";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LoadErrorNotice } from "../components/load-error";
 import { buttonVariants } from "../components/ui/button";
+import { DayTotalLabel } from "../features/account-book/day-total-label";
+import { dayTotals, monthTotals } from "../features/account-book/day-totals";
+import { useMonthEntries } from "../features/account-book/use-account-book";
 import { CalendarScreen } from "../features/calendar/calendar-screen";
 import { DaySheet } from "../features/calendar/day-sheet";
 import { countInMonth, eventItems } from "../features/events/event-items";
@@ -28,6 +31,11 @@ export function CalendarPage({ group }: { group: Group }) {
   const member = group.members.find(({ id }) => id === search.member)?.id;
   const events = useMonthEvents(group.id, month);
   const todosQuery = useMonthTodos(group.id, month);
+  const showsEvents = search.view !== "account-book";
+  const entriesQuery = useMonthEntries(group.id, month, {
+    enabled: !showsEvents || search.day !== undefined,
+    prefetch: !showsEvents,
+  });
   // シートを閉じても、保存できなかった理由を失わないように、ここで持つ。
   const completion = useTodoCompletion(group.id);
   // シートの中ではその日の分を、シートがなければすべてを、カレンダーに重ねて出す。
@@ -47,11 +55,15 @@ export function CalendarPage({ group }: { group: Group }) {
   const todos = todosQuery.data?.todos.map(completion.withPress);
   const items =
     events.data && eventItems(events.data.events, { month, member });
-  const showsEvents = search.view !== "account-book";
-  const failures = [events, todosQuery].filter(hasFailed);
-  const retrying = failures.some(({ isFetching }) => isFetching);
-  const retry = () => {
-    for (const { refetch } of failures) refetch();
+  const entries = entriesQuery.data?.entries;
+  const totals = entries && dayTotals(entries, member);
+  const dayTotal = search.day && totals?.get(search.day);
+  // カレンダーに出しているものだけを知らせる。ほかのものは、シートの中で知らせる。
+  const failures = (showsEvents ? [events, todosQuery] : [entriesQuery]).filter(
+    hasFailed,
+  );
+  const retry = (queries: { refetch: () => unknown }[]) => {
+    for (const { refetch } of queries) refetch();
   };
   // 戻るボタンで切り替えをたどらないように、履歴は置き換える。
   const change = (changed: (current: CalendarSearch) => CalendarSearch) =>
@@ -61,7 +73,6 @@ export function CalendarPage({ group }: { group: Group }) {
       replace: true,
     });
 
-  // 金額は、6段階目で集計して渡す。
   return (
     <>
       <CalendarScreen
@@ -77,12 +88,14 @@ export function CalendarPage({ group }: { group: Group }) {
         }
         events={items && countInMonth(items, month)}
         openTodos={todos && countOpenInMonth(todos, { month, member })}
+        dayTotals={totals}
+        monthTotals={entries && monthTotals(entries, month, member)}
         notice={
           <div className="absolute inset-x-3 bottom-3 mx-auto flex max-w-[380px] flex-col gap-2">
-            {showsEvents && failures.length > 0 && (
+            {failures.length > 0 && (
               <LoadErrorNotice
-                retrying={retrying}
-                onRetry={retry}
+                retrying={failures.some(({ isFetching }) => isFetching)}
+                onRetry={() => retry(failures)}
                 className="static w-full"
               />
             )}
@@ -101,13 +114,18 @@ export function CalendarPage({ group }: { group: Group }) {
           key={search.day}
           date={search.day}
           onClose={daySheet.close}
+          aside={dayTotal && <DayTotalLabel total={dayTotal} />}
           notice={completionNotice}
           footer={
             // 端の月の表には、予定に使えない日付も出る。
             isCalendarDate(search.day) && (
               <Link
-                to="/events/new"
-                search={{ day: search.day }}
+                {...(showsEvents
+                  ? { to: "/events/new", search: { day: search.day } }
+                  : {
+                      to: "/transactions/new",
+                      search: { day: search.day, kind: "expense" },
+                    })}
                 className={buttonVariants({ className: "text-[15px]" })}
               >
                 ＋ この日に追加
@@ -129,8 +147,15 @@ export function CalendarPage({ group }: { group: Group }) {
               failed: hasFailed(todosQuery),
               retrying: todosQuery.isFetching,
             }}
+            entries={{
+              items: entries,
+              failed: hasFailed(entriesQuery),
+              retrying: entriesQuery.isFetching,
+            }}
             onTodoChange={completion.setCompleted}
-            onRetry={retry}
+            onRetry={() =>
+              retry([events, todosQuery, entriesQuery].filter(hasFailed))
+            }
           />
         </DaySheet>
       )}

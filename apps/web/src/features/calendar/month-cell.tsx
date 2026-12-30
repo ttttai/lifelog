@@ -2,7 +2,10 @@ import { holidayName, type LocalDate } from "@lifelog/contract";
 import { useId } from "react";
 import { cn } from "../../lib/cn";
 import { monthDayLabel, weekdayName } from "../../lib/date-label";
+import type { DayTotal } from "../../lib/day-total";
+import { formatYen } from "../../lib/yen";
 import type { CalendarItem } from "./calendar-item";
+import { DayAmounts } from "./day-amounts";
 
 type Props = {
   date: LocalDate;
@@ -12,6 +15,8 @@ type Props = {
   isToday: boolean;
   /** この日にあるもの。読み上げに使う。 */
   items: CalendarItem[];
+  /** この日の支出と収入。なければ省略する。 */
+  total?: DayTotal;
   onPress: () => void;
 };
 
@@ -27,6 +32,7 @@ export function MonthCell({
   inMonth,
   isToday,
   items,
+  total,
   onPress,
 }: Props) {
   const labelsId = useId();
@@ -38,6 +44,8 @@ export function MonthCell({
     holiday,
     eventCount > 0 && `予定${eventCount}件`,
     todoCount > 0 && `Todo${todoCount}件`,
+    total && total.expense > 0 && `支出${formatYen(total.expense)}`,
+    total && total.income > 0 && `収入${formatYen(total.income)}`,
   ]
     .filter(Boolean)
     .join("、");
@@ -67,6 +75,7 @@ export function MonthCell({
         >
           {Number(date.slice(8))}
         </time>
+        {total && <DayAmounts {...total} faint={!inMonth} />}
         {items.length > 0 && (
           <span id={labelsId} className="sr-only">
             {items

@@ -82,6 +82,40 @@
     "Yu Gothic UI", Meiryo, system-ui, sans-serif;
 }
 
+/* カレンダーのマスに、日付の下の2行がそのままでは入らない高さ。曜日の行（1.25rem、
+   48rem以上では1.5rem）と6週の高さで分ける。
+   tight: 行を詰めれば2行入る（1週46px以上、53px未満）。
+   single: 1行だけ入る。
+   beside: 横向きのスマホなど、日付の右が空いている。 */
+@custom-variant tight {
+  @media (width < 48rem) {
+    @container (height >= calc(276px + 1.25rem)) and (
+      height < calc(318px + 1.25rem)
+    ) {
+      @slot;
+    }
+  }
+}
+@custom-variant single {
+  @media (width < 48rem) {
+    @container (width < 560px) and (height < calc(276px + 1.25rem)) {
+      @slot;
+    }
+  }
+}
+@custom-variant beside {
+  @media (width < 48rem) {
+    @container (width >= 560px) and (height < calc(276px + 1.25rem)) {
+      @slot;
+    }
+  }
+  @media (width >= 48rem) {
+    @container (height < calc(420px + 1.5rem)) {
+      @slot;
+    }
+  }
+}
+
 @layer base {
   /* 見出しには画面を移ったときにプログラムから移るだけなので、枠は出さない。 */
   h1:focus {

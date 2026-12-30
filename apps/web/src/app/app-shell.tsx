@@ -100,12 +100,14 @@ export function AppShell() {
 function AddItem({ className }: { className: string }) {
   const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   // 1日の詳細を開いていれば、その日に追加する。
-  const { day, event, kind, todoMember } = useSearch({ strict: false });
+  const { day, event, kind, todoMember, view } = useSearch({ strict: false });
   const isAddingTransaction = routeId === "/transactions/new";
   const isAdding =
     routeId === "/events/new" ||
     routeId === "/todos/new" ||
     isAddingTransaction;
+  // 家計簿を表示中なら、支出を追加する。
+  const addsExpense = routeId === "/" && view === "account-book";
 
   return (
     <li
@@ -120,13 +122,19 @@ function AddItem({ className }: { className: string }) {
             ? routeId
             : routeId?.startsWith("/todos")
               ? "/todos/new"
-              : "/events/new"
+              : addsExpense
+                ? "/transactions/new"
+                : "/events/new"
         }
         // ほかの画面のURLに残っていても、引き継がない。
         search={{
           day: isAdding || routeId === "/" ? day : undefined,
           event: isAdding ? event : undefined,
-          kind: isAddingTransaction ? kind : undefined,
+          kind: isAddingTransaction
+            ? kind
+            : addsExpense
+              ? "expense"
+              : undefined,
         }}
         state={
           // 追加の画面では今と同じ場所になり、入力も履歴も変わらない。

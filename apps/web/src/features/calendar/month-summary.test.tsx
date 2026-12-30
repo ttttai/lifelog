@@ -22,37 +22,50 @@ test("Todoを読み終わるまでは、件数を0件と言わない", () => {
   expect(text()).toBe("予定13件未完了のTodo–件");
 });
 
-test.each([
-  [240_150, 520_000, "＋￥279,850"],
-  [3000, 2000, "−￥1,000"],
-  [500, 500, "￥0"],
-])(
-  "収支は支出と収入から計算し、符号を付ける: 支出%i、収入%i",
-  (expense, income, balance) => {
-    render(
-      <MonthSummary view="account-book" expense={expense} income={income} />,
-    );
-
-    expect(text()).toContain(`収支${balance}`);
-  },
-);
+const renderAmounts = (expense: number, income: number) =>
+  render(
+    <MonthSummary
+      view="account-book"
+      totals={{ expense, income, balance: income - expense }}
+    />,
+  );
 
 test.each([
-  // 合わせて25文字。画面の見本の金額。
-  [240_150, 520_000, false],
-  // 合わせて27文字。
-  [999_999, 1_999_998, true],
-])(
-  "金額が長いときだけ、狭い画面の文字を小さくする: 支出%i、収入%i",
-  (expense, income, compact) => {
-    render(
-      <MonthSummary view="account-book" expense={expense} income={income} />,
-    );
+  [240_150, 520_000, "支出￥240,150収入￥520,000収支＋￥279,850"],
+  [3000, 2000, "支出￥3,000収入￥2,000収支−￥1,000"],
+  [500, 500, "支出￥500収入￥500収支￥0"],
+])("支出、収入、符号を付けた収支を出す: %i、%i", (expense, income, shown) => {
+  renderAmounts(expense, income);
 
-    const amounts = [...document.querySelectorAll(".font-bold")];
-    expect(amounts).toHaveLength(3);
-    for (const amount of amounts) {
-      expect(amount.classList.contains("max-md:text-[11px]")).toBe(compact);
-    }
-  },
-);
+  expect(text()).toBe(shown);
+});
+
+test("家計簿を読み終わるまでは、金額を0円と言わない", () => {
+  render(<MonthSummary view="account-book" />);
+
+  expect(text()).toBe("支出–収入–収支–");
+});
+
+test("金額の文字数の合計に合わせて、3段階で字を小さくする", () => {
+  const sizes = [
+    // 合わせて26文字、27文字、33文字、34文字、43文字。
+    [999_999, 1_099_998],
+    [999_999, 1_999_998],
+    [99_999_999, 9_999_999],
+    [99_999_999, 199_999_997],
+    [1_000_000_000, 9_999_999_999],
+  ].map(([expense = 0, income = 0]) => {
+    const { unmount } = renderAmounts(expense, income);
+    const classes = [...document.querySelectorAll(".font-bold")].map(
+      ({ className }) => /text-\[length:[^\]]+\]/.exec(className)?.[0],
+    );
+    unmount();
+    // 3つとも同じ大きさにする。
+    expect(new Set(classes).size).toBe(1);
+    return classes[0];
+  });
+
+  expect(sizes[1]).toBe(sizes[2]);
+  expect(sizes[3]).toBe(sizes[4]);
+  expect(new Set(sizes).size).toBe(3);
+});

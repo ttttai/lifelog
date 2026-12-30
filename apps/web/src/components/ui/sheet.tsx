@@ -11,6 +11,8 @@ type Props = {
   title: string;
   /** 題名の左に置く操作。 */
   leading?: ReactNode;
+  /** 題名の右に出すもの。題名の1行の高さに収める。 */
+  aside?: ReactNode;
   /** 閉じる操作が重なっても、1回だけ呼ぶ。 */
   onClose: () => void;
   /** 閉じた後に、開く前の場所へフォーカスを戻す。 */
@@ -28,6 +30,7 @@ type Props = {
 export function Sheet({
   title,
   leading,
+  aside,
   onClose,
   onReturnFocus,
   children,
@@ -104,6 +107,8 @@ export function Sheet({
             {/* 押せる範囲は広いまま、題名の高さと間隔を変えない。 */}
             {leading && <div className="-my-1.5 -mr-4">{leading}</div>}
             <Dialog.Title className="text-xl/8 font-bold">{title}</Dialog.Title>
+            {/* 768px以上では、右端の閉じるボタンを避ける。 */}
+            {aside && <div className="ml-auto pl-2 md:mr-7">{aside}</div>}
             {/* スマホの見た目にはないが、読み上げとキーボードでは使えるようにする。 */}
             <Dialog.Close
               aria-label="閉じる"

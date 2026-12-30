@@ -361,3 +361,70 @@ test("選ぶ前のカテゴリと、正しくない負担額は、背景との�
     4.5,
   );
 });
+
+test("支出を追加すると詳細とマスと月の合計に出て、メンバーを選ぶと負担額になる", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  const day = inYear("06-22");
+  const { group } = await (await page.request.get("/api/me")).json();
+  const { categories } = await (
+    await page.request.get(`/api/groups/${group.id}/categories?kind=expense`)
+  ).json();
+  const fixedCosts = `/api/groups/${group.id}/fixed-costs`;
+  const fixed = await page.request.post(fixedCosts, {
+    data: {
+      name: "駐車場",
+      amount: 9001,
+      categoryId: categories[0].id,
+      memberId: group.myMemberId,
+      split: { method: "half" },
+      dayOfMonth: 22,
+      startMonth: inYear("06"),
+    },
+  });
+  expect(fixed.status()).toBe(201);
+  await page.goto(`/?month=${inYear("06")}&view=account-book`);
+  const cell = page.getByRole("button", { name: /^6月22日/ });
+  const summary = page.getByTestId("month-summary");
+  const dialog = page.getByRole("dialog");
+  await expect(cell).toContainText("9,001");
+
+  await cell.click();
+  await page.getByRole("link", { name: "この日に追加" }).click();
+  await expect(choice(page, "追加するもの", "支出")).toBeChecked();
+  await expect(field(page, "日付")).toHaveValue(day);
+  await field(page, "金額").fill("5000");
+  await pickCategory(page, "食費");
+  await choice(page, "負担の分け方", "割り勘").check();
+  await field(page, "メモ").fill("昼食");
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "POST",
+  );
+  await button(page, "保存").click();
+  const { id } = await (await saved).json();
+
+  const row = dialog.getByRole("link", { name: /昼食/ });
+  await expect(row).toContainText("食費・割り勘");
+  await expect(dialog.getByText("支出 ￥14,001")).toBeVisible();
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  // 編集を開いて戻ると、詳細に戻る。
+  await row.click();
+  await expect(heading(page, "支出を編集")).toBeVisible();
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(cell).toContainText("14,001");
+  await expect(summary).toContainText("支出￥14,001");
+
+  await choice(page, "表示するメンバー", "はなこ").check();
+  await expect(cell).toContainText("7,000");
+  await expect(summary).toContainText("支出￥7,000");
+  await cell.click();
+  await expect(row).toContainText("￥2,500");
+
+  await page.request.delete(`/api/groups/${group.id}/transactions/${id}`);
+  const { id: fixedId } = await fixed.json();
+  await page.request.delete(`${fixedCosts}/${fixedId}`);
+});
