@@ -1,6 +1,10 @@
 // 画面はdomainを直接読まないので、ここから渡す。
 export {
   addMonths,
+  checkEvent,
+  type EventDraft,
+  type EventError,
+  type EventProblem,
   holidayName,
   INVITATION_TTL_DAYS,
   type LocalDate,
@@ -8,6 +12,7 @@ export {
   monthGrid,
   msUntilNextDayInJapan,
   parseYearMonth,
+  type Recurrence,
   todayInJapan,
   toYearMonth,
   type YearMonth,
@@ -26,6 +31,16 @@ export {
   type MeResponse,
   meResponseSchema,
 } from "./auth";
+export {
+  type Event,
+  type EventsResponse,
+  eventDraftSchema,
+  eventProblemMessage,
+  eventSchema,
+  eventsQuerySchema,
+  eventsResponseSchema,
+  updateEventRequestSchema,
+} from "./events";
 export {
   createGroupRequestSchema,
   type Group,

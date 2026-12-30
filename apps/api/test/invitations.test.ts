@@ -88,7 +88,8 @@ beforeEach(async () => {
   // 時刻を進められるように、Dateだけを止める。
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(START);
-  for (const table of ["invitations", "memberships", "groups", "users"]) {
+  const tables = ["events", "invitations", "memberships", "groups", "users"];
+  for (const table of tables) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
 });

@@ -8,6 +8,13 @@
       "when": 1798541305362,
       "tag": "0000_users_and_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798548266548,
+      "tag": "0001_events",
+      "breakpoints": true
     }
   ]
 }

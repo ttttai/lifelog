@@ -1,0 +1,433 @@
+import { env } from "cloudflare:workers";
+import type { Event, Group } from "@lifelog/contract";
+import { beforeEach, expect, test, vi } from "vitest";
+import { send } from "./send";
+
+const USER1 = "lifelog_local_user=user1%40example.com";
+const USER2 = "lifelog_local_user=user2%40example.com";
+
+const draft = {
+  title: "温泉旅行",
+  memberId: null,
+  startDate: "2027-01-10",
+  endDate: "2027-01-10",
+  startTime: null,
+  endTime: null,
+  location: null,
+  note: null,
+  recurrence: "none",
+  recurrenceUntil: null,
+};
+
+let group: Group;
+
+const createGroup = async (cookie: string) =>
+  (
+    await send("/api/groups", {
+      method: "POST",
+      cookie,
+      body: { name: "家", displayName: "たろう" },
+    })
+  ).json<Group>();
+
+const path = (rest = "", groupId = group.id) =>
+  `/api/groups/${groupId}/events${rest}`;
+const post = (change: object = {}, cookie = USER1, url = path()) =>
+  send(url, { method: "POST", cookie, body: { ...draft, ...change } });
+const create = async (change: object = {}) => {
+  const res = await post(change);
+  expect(res.status).toBe(201);
+  return res.json<Event>();
+};
+const put = (event: Event, change: object = {}) =>
+  send(path(`/${event.id}`), {
+    method: "PUT",
+    cookie: USER1,
+    body: { ...event, ...change },
+  });
+const read = (id: string) => send(path(`/${id}`), { cookie: USER1 });
+const list = (from: string, to: string) =>
+  send(path(`?from=${from}&to=${to}`), { cookie: USER1 });
+const titles = async (from: string, to: string) => {
+  const res = await list(from, to);
+  expect(res.status).toBe(200);
+  const { events } = await res.json<{ events: Event[] }>();
+  return events.map((event) => event.title).sort();
+};
+const count = () =>
+  env.DB.prepare("SELECT count(*) AS n FROM events").first("n");
+
+beforeEach(async () => {
+  for (const table of ["events", "memberships", "groups", "users"]) {
+    await env.DB.prepare(`DELETE FROM ${table}`).run();
+  }
+  group = await createGroup(USER1);
+});
+
+test("終日、時刻あり、複数日、繰り返しの予定を作成して読める", async () => {
+  const changes = [
+    { title: "終日" },
+    {
+      title: "時刻あり",
+      memberId: group.myMemberId,
+      startTime: "10:00",
+      endTime: "11:30",
+      location: "駅前",
+      note: "持ち物\nタオル",
+    },
+    { title: "複数日", endDate: "2027-01-12" },
+    {
+      title: "繰り返し",
+      recurrence: "weekly",
+      recurrenceUntil: "2027-02-28",
+    },
+  ];
+
+  for (const change of changes) {
+    const created = await create(change);
+
+    expect(created).toEqual({
+      ...draft,
+      ...change,
+      id: expect.any(String),
+      version: 1,
+    });
+    const res = await read(created.id);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(created);
+  }
+  expect(await titles("2027-01-01", "2027-01-31")).toEqual(
+    changes.map((change) => change.title).sort(),
+  );
+});
+
+test("前後の空白を除き、繰り返さないときの終了日は保存しない", async () => {
+  const created = await create({
+    title: "　旅行 ",
+    location: " ",
+    note: "",
+    recurrenceUntil: "2027-03-01",
+  });
+
+  expect(created).toMatchObject({
+    title: "旅行",
+    location: null,
+    note: null,
+    recurrenceUntil: null,
+  });
+  expect(await (await read(created.id)).json()).toEqual(created);
+});
+
+test("期間の前に始まり、期間に入り込む予定も一覧に入る", async () => {
+  await create({
+    title: "前の月から",
+    startDate: "2027-01-30",
+    endDate: "2027-02-01",
+  });
+  await create({
+    title: "前日まで",
+    startDate: "2027-01-30",
+    endDate: "2027-01-31",
+  });
+  await create({
+    title: "最終日から",
+    startDate: "2027-02-28",
+    endDate: "2027-03-02",
+  });
+  // 最後の回は、終了日の1月30日に始まって2月1日まで続く。
+  await create({
+    title: "最後の回が入り込む",
+    startDate: "2027-01-16",
+    endDate: "2027-01-18",
+    recurrence: "weekly",
+    recurrenceUntil: "2027-01-30",
+  });
+  await create({
+    title: "終了日のない繰り返し",
+    startDate: "2020-05-05",
+    endDate: "2020-05-05",
+    recurrence: "yearly",
+  });
+
+  expect(await titles("2027-02-01", "2027-02-28")).toEqual(
+    [
+      "前の月から",
+      "最終日から",
+      "最後の回が入り込む",
+      "終了日のない繰り返し",
+    ].sort(),
+  );
+});
+
+test("終わった繰り返しと、期間より後の予定は入らない", async () => {
+  await create({
+    title: "終わった繰り返し",
+    startDate: "2027-01-01",
+    endDate: "2027-01-02",
+    recurrence: "daily",
+    recurrenceUntil: "2027-01-30",
+  });
+  await create({
+    title: "期間より後",
+    startDate: "2027-03-01",
+    endDate: "2027-03-01",
+  });
+  await create({
+    title: "後から始まる繰り返し",
+    startDate: "2027-03-01",
+    endDate: "2027-03-01",
+    recurrence: "daily",
+  });
+
+  expect(await titles("2027-02-01", "2027-02-28")).toEqual([]);
+});
+
+test("終了日が9999年の繰り返しも一覧に入る", async () => {
+  await create({
+    title: "ずっと",
+    startDate: "2027-01-01",
+    endDate: "2027-01-03",
+    recurrence: "monthly",
+    recurrenceUntil: "9999-12-31",
+  });
+
+  expect(await titles("2027-02-01", "2027-02-28")).toEqual(["ずっと"]);
+});
+
+test("更新するとversionが上がり、全部の項目が変わる", async () => {
+  const created = await create({ recurrence: "daily" });
+  const change = {
+    title: "変更後",
+    memberId: group.myMemberId,
+    startDate: "2027-03-01",
+    endDate: "2027-03-02",
+    startTime: "23:00",
+    endTime: "01:00",
+    location: "海",
+    note: "メモ",
+    recurrence: "none",
+    recurrenceUntil: null,
+  };
+
+  const res = await put(created, change);
+
+  expect(res.status).toBe(200);
+  const updated = await res.json<Event>();
+  expect(updated).toEqual({ ...change, id: created.id, version: 2 });
+  expect(await (await read(created.id)).json()).toEqual(updated);
+});
+
+test("古いversionの更新は409で、前の内容が残る", async () => {
+  const created = await create();
+  await put(created, { title: "先の変更" });
+
+  const res = await put(created, { title: "後の変更" });
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: { code: "version_conflict" } });
+  expect(await (await read(created.id)).json()).toMatchObject({
+    title: "先の変更",
+    version: 2,
+  });
+});
+
+test("同じversionで同時に更新すると、1つだけ成功し、もう1つは409になる", async () => {
+  const created = await create();
+
+  const responses = await Promise.all([
+    put(created, { title: "一人目" }),
+    put(created, { title: "二人目" }),
+  ]);
+
+  expect(responses.map((res) => res.status).sort()).toEqual([200, 409]);
+  const winner = responses.find((res) => res.status === 200);
+  expect(await (await read(created.id)).json()).toEqual(await winner?.json());
+});
+
+test("削除すると読めなくなり、もう一度消すと404になる", async () => {
+  const created = await create();
+  const remove = () =>
+    send(path(`/${created.id}`), { method: "DELETE", cookie: USER1 });
+
+  const res = await remove();
+
+  expect(res.status).toBe(204);
+  expect((await read(created.id)).status).toBe(404);
+  expect((await remove()).status).toBe(404);
+  const updated = await put(created, { title: "消えた後" });
+  expect(updated.status).toBe(404);
+  expect(await updated.json()).toEqual({ error: { code: "not_found" } });
+});
+
+test("ほかのグループの予定は、読めず、変えられず、消せない", async () => {
+  const created = await create();
+  const other = await createGroup(USER2);
+  const url = `/${created.id}`;
+
+  // 相手のグループの番号でも、自分のグループの番号でも届かない。
+  for (const target of [path(url), path(url, other.id)]) {
+    for (const res of [
+      await send(target, { cookie: USER2 }),
+      await send(target, {
+        method: "PUT",
+        cookie: USER2,
+        body: { ...created, title: "侵入" },
+      }),
+      await send(target, { method: "DELETE", cookie: USER2 }),
+    ]) {
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: { code: "not_found" } });
+    }
+  }
+  const listed = await send(path("?from=2027-01-01&to=2027-01-31", other.id), {
+    cookie: USER2,
+  });
+  expect(await listed.json()).toEqual({ events: [] });
+  expect(await (await read(created.id)).json()).toEqual(created);
+});
+
+test("ほかのグループのメンバーは指定できない", async () => {
+  const created = await create();
+  const other = await createGroup(USER2);
+  const refused = {
+    error: {
+      code: "validation_failed",
+      fields: [
+        { path: "memberId", message: "グループのメンバーを選んでください" },
+      ],
+    },
+  };
+
+  for (const memberId of [other.myMemberId, "no-such-member"]) {
+    for (const res of [
+      await post({ memberId }),
+      await put(created, { memberId }),
+    ]) {
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual(refused);
+    }
+  }
+  expect(await count()).toBe(1);
+  expect(await (await read(created.id)).json()).toEqual(created);
+});
+
+test("誤った項目をすべて返し、何も保存しない", async () => {
+  const res = await post({ title: " ", endDate: "2027-01-09" });
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({
+    error: {
+      code: "validation_failed",
+      fields: [
+        { path: "title", message: "予定名を入力してください" },
+        { path: "endDate", message: "終了日は開始日以降にしてください" },
+      ],
+    },
+  });
+  expect(await count()).toBe(0);
+});
+
+test("項目がなければ、項目ごとの理由を返す", async () => {
+  const res = await send(path(), { method: "POST", cookie: USER1, body: {} });
+
+  expect(res.status).toBe(400);
+  const { error } = await res.json<{
+    error: { fields: { path: string; message: string }[] };
+  }>();
+  expect(error.fields.map((field) => field.path).sort()).toEqual(
+    Object.keys(draft).sort(),
+  );
+  expect(error.fields).toContainEqual({
+    path: "title",
+    message: "予定名を入力してください",
+  });
+});
+
+test.each([
+  ["", ["from", "to"]],
+  ["?from=2027-01-01", ["to"]],
+  ["?from=2027-02-29&to=2027-03-01", ["from"]],
+  ["?from=2027-01-01&to=abc", ["to"]],
+  ["?from=abc&to=2027-01-01", ["from"]],
+  ["?from=2027-01-02&to=2027-01-01", ["to"]],
+  ["?from=2027-01-01&to=2027-04-11", ["to"]],
+])("期間が正しくなければ断る: %s", async (query, paths) => {
+  const res = await send(path(query), { cookie: USER1 });
+
+  expect(res.status).toBe(400);
+  const { error } = await res.json<{
+    error: { code: string; fields: { path: string }[] };
+  }>();
+  expect(error.code).toBe("validation_failed");
+  expect(error.fields.map((field) => field.path)).toEqual(paths);
+});
+
+test("期間は100日まで読める", async () => {
+  expect((await list("2027-01-01", "2027-04-10")).status).toBe(200);
+});
+
+test("DBの制約が、終了日が前の予定と、別グループのメンバーを断る", async () => {
+  const other = await createGroup(USER2);
+  const insert = (change: Record<string, string | null>) => {
+    const row: Record<string, string | null> = {
+      id: "e1",
+      group_id: group.id,
+      title: "a",
+      start_date: "2027-01-02",
+      end_date: "2027-01-02",
+      ...change,
+    };
+    const columns = Object.keys(row);
+    return env.DB.prepare(
+      `INSERT INTO events(${columns}) VALUES(${columns.map(() => "?")})`,
+    )
+      .bind(...Object.values(row))
+      .run();
+  };
+
+  const invalid: Record<string, string>[] = [
+    { end_date: "2027-01-01" },
+    { start_time: "10:00" },
+    { start_time: "10:00", end_time: "10:00" },
+    { recurrence: "hourly" },
+    { recurrence_until: "2027-01-01" },
+  ];
+  for (const change of invalid) {
+    await expect(insert(change)).rejects.toThrow("CHECK constraint failed");
+  }
+  await expect(insert({ member_id: other.myMemberId })).rejects.toThrow(
+    "FOREIGN KEY constraint failed",
+  );
+  await expect(insert({ group_id: "none" })).rejects.toThrow(
+    "FOREIGN KEY constraint failed",
+  );
+
+  await insert({ member_id: group.myMemberId });
+  expect(
+    await env.DB.prepare("SELECT recurrence, version FROM events").first(),
+  ).toEqual({ recurrence: "none", version: 1 });
+});
+
+test("DBで失敗しても、予定の内容はログに出さない", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const failing = new Proxy(env.DB, {
+    get: (db, key) => {
+      if (key !== "prepare") return Reflect.get(db, key).bind(db);
+      return (sql: string) =>
+        db.prepare(
+          sql.includes("INSERT INTO events") ? "SELECT * FROM missing" : sql,
+        );
+    },
+  });
+
+  const res = await send(path(), {
+    method: "POST",
+    cookie: USER1,
+    body: { ...draft, title: "内緒の予定" },
+    db: failing,
+  });
+
+  expect(res.status).toBe(500);
+  expect(log.mock.calls.flat().join(" ")).not.toContain("内緒の予定");
+  log.mockRestore();
+});

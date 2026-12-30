@@ -1,5 +1,6 @@
 import { createApp } from "./app";
 import { createD1UserRepository } from "./modules/auth/infrastructure/d1-user-repository";
+import { createD1EventRepository } from "./modules/events/infrastructure/d1-event-repository";
 import { createD1GroupRepository } from "./modules/groups/infrastructure/d1-group-repository";
 import { createD1InvitationRepository } from "./modules/groups/infrastructure/d1-invitation-repository";
 import { invitationTokens } from "./modules/groups/infrastructure/invitation-token";
@@ -29,6 +30,7 @@ export default {
         ids: randomIdGenerator,
       }),
       invitationTokens,
+      events: createD1EventRepository(env.DB, { ids: randomIdGenerator }),
       clock: systemClock,
       localLoginEnabled: env.LOCAL_LOGIN === "enabled",
     });
