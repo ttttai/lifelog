@@ -1,28 +1,21 @@
 import type { YearMonth } from "@lifelog/contract";
-import { act, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { expect, test } from "vitest";
 import { sampleGroup } from "../../test-api";
 import { CalendarScreen } from "./calendar-screen";
 
-const Screen = ({ month }: { month?: YearMonth }) => (
+const Screen = ({ month = "2026-12" }: { month?: YearMonth }) => (
   <CalendarScreen
     month={month}
+    today="2026-12-29"
+    items={[]}
+    events={0}
     group={sampleGroup}
     onMonthChange={() => {}}
     onMemberChange={() => {}}
     onViewChange={() => {}}
   />
 );
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  // 日本時間の2026-12-29 12:00。
-  vi.setSystemTime(new Date("2026-12-29T03:00:00Z"));
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 const heading = () => screen.getByRole("heading", { level: 1 });
 const days = () => [...document.querySelectorAll("time")];
@@ -56,12 +49,6 @@ test("2026年2月も42日分を表示する", () => {
   expect(days()).toHaveLength(42);
   expect(days()[0]).toHaveAttribute("datetime", "2026-02-01");
   expect(days()[41]).toHaveAttribute("datetime", "2026-03-14");
-});
-
-test("monthがなければ当月を表示する", () => {
-  render(<Screen />);
-
-  expect(heading()).toHaveTextContent("2026年12月");
 });
 
 test("祝日と日曜は赤、土曜は青、祝日の土曜は赤になる", () => {
@@ -103,45 +90,4 @@ test("今日の日付にだけ印が付く", () => {
   expect(marked()).toEqual(["2026-12-29"]);
   expect(day("2026-12-29")).toHaveClass("bg-ink", "text-white");
   expect(day("2026-12-28")).not.toHaveClass("bg-ink");
-});
-
-test.each([
-  ["タブの表示", () => document.dispatchEvent(new Event("visibilitychange"))],
-  ["ウィンドウの選択", () => window.dispatchEvent(new Event("focus"))],
-])("画面に戻ったとき、日付が変わっていれば印が移る: %s", (_, comeBack) => {
-  render(<Screen />);
-
-  // タイマーは進めずに、時計だけを進める。端末が眠っていた状態にあたる。
-  vi.setSystemTime(new Date("2026-12-30T03:00:00Z"));
-  expect(marked()).toEqual(["2026-12-29"]);
-  act(() => {
-    comeBack();
-  });
-
-  expect(marked()).toEqual(["2026-12-30"]);
-});
-
-test("開いたまま日本時間の0時を過ぎると、印と当月が移る", () => {
-  vi.setSystemTime(new Date("2026-12-31T14:59:00Z"));
-  render(<Screen />);
-  expect(marked()).toEqual(["2026-12-31"]);
-
-  act(() => {
-    vi.advanceTimersByTime(60_000);
-  });
-  expect(marked()).toEqual(["2027-01-01"]);
-  expect(heading()).toHaveTextContent("2027年1月");
-
-  // 次の日の0時にも移る。
-  act(() => {
-    vi.advanceTimersByTime(24 * 60 * 60 * 1000);
-  });
-  expect(marked()).toEqual(["2027-01-02"]);
-});
-
-test("画面を閉じると、タイマーを残さない", () => {
-  const view = render(<Screen />);
-  view.unmount();
-
-  expect(vi.getTimerCount()).toBe(0);
 });

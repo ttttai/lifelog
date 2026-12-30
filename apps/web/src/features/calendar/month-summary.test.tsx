@@ -10,6 +10,12 @@ test("予定の件数と、未完了のTodoの件数を出す", () => {
   expect(text()).toBe("予定13件未完了のTodo8件");
 });
 
+test("予定を読み終わるまでは、件数を0件と言わない", () => {
+  render(<MonthSummary view="schedule" openTodos={8} />);
+
+  expect(text()).toBe("予定–件未完了のTodo8件");
+});
+
 test.each([
   [240_150, 520_000, "＋￥279,850"],
   [3000, 2000, "−￥1,000"],

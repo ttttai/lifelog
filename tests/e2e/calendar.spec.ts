@@ -1,4 +1,10 @@
-import { type CDPSession, expect, type Page, test } from "@playwright/test";
+import {
+  type CDPSession,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "@playwright/test";
 import { homeHeading } from "./home";
 import { headingLayout, layout } from "./layout";
 import { ensureGroup, logIn } from "./login";
@@ -288,5 +294,258 @@ test.describe("月の移動", () => {
     await drag([start], { x: -120, y: 0 });
     // 拡大中の操作で進んでいたら、2027年2月になる。
     await expect(homeHeading(page)).toHaveText("2027年1月");
+  });
+});
+
+test.describe("予定", () => {
+  // 同じDBを使うほかのテストの月に出ないように、幅ごとに別の年を使う。
+  const years: Record<string, number> = {
+    mobile: 2041,
+    desktop: 2042,
+    webkit: 2043,
+  };
+  const inYear = (monthAndDay: string) => {
+    const year = years[test.info().project.name];
+    if (!year) throw new Error("このプロジェクトで使う年がありません");
+    return `${year}-${monthAndDay}`;
+  };
+
+  // 作った予定を消す関数を返す。
+  async function createEvents(
+    page: Page,
+    drafts: {
+      title: string;
+      startDate: string;
+      endDate?: string;
+      mine?: boolean;
+    }[],
+  ) {
+    const { group } = await (await page.request.get("/api/me")).json();
+    const path = `/api/groups/${group.id}/events`;
+    const ids: string[] = [];
+    for (const { title, startDate, endDate = startDate, mine } of drafts) {
+      const response = await page.request.post(path, {
+        data: {
+          title,
+          startDate,
+          endDate,
+          memberId: mine ? group.myMemberId : null,
+          startTime: null,
+          endTime: null,
+          location: null,
+          note: null,
+          recurrence: "none",
+          recurrenceUntil: null,
+        },
+      });
+      expect(response.status()).toBe(201);
+      ids.push((await response.json()).id);
+    }
+    return async () => {
+      for (const id of ids) await page.request.delete(`${path}/${id}`);
+    };
+  }
+
+  const bars = (page: Page) => page.getByTestId("calendar-bar");
+  const summary = (page: Page) => page.getByTestId("month-summary");
+  const wholeLayout = async (page: Page) => ({
+    ...(await layout(page)),
+    ...(await headingLayout(page)),
+    scroll: await page.evaluate(() => {
+      const { scrollWidth, scrollHeight } = document.documentElement;
+      return { scrollWidth, scrollHeight };
+    }),
+  });
+
+  test("1日に10件と100文字の予定名があっても、何も動かない", async ({
+    page,
+  }) => {
+    const month = inYear("05");
+    await openCalendar(page, "2026-12-29T03:00:00Z", `/?month=${month}`);
+    const before: unknown[] = [];
+    // 横向きのスマホでは、段が1つも入らない。
+    const sizes = [
+      ...SIZES.map((size) => ({ ...size, noLanes: false })),
+      { width: 667, height: 375, noLanes: true },
+      { width: 812, height: 375, noLanes: true },
+      { width: 932, height: 430, noLanes: true },
+    ];
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await expect(summary(page)).toContainText("予定0件");
+      before.push(await wholeLayout(page));
+    }
+
+    const removeEvents = await createEvents(page, [
+      ...Array.from({ length: 10 }, (_, i) => ({
+        title: `${i}${"長".repeat(99)}`,
+        startDate: `${month}-15`,
+        mine: i % 2 === 0,
+      })),
+      { title: "W".repeat(100), startDate: `${month}-20` },
+    ]);
+    await page.reload();
+    await expect(summary(page)).toContainText("予定11件");
+
+    const boxOf = async (locator: Locator) => {
+      const box = await locator.boundingBox();
+      if (!box) throw new Error("表示されていません");
+      const { x, y, width, height } = box;
+      return { left: x, right: x + width, top: y, bottom: y + height };
+    };
+    const more = page.getByTestId("calendar-more");
+    for (const [index, { noLanes, ...size }] of sizes.entries()) {
+      await page.setViewportSize(size);
+      // 15日の省略した件数と、段がないときだけ出る20日の件数。
+      await expect(more).toHaveCount(noLanes ? 2 : 1);
+      expect(await wholeLayout(page)).toEqual(before[index]);
+
+      // 帯も件数も、その日のマスからはみ出さない。
+      const shown = { 15: 0, 20: 0 };
+      for (const day of [15, 20] as const) {
+        const date = page.locator(`time[datetime="${month}-${day}"]`);
+        const cell = await boxOf(page.getByRole("cell").filter({ has: date }));
+        for (const item of await bars(page).or(more).all()) {
+          const box = await boxOf(item);
+          const center = {
+            x: (box.left + box.right) / 2,
+            y: (box.top + box.bottom) / 2,
+          };
+          if (
+            center.x < cell.left ||
+            center.x > cell.right ||
+            center.y < cell.top ||
+            center.y > cell.bottom
+          ) {
+            continue;
+          }
+          expect(box.left).toBeGreaterThanOrEqual(cell.left - 1);
+          expect(box.right).toBeLessThanOrEqual(cell.right + 1);
+          expect(box.top).toBeGreaterThanOrEqual(cell.top);
+          expect(box.bottom).toBeLessThanOrEqual(cell.bottom + 1);
+          const text = (await item.textContent()) ?? "";
+          if (!text.startsWith("+")) {
+            shown[day] += 1;
+            continue;
+          }
+          shown[day] += Number(text);
+          // 件数は切れず、日付にも重ならない。
+          expect(
+            await item.evaluate((e) => e.scrollWidth - e.clientWidth),
+          ).toBe(0);
+          const number = await boxOf(date);
+          expect(box.left >= number.right || box.top >= number.bottom - 1).toBe(
+            true,
+          );
+        }
+      }
+      expect(shown).toEqual({ 15: 10, 20: 1 });
+      if (noLanes) {
+        await expect(bars(page)).toHaveCount(0);
+        await expect(more).toHaveText(["+10", "+1"]);
+      }
+    }
+    await removeEvents();
+  });
+
+  test("月と週をまたぐ予定が続いて出て、下のマスを押せる", async ({ page }) => {
+    // 10月の最後の週の途中から、11月の2週目まで。
+    const [october, november] = [inYear("10"), inYear("11")];
+    await openCalendar(page, "2026-12-29T03:00:00Z");
+    const removeEvents = await createEvents(page, [
+      {
+        title: "長い旅行",
+        startDate: `${october}-20`,
+        endDate: `${november}-12`,
+      },
+    ]);
+    const days = (from: string, to: string) =>
+      page.locator("time").evaluateAll(
+        (times, [from, to]) =>
+          times
+            .filter((time) => {
+              const date = time.getAttribute("datetime") ?? "";
+              return date >= from && date <= to;
+            })
+            .map((time) => {
+              const cell = time.closest("td")?.getBoundingClientRect();
+              return { left: cell?.left ?? 0, right: cell?.right ?? 0 };
+            }),
+        [from, to] as const,
+      );
+
+    for (const month of [october, november]) {
+      await page.goto(`/?month=${month}`);
+      await expect(summary(page)).toContainText("予定1件");
+      // 出ている帯の幅の合計は、予定がかかるマスの幅の合計とほぼ同じになる。
+      const widths = await bars(page).evaluateAll((elements) =>
+        elements.map((element) => element.getBoundingClientRect().width),
+      );
+      // 11月1日が日曜の年は、11月の表では2週にかかる。
+      expect(widths.length).toBeGreaterThanOrEqual(2);
+      const cells = await days(`${october}-20`, `${november}-12`);
+      const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+      const covered = sum(cells.map(({ left, right }) => right - left));
+      expect(Math.abs(sum(widths) - covered)).toBeLessThan(10);
+
+      // 帯の上を押しても、下のマスに届く。
+      const tag = await bars(page)
+        .first()
+        .evaluate((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return document
+            .elementFromPoint(x + width / 2, y + height / 2)
+            ?.closest("td")?.tagName;
+        });
+      expect(tag).toBe("TD");
+    }
+    await removeEvents();
+  });
+
+  test("読み込み中も失敗しても、カレンダーは動かない", async ({ page }) => {
+    // 再試行が終わるのを2回待つ。
+    test.slow();
+    await openCalendar(page, "2026-12-29T03:00:00Z", `/?month=${inYear("08")}`);
+    await expect(summary(page)).toContainText("予定0件");
+    const todos = summary(page).getByText("未完了のTodo");
+    const wholeWithTodos = async () => ({
+      ...(await wholeLayout(page)),
+      todos: await todos.boundingBox(),
+    });
+    const first = await wholeWithTodos();
+
+    // 失敗は、再試行がすべて終わってから伝わる。
+    let offline = true;
+    await page.route("**/api/groups/*/events?*", (route) =>
+      offline ? route.abort() : route.continue(),
+    );
+    await page.reload();
+    await expect(summary(page)).toContainText("予定–件");
+    expect(await wholeWithTodos()).toEqual(first);
+    await expect(page.getByRole("alert")).toHaveText(
+      "サーバーにつながりません",
+      { timeout: 20_000 },
+    );
+    expect(await wholeWithTodos()).toEqual(first);
+
+    // 試し直している間、知らせは文だけが変わり、大きさは変わらない。
+    const retry = page.getByRole("button", { name: "もう一度試す" });
+    const notice = page.getByRole("alert").locator("xpath=..");
+    const noticeBox = await notice.boundingBox();
+    await retry.click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "もう一度読み込んでいます",
+    );
+    expect(await notice.boundingBox()).toEqual(noticeBox);
+    await expect(page.getByRole("alert")).toHaveText(
+      "サーバーにつながりません",
+      { timeout: 20_000 },
+    );
+
+    offline = false;
+    await retry.click();
+    await expect(page.getByRole("alert")).toBeHidden();
+    await expect(summary(page)).toContainText("予定0件");
+    expect(await wholeWithTodos()).toEqual(first);
   });
 });
