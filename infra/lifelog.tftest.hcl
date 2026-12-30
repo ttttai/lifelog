@@ -21,9 +21,18 @@ override_resource {
   values          = { id = "policy-id" }
 }
 
+override_resource {
+  target = cloudflare_zero_trust_organization.this
+}
+
+override_data {
+  target          = data.cloudflare_zero_trust_organization.this
+  override_during = plan
+  values          = { auth_domain = "test-team.cloudflareaccess.com" }
+}
+
 variables {
   account_id = "test-account"
-  team_name  = "test-team"
 }
 
 run "data" {
@@ -119,13 +128,7 @@ run "access" {
   }
 
   assert {
-    condition     = nonsensitive(cloudflare_zero_trust_organization.this.auth_domain) == "test-team.cloudflareaccess.com"
-    error_message = "組織のドメインが、チーム名と合っていません。"
+    condition     = nonsensitive(output.access_team_name) == "test-team"
+    error_message = "チーム名を、組織のドメインから取り出せていません。"
   }
-}
-
-run "rejects_team_name_with_domain" {
-  command = plan
-  variables { team_name = "test-team.cloudflareaccess.com" }
-  expect_failures = [var.team_name]
 }

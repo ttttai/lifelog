@@ -144,7 +144,7 @@ Terraformは、作ったものの一覧を状態ファイルに記録します�
 | Macの中のファイル | 準備が要らない | Macが壊れると失う。暗号化や同時の適用への備えを自分で用意する |
 | Gitのリポジトリ | - | 公開リポジトリなので使えない |
 
-バケット「lifelog-tfstate」は、公開の設定をせず、専用のキーでだけ読み書きします。状態ファイルを失っても、CloudflareにあるD1やAccessは消えません。どのリソースも[取り込み（import）](https://developer.hashicorp.com/terraform/language/import)ができるので、状態を作り直せます。
+バケット「lifelog-tfstate」は、公開の設定をせず、Terraform用のトークンで読み書きします。状態ファイルを失っても、CloudflareにあるD1やAccessは消えません。どのリソースも[取り込み（import）](https://developer.hashicorp.com/terraform/language/import)ができるので、状態を作り直せます。
 
 ### 適用する場所
 
@@ -164,7 +164,7 @@ Terraformの `sensitive` だけでは、ログから値を隠しきれません�
 
 ### 値の置き場所
 
-Terraformを動かすためのトークン、アカウントID、チーム名は、MacのKeychainに入れます。`scripts/terraform.sh` が読み出し、環境変数でTerraformに渡します。作業フォルダにはファイルを作らないので、誤ってコミットすることがありません。
+MacのKeychainに入れるのは、Terraform用のAPIトークンだけです。アカウントIDはCloudflareから読み取り、状態ファイルを置くR2のキーは[トークンから求めます](https://developers.cloudflare.com/r2/api/tokens/#get-s3-api-credentials-from-an-api-token)。`scripts/terraform.sh` が読み出し、環境変数でTerraformに渡します。作業フォルダにはファイルを作らないので、誤ってコミットすることがありません。
 
 許可するメールアドレスと、GoogleのクライアントIDとシークレットは、Terraformに渡しません。Terraformは仮の値で箱だけを作り、利用者がCloudflareの管理画面で値を入れます。Terraformはこの2か所の変更を無視するので、適用しても仮の値には戻りません。その代わり、手で変えたことは差分に出ません。
 
@@ -332,9 +332,7 @@ Workers Buildsで行うこと:
 | 名前 | 置き場所 | 内容 |
 | --- | --- | --- |
 | Terraform用のAPIトークン | MacのKeychain | 権限は「D1: Edit」「Workers R2 Storage: Edit」「Access: Apps and Policies: Edit」「Access: Organizations, Identity Providers, and Groups: Edit」「Workers Scripts: Edit」。期限は90日。切れたら、次に使うときに作り直す |
-| 状態ファイル用のR2のキー | MacのKeychain | 「lifelog-tfstate」だけの「Object Read & Write」 |
 | 書き出し用のトークン | Worker「lifelog-backup」のシークレット | 権限はD1だけ |
-| アカウントID、チーム名 | MacのKeychain | Terraformに渡す |
 | 許可するメールアドレス、GoogleのクライアントIDとシークレット | CloudflareのAccess | 管理画面で入れる |
 
 Terraform用のトークンはログインの許可を変えられるので、公開用のトークンと分けます。
@@ -397,9 +395,9 @@ GitHub Actionsの定期実行は使いません。書き出し用のトークン
 1. 今あるCloudflareのアカウントで、2段階認証が有効かを確かめる。
 2. `workers.dev` のサブドメインを決める。URLに入るので、氏名やメールアドレスとわかる名前は避ける。
 3. Zero Trustの無料プランに登録し、チーム名を決める。支払い方法の入力が要る。
-4. R2に登録し、状態ファイル用のバケット「lifelog-tfstate」と、そのキーを作る。
+4. R2に登録し、状態ファイル用のバケット「lifelog-tfstate」を作る。
 5. Terraform用と公開用のトークンを作る。
-6. Terraformに渡す値を、MacのKeychainに入れる。
+6. Terraform用のトークンを、MacのKeychainに入れる。
 
 **手順どおりにコマンドを動かすもの**
 

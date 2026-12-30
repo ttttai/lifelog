@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   mkdtempSync,
@@ -14,12 +15,11 @@ import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("./terraform.sh", import.meta.url));
 
-const keychain = {
-  "api-token": "secret-api-token",
-  "state-key-id": "secret-key-id",
-  "state-key-secret": "secret-key-secret",
-  "account-id": "test-account",
-  "team-name": "test-team",
+const token = "secret-api-token";
+const digest = createHash("sha256").update(token).digest("hex");
+const replies = {
+  "/user/tokens/verify": { result: { id: "test-token-id", status: "active" } },
+  "/accounts": { result: [{ id: "test-account" }] },
 };
 
 let bin;
@@ -37,17 +37,30 @@ function fake(name, body) {
   chmodSync(join(bin, name), 0o755);
 }
 
-/** 偽のsecurity、git、terraformを使って動かす。本物のKeychainとCloudflareには触れない。 */
+/** 偽のsecurity、curl、git、terraformを使って動かす。本物のKeychainとCloudflareには触れない。 */
 function run(
   args,
-  { values = keychain, env = {}, dirty = "", head = "a", main = "a" } = {},
+  {
+    stored = token,
+    api = replies,
+    env = {},
+    dirty = "",
+    head = "a",
+    main = "a",
+  } = {},
 ) {
-  const cases = Object.entries(values)
-    .map(([name, value]) => `${name}) echo '${value}' ;;`)
-    .join("\n");
   fake(
     "security",
-    `[ "$1 $2 $3 $4" = "find-generic-password -s lifelog-terraform -a" ] || exit 2\ncase "$5" in\n${cases}\n*) exit 44 ;;\nesac`,
+    `[ "$*" = "find-generic-password -s lifelog-terraform -a api-token -w" ] || exit 2\n[ -n '${stored}' ] || exit 44\necho '${stored}'`,
+  );
+  const cases = Object.entries(api)
+    .map(
+      ([path, body]) => `*/client/v4${path}) echo '${JSON.stringify(body)}' ;;`,
+    )
+    .join("\n");
+  fake(
+    "curl",
+    `echo "$*" >> '${bin}/curl-args'\ngrep -q 'Bearer ${token}' || exit 2\ncase "$*" in\n${cases}\n*) exit 22 ;;\nesac`,
   );
   fake(
     "git",
@@ -70,37 +83,58 @@ function run(
     output: result.stdout + result.stderr,
     args: read("args"),
     env: read("env"),
+    curlArgs: read("curl-args"),
   };
 }
 
-test("Keychainの値を環境変数で渡し、画面には出さない", () => {
+test("1つのトークンから要る値を求めて渡し、画面やコマンドの引数には出さない", () => {
   const result = run(["plan"]);
   assert.equal(result.status, 0, result.output);
   assert.match(result.args, /^-chdir=\S*infra plan$/m);
   for (const line of [
-    "CLOUDFLARE_API_TOKEN=secret-api-token",
-    "AWS_ACCESS_KEY_ID=secret-key-id",
-    "AWS_SECRET_ACCESS_KEY=secret-key-secret",
-    "AWS_ENDPOINT_URL_S3=https://test-account.r2.cloudflarestorage.com",
+    `CLOUDFLARE_API_TOKEN=${token}`,
     "TF_VAR_account_id=test-account",
-    "TF_VAR_team_name=test-team",
+    "AWS_ENDPOINT_URL_S3=https://test-account.r2.cloudflarestorage.com",
+    "AWS_ACCESS_KEY_ID=test-token-id",
+    `AWS_SECRET_ACCESS_KEY=${digest}`,
   ]) {
     assert.ok(result.env.split("\n").includes(line), line.split("=")[0]);
   }
-  for (const value of Object.values(keychain)) {
+  for (const value of [token, digest]) {
     assert.ok(!result.output.includes(value));
+    assert.ok(!result.curlArgs.includes(value));
   }
 });
 
-test("足りない値は名前だけを出し、terraformを動かさない", () => {
-  const { "api-token": _, "team-name": __, ...values } = keychain;
-  const result = run(["plan"], { values });
-  assert.equal(result.status, 1);
-  assert.match(result.output, /api-token/);
-  assert.match(result.output, /team-name/);
-  assert.doesNotMatch(result.output, /secret-/);
-  assert.equal(result.args, undefined);
-});
+for (const [name, options, message] of [
+  ["Keychainにない", { stored: "" }, /api-tokenがありません/],
+  [
+    "期限が切れている",
+    {
+      api: {
+        ...replies,
+        "/user/tokens/verify": { result: { id: "x", status: "expired" } },
+      },
+    },
+    /トークンを確かめられません/,
+  ],
+  ["Cloudflareにつながらない", { api: {} }, /トークンを確かめられません/],
+  [
+    "アカウントが2つ見える",
+    {
+      api: { ...replies, "/accounts": { result: [{ id: "a" }, { id: "b" }] } },
+    },
+    /アカウントを1つに決められません/,
+  ],
+]) {
+  test(`トークンが使えなければ、terraformを動かさない: ${name}`, () => {
+    const result = run(["plan"], options);
+    assert.equal(result.status, 1);
+    assert.match(result.output, message);
+    assert.ok(!result.output.includes(token));
+    assert.equal(result.args, undefined);
+  });
+}
 
 test("手で入れた値を、適用のたびに仮の値へ戻さない", () => {
   const access = readFileSync(
@@ -117,15 +151,6 @@ test("手で入れた値を、適用のたびに仮の値へ戻さない", () =>
       new RegExp(`ignore_changes = \\[${attribute}\\]`),
     );
   }
-});
-
-test("空の値も、足りないものとして扱う", () => {
-  const result = run(["plan"], {
-    values: { ...keychain, "team-name": "" },
-  });
-  assert.equal(result.status, 1);
-  assert.match(result.output, /team-name/);
-  assert.equal(result.args, undefined);
 });
 
 for (const args of [[], ["destroy"], ["state", "pull"], ["show"]]) {

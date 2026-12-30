@@ -33,17 +33,11 @@ LifeLogをCloudflareに公開し、動かし続けるための手順です。仕
 
 ### 2. トークン
 
-作った値は一度しか表示されません。表示されている間に、[4. MacのKeychain](#4-macのkeychain)の手順で登録します。
-
-**状態ファイル用のR2のキー**
-
-1. **R2 object storage** の **Account Details** で、**API Tokens** の横の **Manage** を押します。
-2. **Create User API token** を押し、権限を **Object Read & Write**、対象のバケットを `lifelog-tfstate` だけにして作ります。
-3. **Access Key ID** と **Secret Access Key** を使います。
+作った値は一度しか表示されません。表示されている間に登録します。
 
 **Terraform用のトークン**
 
-**My Profile > API Tokens > Create Token > Create Custom Token** で作ります。対象は自分のアカウントだけ、期限は90日にします。
+[API tokens](https://dash.cloudflare.com/?to=/:account/settings/profile/api-tokens) の **Create token > Start from scratch > Start with an Account policy** で作ります。対象は自分のアカウントだけ、期限は90日にします。
 
 | 種類 | 権限 |
 | --- | --- |
@@ -53,9 +47,17 @@ LifeLogをCloudflareに公開し、動かし続けるための手順です。仕
 | Account | Access: Apps and Policies: Edit |
 | Account | Access: Organizations, Identity Providers, and Groups: Edit |
 
+値は、次のコマンドでMacのKeychainに登録します。動かした後に聞かれたら貼り付けます。コマンドには値を書きません。
+
+```sh
+security add-generic-password -U -s lifelog-terraform -a api-token -w
+```
+
+登録するのはこの1つだけです。`scripts/terraform.sh` が、アカウントIDをCloudflareから読み取り、状態ファイルを置くR2のキーを[トークンから求めます](https://developers.cloudflare.com/r2/api/tokens/#get-s3-api-credentials-from-an-api-token)。
+
 **公開用のトークン**
 
-同じ画面で、もう1つ作ります。対象は自分のアカウントだけ、期限は1年にします。使うのは[7. Workers Builds](#7-workers-builds)のときです。
+同じ画面で、もう1つ作ります。対象は自分のアカウントだけ、期限は1年にします。使うのは[6. Workers Builds](#6-workers-builds)のときです。
 
 | 種類 | 権限 |
 | --- | --- |
@@ -75,23 +77,7 @@ Terraform 1.11以上を入れます。
 brew install hashicorp/tap/terraform
 ```
 
-### 4. MacのKeychain
-
-次のコマンドを、名前を変えて5回動かします。値は、動かした後に聞かれたら貼り付けます。コマンドには値を書きません。`-w` は最後に置きます。
-
-```sh
-security add-generic-password -U -s lifelog-terraform -a <名前> -w
-```
-
-| 名前 | 値 |
-| --- | --- |
-| `api-token` | Terraform用のトークン |
-| `state-key-id` | R2のAccess Key ID |
-| `state-key-secret` | R2のSecret Access Key |
-| `account-id` | CloudflareのアカウントID。**Workers & Pages** の画面にある |
-| `team-name` | Zero Trustのチーム名。`.cloudflareaccess.com` は付けない |
-
-### 5. 最初の適用
+### 4. 最初の適用
 
 `main` の最新のコミットで行います。
 
@@ -102,33 +88,27 @@ security add-generic-password -U -s lifelog-terraform -a <名前> -w
    scripts/terraform.sh init
    ```
 
-2. Zero Trustの組織は登録したときに作られているので、取り込みます。
-
-   ```sh
-   scripts/terraform.sh import cloudflare_zero_trust_organization.this "$(security find-generic-password -s lifelog-terraform -a account-id -w)"
-   ```
-
-3. 差分を見ます。
+2. 差分を見ます。
 
    ```sh
    scripts/terraform.sh plan
    ```
 
-   足すものが8つ（D1、R2のバケット、90日で消す決まり、Workerの入れ物2つ、ログイン方法、ポリシー、アプリ）、変わるものが1つ（組織のセッションの長さ）、消すものが0であることを確かめます。違うときは、適用せずに原因を調べます。
+   取り込むものが1つ（Zero Trustに登録したときに作られた組織）、足すものが8つ（D1、R2のバケット、90日で消す決まり、Workerの入れ物2つ、ログイン方法、ポリシー、アプリ）、変わるものが1つ（組織のセッションの長さ）、消すものが0であることを確かめます。違うときは、適用せずに原因を調べます。
 
-4. 適用します。もう一度差分が出るので、3と同じことを確かめて `yes` と入れます。
+3. 適用します。もう一度差分が出るので、2と同じことを確かめて `yes` と入れます。
 
    ```sh
    scripts/terraform.sh apply
    ```
 
-5. D1の `database_id` を調べます。これだけでは読み書きできない値なので、リポジトリに書けます。
+4. D1の `database_id` を調べます。これだけでは読み書きできない値なので、リポジトリに書けます。
 
    ```sh
    scripts/terraform.sh output -raw database_id
    ```
 
-### 6. ログインの値
+### 5. ログインの値
 
 Terraformが作るのは箱だけなので、値は管理画面で入れます。入れるまでは、だれもログインできません。
 
@@ -149,7 +129,7 @@ Terraformが作るのは箱だけなので、値は管理画面で入れます�
 
 最後に `scripts/terraform.sh plan` を動かし、差分がないことを確かめます。
 
-### 7. Workers Builds
+### 6. Workers Builds
 
 **Workers & Pages > lifelog > Settings > Builds > Connect** で、GitHubとつなぎます。
 
@@ -168,13 +148,13 @@ Terraformが作るのは箱だけなので、値は管理画面で入れます�
 4. **Build variables and secrets** に `APP_URL` を足し、アプリのURLを、末尾の `/` なしで入れます。種類はSecretにします。
 5. つないだときにビルドが動いても、`database_id` が仮の値の間は「設定を確かめる」で止まり、公開されません。
 
-### 8. 最初の公開
+### 7. 最初の公開
 
-`apps/api/wrangler.jsonc` の `database_id` を、5で調べた値に差し替えるPRをマージします。`apps/backup/wrangler.jsonc` の `DATABASE_ID` も同じ値にします。CIが成功すると、最初の公開が始まります。
+`apps/api/wrangler.jsonc` の `database_id` を、4で調べた値に差し替えるPRをマージします。`apps/backup/wrangler.jsonc` の `DATABASE_ID` も同じ値にします。CIが成功すると、最初の公開が始まります。
 
 公開が終わったら、ログインしていないブラウザでアプリのURLを開き、Googleでのログインに進むことを確かめます。画面が開いてしまったら、すぐに[ログインしなくても開けるとき](#ログインしなくても開けるとき)を行います。
 
-### 9. APIの設定
+### 8. APIの設定
 
 ここまでは、許可したアカウントで開いても、APIがすべてのリクエストを断ります。次の2つを登録すると使えるようになります。
 
@@ -187,7 +167,7 @@ Terraformが作るのは箱だけなので、値は管理画面で入れます�
 2. チーム名とAUDを、画面に出さずに登録します。
 
    ```sh
-   security find-generic-password -s lifelog-terraform -a team-name -w | pnpm --filter @lifelog/api exec wrangler secret put ACCESS_TEAM_NAME
+   scripts/terraform.sh output -raw access_team_name | pnpm --filter @lifelog/api exec wrangler secret put ACCESS_TEAM_NAME
    ```
 
    ```sh
@@ -196,12 +176,12 @@ Terraformが作るのは箱だけなので、値は管理画面で入れます�
 
 3. `scripts/terraform.sh plan` をもう一度動かし、差分がないことを確かめます。
 
-### 10. バックアップ
+### 9. バックアップ
 
 アプリが動いてから行います。毎週日曜の午前4時に、D1の内容をR2の `lifelog-backup` にコピーします。90日たったコピーは消えます。
 
 1. **My Profile > API Tokens** で、書き出し用のトークンを作ります。権限は **Account > D1: Edit** だけ、対象は自分のアカウントだけにします。書き出しにもEditの権限が要ります。
-2. **Workers & Pages > lifelog-backup > Settings > Builds > Connect** で、GitHubとつなぎます。違うのは次の値だけで、ほかは[7. Workers Builds](#7-workers-builds)と同じです。`APP_URL` は要りません。
+2. **Workers & Pages > lifelog-backup > Settings > Builds > Connect** で、GitHubとつなぎます。違うのは次の値だけで、ほかは[6. Workers Builds](#6-workers-builds)と同じです。`APP_URL` は要りません。
 
    | 項目 | 値 |
    | --- | --- |
@@ -217,7 +197,7 @@ Terraformが作るのは箱だけなので、値は管理画面で入れます�
    ```
 
    ```sh
-   security find-generic-password -s lifelog-terraform -a account-id -w | pnpm --filter @lifelog/backup exec wrangler secret put ACCOUNT_ID
+   scripts/terraform.sh output -raw account_id | pnpm --filter @lifelog/backup exec wrangler secret put ACCOUNT_ID
    ```
 
 5. 日曜を待たずに1回動かします。
@@ -273,7 +253,7 @@ scripts/terraform.sh apply
 
 消すもの（destroy）や作り直すもの（replace）が出たら、適用せずに原因を調べます。
 
-ログイン方法「Google」かポリシー「LifeLogを使う人」が変わる差分を適用した後は、[6. ログインの値](#6-ログインの値)が残っているかを管理画面で確かめます。
+ログイン方法「Google」かポリシー「LifeLogを使う人」が変わる差分を適用した後は、[5. ログインの値](#5-ログインの値)が残っているかを管理画面で確かめます。
 
 トークンの期限が切れていたら、[2. トークン](#2-トークン)のとおりに作り直し、Keychainの `api-token` を登録し直します。
 
@@ -364,11 +344,10 @@ scripts/terraform.sh apply
 
 Cloudflareにあるものは消えません。空の状態から取り込み直します。取り込む前に `apply` を動かすと、同じものをもう1つ作ろうとします。
 
-`scripts/terraform.sh import <名前> <ID>` を、次の順に動かします。IDは管理画面のURLや詳細の画面にあります。
+`scripts/terraform.sh import <名前> <ID>` を、次の順に動かします。Zero Trustの組織は、適用するときに自動で取り込まれます。IDは管理画面のURLや詳細の画面にあります。
 
 | 名前 | ID |
 | --- | --- |
-| `cloudflare_zero_trust_organization.this` | `<アカウントID>` |
 | `cloudflare_d1_database.lifelog` | `<アカウントID>/<database_id>` |
 | `cloudflare_r2_bucket.backup` | `<アカウントID>/lifelog-backup/default` |
 | `cloudflare_worker.lifelog`、`cloudflare_worker.backup` | `<アカウントID>/<WorkerのID>` |

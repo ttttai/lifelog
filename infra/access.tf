@@ -3,15 +3,25 @@ locals {
   session_duration = "720h"
 }
 
-# Zero Trustに登録したときに作られるので、最初に取り込む（docs/deploy.md）。
+# Zero Trustに登録したときに作られるので、作らずに取り込む。
+import {
+  to = cloudflare_zero_trust_organization.this
+  id = var.account_id
+}
+
 resource "cloudflare_zero_trust_organization" "this" {
   account_id       = var.account_id
-  auth_domain      = "${var.team_name}.cloudflareaccess.com"
   session_duration = local.session_duration
 
   lifecycle {
     prevent_destroy = true
+    # チーム名は、登録したときに決めたものを使う。
+    ignore_changes = [auth_domain, name]
   }
+}
+
+data "cloudflare_zero_trust_organization" "this" {
+  account_id = var.account_id
 }
 
 resource "cloudflare_zero_trust_access_identity_provider" "google" {
