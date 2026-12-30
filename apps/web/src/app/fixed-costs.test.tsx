@@ -118,7 +118,6 @@ const gym = sampleFixedCost({
     sampleRevision({
       amount: 8000,
       category: pickOf(old),
-      memberId: "m2",
       split: { method: "single", memberId: "m2" },
       shares: [
         { memberId: "m1", amount: 0 },
@@ -153,7 +152,6 @@ function renderAt(
       category: category && pickOf(category),
       shares: splitAmount({
         amount: draft.amount,
-        payerId: draft.memberId,
         memberIds: group.members.map(({ id }) => id),
         split: draft.split,
       }),
@@ -314,18 +312,12 @@ test("固定費は、表示中の月に入るもの、これから始まるも�
 
   await waitFor(() =>
     expect(sections()).toEqual([
-      [
-        "毎月の固定費",
-        "家賃住居・毎月27日・たろうが支払い・割り勘8月から￥105,000￥98,000",
-      ],
+      ["毎月の固定費", "家賃住居・毎月27日・割り勘8月から￥105,000￥98,000"],
       [
         "これから始まる固定費",
-        "スマホ通信・毎月10日・たろうが支払い・一人2027年4月から￥3,000",
+        "スマホ通信・毎月10日・たろう2027年4月から￥3,000",
       ],
-      [
-        "終了した固定費",
-        "ジム昔の分類・毎月31日・はなこが支払い・一人2026年12月まで￥8,000",
-      ],
+      ["終了した固定費", "ジム昔の分類・毎月31日・はなこ2026年12月まで￥8,000"],
     ]),
   );
   expect(main().getByText("合計 ￥98,000")).toBeInTheDocument();
@@ -395,7 +387,8 @@ test("固定費を追加すると、一覧に戻って出る", async () => {
   await heading("固定費を追加");
   expect(monthOf("いつから")).toBe("2027年1月");
   expect(options("いつから", "年")).toHaveLength(100);
-  expect(checked("払う人")).toBe("たろう");
+  // 払う人も負担する人も選ばず、最初は自分の全額負担になる。
+  expect(screen.getAllByRole("group")).toHaveLength(2);
   expect(checked("負担の分け方")).toBe("一人");
   expect(screen.queryByText(/月末/)).toBeNull();
 
@@ -420,7 +413,6 @@ test("固定費を追加すると、一覧に戻って出る", async () => {
       name: "家賃",
       amount: 98_000,
       categoryId: "housing",
-      memberId: "m1",
       split: { method: "half" },
       dayOfMonth: 31,
       startMonth: "2026-10",
@@ -480,7 +472,6 @@ test("途中の月から金額を変えると、変わらない月となくな�
       name: "家賃",
       amount: 100_000,
       categoryId: "housing",
-      memberId: "m1",
       split: { method: "half" },
       dayOfMonth: 27,
       effectiveMonth: "2027-04",

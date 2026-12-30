@@ -38,6 +38,8 @@ export { amountFor, totalsOf } from "./account-book/totals";
 export {
   AMOUNT_MAX,
   checkTransaction,
+  type ExpenseDraft,
+  type IncomeDraft,
   TRANSACTION_KINDS,
   TRANSACTION_NOTE_MAX_LENGTH,
   type TransactionDraft,

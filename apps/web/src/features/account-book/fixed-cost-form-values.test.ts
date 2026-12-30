@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { sampleFixedCost, sampleGroup, sampleRevision } from "../../test-api";
-import { changeNotes, contentAt } from "./fixed-cost-form-values";
+import {
+  changeNotes,
+  checkFixedCostValues,
+  contentAt,
+} from "./fixed-cost-form-values";
 
 const rent = sampleFixedCost({
   name: "家賃",
@@ -163,4 +167,21 @@ describe("changeNotes", () => {
       "8月までの金額は変わりません",
     ]);
   });
+});
+
+test("相手が「一人」で登録した固定費は、金額を変えても相手の負担のまま変わらない", () => {
+  const split = { method: "single", memberId: "m2" } as const;
+  const gym = sampleFixedCost({ revisions: [sampleRevision({ split })] });
+  const content = {
+    ...contentAt(gym, "2027-01", sampleGroup),
+    amount: "2,000",
+  };
+
+  expect(
+    checkFixedCostValues(
+      { name: "ジム", month: "2027-01" },
+      content,
+      sampleGroup,
+    ),
+  ).toMatchObject({ draft: { amount: 2000, split } });
 });
