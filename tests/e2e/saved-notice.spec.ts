@@ -79,6 +79,7 @@ test("家計簿からほかの月の支出を追加すると、下のメニュ�
   page,
 }) => {
   await open(page, `/account-book?month=${year()}-10`);
+  const held = await hold(page);
   await page.getByRole("link", { name: "追加", exact: true }).click();
   await page.getByLabel("金額").fill("1200");
   await pickCategory(page, "食費");
@@ -92,7 +93,9 @@ test("家計簿からほかの月の支出を追加すると、下のメニュ�
   if (test.info().project.name === "mobile") {
     await expectStacked(card(page), page.getByRole("navigation"));
   }
-  await expect(card(page)).toBeHidden({ timeout: 8000 });
+  await expect(card(page)).toHaveCSS("animation-duration", "2.5s");
+  await held.evaluate((style) => (style as Element).remove());
+  await expect(card(page)).toBeHidden();
   await expect(region(page)).toBeEmpty();
   await remove();
 });

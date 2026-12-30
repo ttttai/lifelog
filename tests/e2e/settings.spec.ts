@@ -24,6 +24,10 @@ test("表示名を変えると、再読み込みしても設定に出る", async
   await expect(page.getByRole("heading", { name: "表示名" })).toBeFocused();
   await expect(menu).toBeVisible({ visible: isWide });
   await page.getByLabel("表示名").fill(newName);
+  // 確かめている間に消えないように、知らせの動きを止める。
+  await page.addStyleTag({
+    content: ".animate-notice { animation-play-state: paused !important }",
+  });
   await page.getByRole("button", { name: "保存" }).click();
 
   await expect(page.getByRole("status")).toHaveText("保存しました");
