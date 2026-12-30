@@ -18,6 +18,10 @@ type Props = {
   draft: AddDraft;
   kindSwitch: KindSwitch;
   categoryPicker: CategoryPickerSlot;
+  /** 保存する記録のid。画面を開いている間は変わらない。 */
+  recordId: string;
+  /** 保存できたときに、この画面を離れていても呼ぶ。 */
+  onCreated: () => void;
   onCancel: () => void;
   onSaved: (date: LocalDate) => void;
 };
@@ -29,11 +33,13 @@ export function AddTransactionScreen({
   draft,
   kindSwitch,
   categoryPicker,
+  recordId,
+  onCreated,
   onCancel,
   onSaved,
 }: Props) {
   const formId = useId();
-  const create = useCreateTransaction(group.id);
+  const create = useCreateTransaction(group.id, onCreated);
   const saving = create.isPending || create.isSuccess;
   const [initialValues] = useState(
     () => draft.transaction ?? newValues(day, group.myMemberId),
@@ -54,10 +60,13 @@ export function AddTransactionScreen({
         categoryPicker={categoryPicker}
         header={(transaction) => kindSwitch({ draft: { transaction }, saving })}
         onSave={(draft, onError) =>
-          create.mutate(draft, {
-            onSuccess: ({ date }) => onSaved(date),
-            onError,
-          })
+          create.mutate(
+            { ...draft, id: recordId },
+            {
+              onSuccess: ({ date }) => onSaved(date),
+              onError,
+            },
+          )
         }
       />
     </Screen>

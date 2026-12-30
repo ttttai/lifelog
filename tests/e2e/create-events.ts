@@ -25,6 +25,7 @@ export async function createEvents(
   } of drafts) {
     const response = await page.request.post(path, {
       data: {
+        id: crypto.randomUUID(),
         title,
         startDate,
         endDate,

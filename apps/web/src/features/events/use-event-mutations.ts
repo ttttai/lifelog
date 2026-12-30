@@ -3,6 +3,7 @@ import {
   type EventDraft,
   type EventsResponse,
   eventSchema,
+  type NewRecord,
 } from "@lifelog/contract";
 import {
   type QueryClient,
@@ -55,16 +56,19 @@ export function useReloadEvents(groupId: string) {
   };
 }
 
-export function useCreateEvent(groupId: string) {
+export function useCreateEvent(groupId: string, onCreated?: () => void) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (draft: EventDraft) =>
+    mutationFn: (body: NewRecord<EventDraft>) =>
       requestJson(`/api/groups/${groupId}/events`, {
         method: "POST",
-        body: draft,
+        body,
         schema: eventSchema,
       }),
-    onSuccess: (event) => applyChange(client, groupId, event.id, event),
+    onSuccess: (event) => {
+      onCreated?.();
+      return applyChange(client, groupId, event.id, event);
+    },
     onError: (error) => {
       if (isNotFound(error)) checkGroup(client);
     },

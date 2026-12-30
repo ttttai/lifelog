@@ -132,9 +132,27 @@ test("保存したときに切れていたら、同じ人がログインする�
   await user.click(button("保存"));
   await waitFor(() => expect(sent()).toHaveLength(2));
   expect(sent()[1]).toMatchObject({
+    // 切れる前に保存が済んでいても、重複しない。
+    id: sent()[0].id,
     title: "健診",
     note: "保険証を持っていく",
   });
+});
+
+test("保存したときに切れて、別の人がログインしたら、前の人と違うidで保存する", async () => {
+  const { session, user, sent } = renderAt("/events/new?day=2027-01-20");
+  await user.type(await screen.findByLabelText("予定名"), "健診");
+  session.email = undefined;
+  await user.click(button("保存"));
+  await loginScreen();
+  await user.click(await loginButton("user2@example.com"));
+  await loginClosed();
+
+  await user.type(await screen.findByLabelText("予定名"), "旅行");
+  await user.click(button("保存"));
+  await waitFor(() => expect(sent()).toHaveLength(2));
+  expect(sent()[1].title).toBe("旅行");
+  expect(sent()[1].id).not.toBe(sent()[0].id);
 });
 
 const historyState = () => JSON.stringify(window.history.state);

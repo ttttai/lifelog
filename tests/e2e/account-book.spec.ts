@@ -375,6 +375,7 @@ test("支出を追加すると詳細とマスと月の合計に出て、メン�
   const fixedCosts = `/api/groups/${group.id}/fixed-costs`;
   const fixed = await page.request.post(fixedCosts, {
     data: {
+      id: crypto.randomUUID(),
       name: "駐車場",
       amount: 9001,
       categoryId: categories[0].id,
@@ -787,6 +788,7 @@ test("固定費の一覧とフォームは、幅320pxでも、文字を200%に�
   const path = `/api/groups/${group.id}/fixed-costs`;
   const created = await page.request.post(path, {
     data: {
+      id: crypto.randomUUID(),
       name: "W".repeat(100),
       amount: 99_999_999,
       categoryId: categories[0].id,

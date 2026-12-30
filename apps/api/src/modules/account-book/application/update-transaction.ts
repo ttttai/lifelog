@@ -1,7 +1,9 @@
 import type { Transaction, TransactionDraft } from "@lifelog/contract";
 import { AppError } from "../../../shared/application/app-error";
 import type { GroupAccess } from "../../../shared/application/group-access";
+import { acceptRepeatedUpdate } from "../../../shared/application/repeated-save";
 import { getTransaction } from "./get-transaction";
+import { isSameTransaction } from "./is-same-transaction";
 import { sharesOf } from "./shares-of";
 import { fieldError, transactionRefusal } from "./transaction-refusal";
 import type { TransactionRepository } from "./transaction-repository";
@@ -34,7 +36,13 @@ export async function updateTransaction(
 
   // 変えられなかった理由を、読み直して調べる。消えていればnot_foundになる。
   const current = await getTransaction(deps, access, transactionId);
-  if (current.version !== version) throw new AppError("version_conflict");
+  if (current.version !== version) {
+    return acceptRepeatedUpdate(
+      current,
+      version,
+      isSameTransaction(current, draft),
+    );
+  }
   throw await transactionRefusal(deps, access, draft, {
     splitRefused: !shares,
     currentCategoryId: current.categoryId,

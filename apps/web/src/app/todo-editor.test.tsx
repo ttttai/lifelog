@@ -281,6 +281,7 @@ test("Todoの一覧の「追加」は、選んでいる人のTodoになり、保
   await heading("Todo");
   expect(sent("POST")).toEqual([
     {
+      id: expect.any(String),
       title: "本を返す",
       dueDate: null,
       memberId: "m2",
@@ -923,7 +924,7 @@ test("ほかの人が先に変更していたら、上書きせずに最新を�
   todos.set("packing", theirs);
   await user.click(save());
   await screen.findByRole("alertdialog", {
-    name: "ほかの人が先に変更しました",
+    name: "この記録は、先に変更されています",
   });
   await user.click(button("編集に戻る"));
   await waitFor(() => expect(save()).toHaveFocus());

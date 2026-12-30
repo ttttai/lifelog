@@ -410,6 +410,7 @@ test("固定費を追加すると、一覧に戻って出る", async () => {
   expect(sections()[0]?.[1]).toMatch(/^家賃住居・毎月31日/);
   expect(sent("POST")).toEqual([
     {
+      id: expect.any(String),
       name: "家賃",
       amount: 98_000,
       categoryId: "housing",
@@ -746,7 +747,7 @@ test.each(["保存", "終了"])(
       await user.click(button("終了する"));
     }
     const dialog = await screen.findByRole("alertdialog", {
-      name: "ほかの人が先に変更しました",
+      name: "この記録は、先に変更されています",
     });
     await user.click(
       within(dialog).getByRole("button", { name: "編集に戻る" }),

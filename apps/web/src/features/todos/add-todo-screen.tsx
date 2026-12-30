@@ -29,6 +29,10 @@ type Props = {
   loading: ReactNode;
   kindSwitch: KindSwitch;
   eventPicker: EventPickerSlot;
+  /** 保存する記録のid。画面を開いている間は変わらない。 */
+  recordId: string;
+  /** 保存できたときに、この画面を離れていても呼ぶ。 */
+  onCreated: () => void;
   onCancel: () => void;
   onSaved: () => void;
 };
@@ -40,11 +44,13 @@ export function AddTodoScreen({
   loading,
   kindSwitch,
   eventPicker,
+  recordId,
+  onCreated,
   onCancel,
   onSaved,
 }: Props) {
   const formId = useId();
-  const create = useCreateTodo(group.id);
+  const create = useCreateTodo(group.id, onCreated);
   const saving = create.isPending || create.isSuccess;
 
   return (
@@ -67,7 +73,10 @@ export function AddTodoScreen({
           header={(draft) => kindSwitch({ draft, saving })}
           eventPicker={eventPicker}
           onSave={(draft, onError) =>
-            create.mutate(draft, { onSuccess: () => onSaved(), onError })
+            create.mutate(
+              { ...draft, id: recordId },
+              { onSuccess: () => onSaved(), onError },
+            )
           }
         />
       ) : (

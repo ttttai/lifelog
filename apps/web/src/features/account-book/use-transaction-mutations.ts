@@ -1,4 +1,5 @@
 import {
+  type NewRecord,
   type Transaction,
   type TransactionDraft,
   transactionSchema,
@@ -51,17 +52,19 @@ async function markDeleted(
   checkGroup(client);
 }
 
-export function useCreateTransaction(groupId: string) {
+export function useCreateTransaction(groupId: string, onCreated?: () => void) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (draft: TransactionDraft) =>
+    mutationFn: (body: NewRecord<TransactionDraft>) =>
       requestJson(transactionsPath(groupId), {
         method: "POST",
-        body: draft,
+        body,
         schema: transactionSchema,
       }),
-    onSuccess: (transaction) =>
-      applyChange(client, groupId, transaction.id, transaction),
+    onSuccess: (transaction) => {
+      onCreated?.();
+      return applyChange(client, groupId, transaction.id, transaction);
+    },
     onError: (error) => {
       if (isNotFound(error)) checkGroup(client);
     },

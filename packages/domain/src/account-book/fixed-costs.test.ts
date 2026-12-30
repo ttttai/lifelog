@@ -2,11 +2,14 @@ import { expect, test } from "vitest";
 import { addDays } from "../calendar/days";
 import type { LocalDate } from "../calendar/month-grid";
 import { monthGrid } from "../calendar/month-grid";
+import type { FixedCostContent } from "./fixed-cost-rules";
 import {
   changesRevisions,
   type FixedCost,
   type FixedCostRevision,
   fixedCostEntries,
+  isAlreadyChanged,
+  isAsCreated,
   type RevisionContent,
   revisionAt,
   revisionOf,
@@ -317,4 +320,55 @@ test.each<[string, Partial<RevisionContent>]>([
   expect(changesRevisions(cost(), { ...contentOf("2027-05"), ...change })).toBe(
     true,
   );
+});
+
+const sent = {
+  name: "家賃",
+  amount: 98_000,
+  categoryId: "c1",
+  split: { method: "half" as const },
+  dayOfMonth: 27,
+};
+const differences: Partial<FixedCostContent>[] = [
+  { name: "部屋代" },
+  { amount: 1 },
+  { categoryId: "c2" },
+  { split: { method: "single", memberId: "a" } },
+  { dayOfMonth: 28 },
+];
+
+test("作ったままの固定費は、送った内容と同じとみなす", () => {
+  const draft = { ...sent, startMonth: "2027-01" };
+
+  expect(isAsCreated(cost(), draft)).toBe(true);
+  for (const change of differences) {
+    expect(isAsCreated(cost(), { ...draft, ...change })).toBe(false);
+  }
+  expect(isAsCreated(cost(), { ...draft, startMonth: "2027-02" })).toBe(false);
+  expect(isAsCreated(cost({ endMonth: "2027-03" }), draft)).toBe(false);
+  const changedLater = cost({
+    revisions: [revision("2027-01"), revision("2027-04", { amount: 1 })],
+  });
+  expect(isAsCreated(changedLater, draft)).toBe(false);
+});
+
+test("選んだ月の内容がすでに同じなら、変更は済んでいるとみなす", () => {
+  const changed = cost({
+    revisions: [
+      revision("2027-01", { amount: 1 }),
+      revision("2027-04"),
+      revision("2027-08", { amount: 2 }),
+    ],
+  });
+  const change = { ...sent, effectiveMonth: "2027-04" };
+
+  expect(isAlreadyChanged(changed, change)).toBe(true);
+  for (const difference of differences) {
+    expect(isAlreadyChanged(changed, { ...change, ...difference })).toBe(false);
+  }
+  for (const effectiveMonth of ["2026-12", "2027-01", "2027-08"]) {
+    expect(isAlreadyChanged(changed, { ...change, effectiveMonth })).toBe(
+      false,
+    );
+  }
 });

@@ -1,4 +1,9 @@
-import { type Todo, type TodoDraft, todoSchema } from "@lifelog/contract";
+import {
+  type NewRecord,
+  type Todo,
+  type TodoDraft,
+  todoSchema,
+} from "@lifelog/contract";
 import {
   type QueryClient,
   useMutation,
@@ -20,16 +25,19 @@ async function markDeleted(
   checkGroup(client);
 }
 
-export function useCreateTodo(groupId: string) {
+export function useCreateTodo(groupId: string, onCreated?: () => void) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (draft: TodoDraft) =>
+    mutationFn: (body: NewRecord<TodoDraft>) =>
       requestJson(`/api/groups/${groupId}/todos`, {
         method: "POST",
-        body: draft,
+        body,
         schema: todoSchema,
       }),
-    onSuccess: (todo: Todo) => replaceTodo(client, groupId, todo.id, todo),
+    onSuccess: (todo: Todo) => {
+      onCreated?.();
+      return replaceTodo(client, groupId, todo.id, todo);
+    },
     onError: (error) => {
       if (isNotFound(error)) checkGroup(client);
     },

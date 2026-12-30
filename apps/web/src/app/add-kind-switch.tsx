@@ -2,7 +2,8 @@ import type { Group } from "@lifelog/contract";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { SegmentedControl } from "../components/ui/segmented-control";
-import type { AddDraft } from "../lib/add-draft";
+import type { AddDraft, AddKind } from "../lib/add-draft";
+import { newId } from "../lib/new-id";
 import { useSession } from "../lib/session";
 
 declare module "@tanstack/react-router" {
@@ -24,14 +25,15 @@ const KINDS = [
 ] as const;
 
 type Props = {
-  kind: (typeof KINDS)[number]["value"];
+  kind: AddKind;
+  ids: AddDraft["ids"];
   /** 今の種類にある入力だけ。 */
   draft: Partial<AddDraft>;
   saving: boolean;
 };
 
 /** 追加するものの切り替え。戻るボタンで切り替えをたどらないように、履歴は置き換える。 */
-export function AddKindSwitch({ kind, draft, saving }: Props) {
+export function AddKindSwitch({ kind, ids, draft, saving }: Props) {
   const navigate = useNavigate();
   const { addDrafts } = useSession();
   const draftKey = useLocation({ select: ({ state }) => state.draftKey });
@@ -55,14 +57,10 @@ export function AddKindSwitch({ kind, draft, saving }: Props) {
           const to = KINDS.find((each) => each.value === value)?.to;
           // 保存している間に移ると、保存できたかどうかがわからなくなる。
           if (saving || !to) return;
-          // 前のセッションの履歴に残るキーと、重ならないようにする。randomUUIDは、
-          // httpで開いた手元の画面では使えない。
-          const nextKey = Math.random().toString(36).slice(2);
+          // 選ぶ画面を開いた履歴にも同じキーが残るので、切り替えても変えない。
+          const key = draftKey ?? newId();
           // 切り替えた先にはない項目も、戻したときのために残す。
-          addDrafts.set(nextKey, {
-            ...addDrafts.get(draftKey ?? ""),
-            ...draft,
-          });
+          addDrafts.set(key, { ...addDrafts.get(key), ...draft, ids });
           navigate({
             to,
             search: (current) => ({
@@ -73,7 +71,7 @@ export function AddKindSwitch({ kind, draft, saving }: Props) {
             }),
             state: ({ addDraft }) => ({
               addDraft,
-              draftKey: nextKey,
+              draftKey: key,
               switchedKind: true,
             }),
             replace: true,
@@ -102,5 +100,31 @@ export function useAddDraft(group: Group, member?: string): AddDraft {
     transactionDate,
     // 知らないメンバーは、カレンダーと同じく全体として扱う。
     memberId: group.members.find(({ id }) => id === memberId)?.id ?? null,
+  };
+}
+
+const newIds = (): Record<AddKind, string> => ({
+  event: newId(),
+  todo: newId(),
+  expense: newId(),
+  income: newId(),
+});
+
+/**
+ * 保存する記録のid。応答が届かずに保存し直しても重複しないように、画面を開いている間は
+ * 変えない。切り替えると、引き継ぐ入力と一緒に残る。
+ */
+export function useAddIds() {
+  const { addDrafts } = useSession();
+  const draftKey = useLocation({ select: ({ state }) => state.draftKey });
+  // 保存の途中で離れると、消すより先に、移った先の履歴に変わる。
+  const [key] = useState(draftKey ?? "");
+  const [ids] = useState(() => addDrafts.get(key)?.ids ?? newIds());
+  return {
+    ids,
+    /** 保存できたら呼ぶ。「進む」で開き直したとき、保存した記録を書き換えないようにする。 */
+    dropDraft: () => {
+      addDrafts.delete(key);
+    },
   };
 }

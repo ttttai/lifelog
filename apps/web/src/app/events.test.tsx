@@ -209,6 +209,7 @@ test("詳細を開いた日に追加し、保存すると同じ詳細に戻っ�
   expect(within(dialog).getByText("12:00〜13:00・たろう")).toBeInTheDocument();
   expect(sent("POST")).toEqual([
     {
+      id: expect.any(String),
       title: "友人とランチ",
       memberId: "m1",
       categoryId: null,
@@ -796,7 +797,7 @@ test("ほかの人が先に変更していたら保存せず、編集に戻る�
   events.set("trip", theirs);
   await user.click(save());
 
-  const name = "ほかの人が先に変更しました";
+  const name = "この記録は、先に変更されています";
   const dialog = await screen.findByRole("alertdialog", { name });
   expect(dialog).toHaveAccessibleDescription(
     "保存せずに止めました。最新の内容を読み込むと、いま入力した内容は消えます。",

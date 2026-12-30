@@ -1,6 +1,9 @@
 import type { Todo, TodoDraft } from "@lifelog/contract";
-import { AppError } from "../../../shared/application/app-error";
 import type { GroupAccess } from "../../../shared/application/group-access";
+import {
+  acceptRepeatedUpdate,
+  hasSameFields,
+} from "../../../shared/application/repeated-save";
 import { getTodo } from "./get-todo";
 import type { TodoRepository } from "./todo-repository";
 import { unknownReference } from "./unknown-reference";
@@ -20,5 +23,9 @@ export async function updateTodo(
   if (current.version === version) {
     throw await unknownReference(deps, access, draft);
   }
-  throw new AppError("version_conflict");
+  return acceptRepeatedUpdate(
+    current,
+    version,
+    hasSameFields<TodoDraft>(current, draft),
+  );
 }

@@ -34,18 +34,14 @@ export default {
         ids: randomIdGenerator,
       }),
       invitationTokens,
-      events: createD1EventRepository(env.DB, { ids: randomIdGenerator }),
-      todos: createD1TodoRepository(env.DB, {
-        clock: systemClock,
-        ids: randomIdGenerator,
-      }),
+      events: createD1EventRepository(env.DB),
+      todos: createD1TodoRepository(env.DB, { clock: systemClock }),
       categories: createD1CategoryRepository(env.DB, {
         clock: systemClock,
         ids: randomIdGenerator,
       }),
       transactions: createD1TransactionRepository(env.DB, {
         clock: systemClock,
-        ids: randomIdGenerator,
       }),
       fixedCosts: createD1FixedCostRepository(env.DB, {
         ids: randomIdGenerator,

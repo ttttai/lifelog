@@ -211,7 +211,7 @@ test("ほかのブラウザで先に変更されていたら、上書きしな�
   await field(page, "予定名").fill("打合せ（中止）");
   await press(page, "保存");
   const conflict = page.getByRole("alertdialog", {
-    name: "ほかの人が先に変更しました",
+    name: "この記録は、先に変更されています",
   });
   await conflict.getByRole("button", { name: "編集に戻る" }).click();
   await expect(field(page, "予定名")).toHaveValue("打合せ（中止）");
