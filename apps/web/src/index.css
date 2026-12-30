@@ -56,7 +56,7 @@
   --color-category-none-ink: #4b4b4b;
   /* 外部のフォントは読み込まない。 */
   /* しばらく見せてから消す。 */
-  --animate-notice: notice 4s forwards;
+  --animate-notice: notice 2.5s forwards;
   @keyframes notice {
     0%,
     80% {
