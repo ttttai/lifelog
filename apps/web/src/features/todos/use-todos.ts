@@ -29,6 +29,13 @@ export function useMonthTodos(groupId: string, month: YearMonth) {
   return useQuery(monthTodosQuery(groupId, month));
 }
 
+/** 先に読んでおいた、前後の月のもの。消えているときだけ読む。 */
+export const useNeighborMonthTodos = (groupId: string, month: YearMonth) =>
+  useQuery({
+    ...monthTodosQuery(groupId, month),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
 /** その予定に紐づくすべて。完了済みも含む。 */
 export const useEventTodos = (groupId: string, eventId: string) =>
   useQuery(eventTodosQuery(groupId, eventId));

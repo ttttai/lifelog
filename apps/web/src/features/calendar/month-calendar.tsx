@@ -24,9 +24,12 @@ type Props = {
   /** 日ごとの支出と収入。出さないときは省略する。 */
   dayTotals?: DayTotals;
   /** キーで表の外の日へ移るとき。 */
-  onMonthChange: (month: YearMonth) => void;
-  onDayPress: (date: LocalDate) => void;
+  onMonthChange?: (month: YearMonth) => void;
+  /** 省略すると、見るだけの表になる。 */
+  onDayPress?: (date: LocalDate) => void;
 };
+
+const ignore = () => {};
 
 // 置かれた場所の高さいっぱいに広がり、6週で等分する。
 export function MonthCalendar({
@@ -34,7 +37,7 @@ export function MonthCalendar({
   today,
   items,
   dayTotals,
-  onMonthChange,
+  onMonthChange = ignore,
   onDayPress,
 }: Props) {
   const [lanes, setLanes] = useState(0);
@@ -44,7 +47,7 @@ export function MonthCalendar({
     month,
     today,
     onMonthChange,
-    onDayPress,
+    onDayPress: onDayPress ?? ignore,
   });
   const dates = monthGrid(month);
   const weeks = Array.from({ length: 6 }, (_, week) =>
@@ -100,9 +103,9 @@ export function MonthCalendar({
                       startDate <= date && endDate >= date,
                   )}
                   total={dayTotals?.get(date)}
-                  stopRef={date === stop ? stopRef : undefined}
+                  stopRef={onDayPress && date === stop ? stopRef : undefined}
                   onFocus={() => onDayFocus(date)}
-                  onPress={() => onDayPress(date)}
+                  onPress={onDayPress && (() => onDayPress(date))}
                 />
               ))}
             </tr>

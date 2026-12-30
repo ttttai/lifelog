@@ -228,6 +228,11 @@ test.describe("月の移動", () => {
     const center = { x: table.x + table.width / 2, y: table.y + 200 };
     const drag = fingerDrag(await page.context().newCDPSession(page));
     const sheet = page.getByRole("dialog");
+    // 離した後に動いている間だけ、隣の月の表がある。
+    const settledLayout = async () => {
+      await expect(page.locator("[inert] table")).toHaveCount(0);
+      return wholeLayout(page);
+    };
     // タップでは日付が開く。スワイプの直後は、勢いを止める操作とみなされることがあるので先に確かめる。
     await page.touchscreen.tap(center.x, center.y);
     await expect(sheet).toBeVisible();
@@ -236,10 +241,10 @@ test.describe("月の移動", () => {
 
     await drag([center], { x: -120, y: 10 });
     await expect(homeHeading(page)).toHaveText("2027年1月");
-    expect(await wholeLayout(page)).toEqual(first);
+    expect(await settledLayout()).toEqual(first);
     await drag([center], { x: 120, y: -10 });
     await expect(homeHeading(page)).toHaveText("2026年12月");
-    expect(await wholeLayout(page)).toEqual(first);
+    expect(await settledLayout()).toEqual(first);
     // スワイプでは、日付を開かない。
     await expect(sheet).toBeHidden();
 
@@ -260,8 +265,57 @@ test.describe("月の移動", () => {
     // 最後に1回だけ進むことで、ここまでの操作で動いていないことを確かめる。
     await drag([center], { x: -120, y: 0 });
     await expect(homeHeading(page)).toHaveText("2027年1月");
-    expect(await wholeLayout(page)).toEqual(first);
+    expect(await settledLayout()).toEqual(first);
   });
+
+  for (const view of ["予定", "家計簿"]) {
+    test(`${view}の表が指に付いて動き、足りなければ元の位置に戻る`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== "chromium");
+      await openCalendar(
+        page,
+        "2026-12-29T03:00:00Z",
+        view === "家計簿" ? "/?view=account-book" : "/",
+      );
+      const first = await wholeLayout(page);
+      const table = await page.getByRole("grid").boundingBox();
+      if (!table) throw new Error("表がありません");
+      const devtools = await page.context().newCDPSession(page);
+      const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0) =>
+        devtools.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints:
+            type === "touchEnd"
+              ? []
+              : [{ x: table.x + table.width / 2 + x, y: table.y + 200 }],
+        });
+      const left = async () => (await page.getByRole("grid").boundingBox())?.x;
+      const january = page.locator("[inert]").filter({
+        has: page.getByText("2027年1月"),
+      });
+
+      await touch("touchStart");
+      // 動き始めの何pxかは、ブラウザがタップかもしれないとみて知らせない。
+      await touch("touchMove", -20);
+      await expect(january).toBeAttached();
+      const before = (await left()) ?? 0;
+      await touch("touchMove", -45);
+      // 指と同じだけ動き、隣の月がすぐ右に続く。
+      await expect.poll(left).toBeCloseTo(before - 25, 0);
+      expect((await january.boundingBox())?.x).toBeCloseTo(
+        before - 25 + table.width,
+        0,
+      );
+      await touch("touchEnd");
+
+      await expect(january).toHaveCount(0);
+      expect(await wholeLayout(page)).toEqual(first);
+      await expect(homeHeading(page)).toHaveText("2026年12月");
+      await expect(page.getByRole("dialog")).toBeHidden();
+    });
+  }
 
   test("拡大した画面では、1本の指で画面を動かし、月は変えない", async ({
     page,
@@ -276,7 +330,7 @@ test.describe("月の移動", () => {
     const offsetLeft = () =>
       page.evaluate(() => window.visualViewport?.offsetLeft ?? 0);
     // 指で横に動かせる範囲を持つ、カレンダーを囲む要素。
-    const area = page.getByRole("grid").locator("xpath=../..");
+    const area = page.getByRole("grid").locator("xpath=../../..");
     const size = page.viewportSize();
     if (!size) throw new Error("画面の大きさがありません");
     // 拡大してもしなくても、カレンダーの上になる画面の位置。

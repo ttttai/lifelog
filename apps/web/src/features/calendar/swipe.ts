@@ -1,75 +1,20 @@
-import { type TouchEvent, useRef } from "react";
-import { isZoomed, useZoomed } from "../../lib/use-zoomed";
-
 type Point = { x: number; y: number };
-type Direction = "previous" | "next";
+export type Direction = "previous" | "next";
 
 const MIN_DISTANCE = 50;
+// これより小さい動きは、タップとして扱う。
+export const SLOP = 10;
 // 斜めの動きは、縦のスクロールのつもりかもしれないので数えない。
 const MIN_RATIO = 1.5;
-// 画面の左端から始まる指の動きは、iOSの「戻る」に使われる。
-const BACK_GESTURE_EDGE = 24;
 
-export function swipeDirection(
-  start: Point,
-  end: Point,
-): Direction | undefined {
-  const x = end.x - start.x;
-  const y = end.y - start.y;
-  if (Math.abs(x) < MIN_DISTANCE || Math.abs(x) <= Math.abs(y) * MIN_RATIO) {
-    return undefined;
-  }
-  return x < 0 ? "next" : "previous";
+/** 指の動き始めが、横か縦か。まだ決められないほど小さければ、undefined。 */
+export function swipeAxis({ x, y }: Point): "x" | "y" | undefined {
+  if (Math.max(Math.abs(x), Math.abs(y)) < SLOP) return undefined;
+  return Math.abs(x) > Math.abs(y) * MIN_RATIO ? "x" : "y";
 }
 
-// Pointer Eventsと違い、画面に触れている指の本数がそのたびにわかる。マウスでは起きない。
-export function useSwipe(onSwipe: (direction: Direction) => void) {
-  const start = useRef<Point & { id: number }>(undefined);
-  // 2本以上の指で触れたら、すべて離すまでタップとして扱わない。
-  const pinched = useRef(false);
-  const cancel = () => {
-    start.current = undefined;
-  };
-  // 拡大中は、1本の指で画面をどの向きにも動かせるようにする。
-  const zoomed = useZoomed();
-
-  const handlers = {
-    onTouchStart({ touches }: TouchEvent) {
-      const touch = touches[0];
-      pinched.current = touches.length > 1;
-      start.current =
-        !isZoomed() &&
-        touches.length === 1 &&
-        touch &&
-        touch.clientX >= BACK_GESTURE_EDGE
-          ? { id: touch.identifier, x: touch.clientX, y: touch.clientY }
-          : undefined;
-    },
-    onTouchEnd(event: TouchEvent) {
-      const from = start.current;
-      cancel();
-      // clickを起こさず、下の日付を開かないようにする。
-      if (pinched.current) event.preventDefault();
-      const touch = event.changedTouches[0];
-      if (
-        !from ||
-        isZoomed() ||
-        event.touches.length > 0 ||
-        touch?.identifier !== from.id
-      ) {
-        return;
-      }
-      const direction = swipeDirection(from, {
-        x: touch.clientX,
-        y: touch.clientY,
-      });
-      if (!direction) return;
-      // 同じマスの中で離しても、clickを起こさない。
-      event.preventDefault();
-      onSwipe(direction);
-    },
-    onTouchCancel: cancel,
-  };
-
-  return { zoomed, handlers };
+/** 横に動かした距離から、離したときに移る向きを決める。足りなければ、undefined。 */
+export function swipeDirection(x: number): Direction | undefined {
+  if (Math.abs(x) < MIN_DISTANCE) return undefined;
+  return x < 0 ? "next" : "previous";
 }

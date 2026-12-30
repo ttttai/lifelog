@@ -48,3 +48,10 @@ export function useMonthEntries(
   }
   return useQuery({ ...monthEntriesQuery(groupId, month), enabled });
 }
+
+/** 先に読んでおいた、前後の月の明細。消えているときだけ読む。 */
+export const useNeighborMonthEntries = (groupId: string, month: YearMonth) =>
+  useQuery({
+    ...monthEntriesQuery(groupId, month),
+    staleTime: Number.POSITIVE_INFINITY,
+  });

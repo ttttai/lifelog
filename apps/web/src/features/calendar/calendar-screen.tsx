@@ -1,16 +1,21 @@
-import type { Group, LocalDate, YearMonth } from "@lifelog/contract";
+import {
+  addMonths,
+  type Group,
+  type LocalDate,
+  parseYearMonth,
+  type YearMonth,
+} from "@lifelog/contract";
 import type { ReactNode } from "react";
 import { MemberSwitch } from "../../components/member-switch";
 import { MonthHeading } from "../../components/month-heading";
 import { MonthSummary, type MonthTotals } from "../../components/month-summary";
-import { cn } from "../../lib/cn";
 import {
   type ChangeMonth,
   useMonthNavigation,
 } from "../../lib/use-month-navigation";
 import type { CalendarItem } from "./calendar-item";
 import { type DayTotals, MonthCalendar } from "./month-calendar";
-import { useSwipe } from "./swipe";
+import { MonthSlider } from "./month-slider";
 import { type CalendarView, ViewSwitch } from "./view-switch";
 
 type Props = {
@@ -32,6 +37,8 @@ type Props = {
   monthTotals?: MonthTotals;
   /** カレンダーの上に重ねて出す知らせ。 */
   notice?: ReactNode;
+  /** 横に動かしている間に見える、前後の月の表を作る。 */
+  renderNeighbor?: (month: YearMonth) => ReactNode;
   onMonthChange: ChangeMonth;
   onDayPress: (date: LocalDate) => void;
   onMemberChange: (member: string | undefined) => void;
@@ -50,15 +57,18 @@ export function CalendarScreen({
   dayTotals,
   monthTotals,
   notice,
+  renderNeighbor,
   onMonthChange,
   onDayPress,
   onMemberChange,
   onViewChange,
 }: Props) {
   const navigation = useMonthNavigation(month, today, onMonthChange);
-  const swipe = useSwipe((direction) =>
-    (direction === "next" ? navigation.goNext : navigation.goPrevious)?.(),
-  );
+  // 表示できない月は、作らない。
+  const neighbor = (count: number) => {
+    const shown = parseYearMonth(addMonths(month, count));
+    return shown && renderNeighbor?.(shown);
+  };
 
   // 画面の高さに収め、固定の高さの行を除いた残りをカレンダーにする。
   return (
@@ -93,13 +103,14 @@ export function CalendarScreen({
       ) : (
         <MonthSummary view="schedule" events={events} openTodos={openTodos} />
       )}
-      {/* 縦のスクロールと拡大はブラウザに任せ、横の動きを月の移動に使う。 */}
-      <div
-        className={cn(
-          "relative flex min-h-0 flex-1 flex-col",
-          swipe.zoomed ? "touch-manipulation" : "touch-pan-y touch-pinch-zoom",
-        )}
-        {...swipe.handlers}
+      <MonthSlider
+        month={month}
+        previous={neighbor(-1)}
+        next={neighbor(1)}
+        onMove={(direction) =>
+          (direction === "next" ? navigation.goNext : navigation.goPrevious)?.()
+        }
+        overlay={notice}
       >
         <MonthCalendar
           month={month}
@@ -109,8 +120,7 @@ export function CalendarScreen({
           onMonthChange={navigation.goTo}
           onDayPress={onDayPress}
         />
-        {notice}
-      </div>
+      </MonthSlider>
     </main>
   );
 }
