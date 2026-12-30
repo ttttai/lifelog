@@ -12,7 +12,7 @@
   /* 灰色の背景の上に置く文字。 */
   --color-danger-ink: #b91c1c;
   --color-expense: #b45309;
-  --color-income: #047857;
+  --color-income: #1d4ed8;
   /* 予定のカテゴリの色。softは帯の背景、inkはその上の文字。 */
   --color-category-red: #dc2626;
   --color-category-red-soft: #ffd9d6;
