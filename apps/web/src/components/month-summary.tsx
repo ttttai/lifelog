@@ -48,20 +48,15 @@ function CountItem({ label, count }: { label: string; count?: number }) {
 }
 
 // 狭い画面では、名前と空きを除いた幅を、3つの金額を合わせた幅（em）で割る。
-// 幅が足りていれば、13pxのままになる。
+// 月によって大きさが変わらないように、3つとも1,000万円未満なら同じ大きさにする。
 function sizesOf(amounts: string[]) {
   const { length } = amounts.join("");
-  if (length <= 26) {
-    return {
-      amount: "max-md:text-[length:min(13px,calc((100cqw-90px)/18.6))]",
-    };
-  }
   if (length <= 33) {
     return {
       amount: "max-md:text-[length:min(13px,calc((100cqw-90px)/22.9))]",
     };
   }
-  // 1つの金額が99億円までなら、320px幅に入る。
+  // 桁がさらに多い月だけ、小さくする。1つの金額が99億円までなら、320px幅に入る。
   return {
     amount: "max-md:text-[length:min(13px,calc((100cqw-78px)/28.9))]",
     label: "max-md:text-[9px]",
