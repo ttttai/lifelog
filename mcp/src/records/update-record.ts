@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { Api } from "../lifelog/api";
+import { ApiError, type FieldError } from "../lifelog/errors";
 
 /** undefinedの項目は今のままにし、nullは消す。 */
 export function mergeDraft<Draft extends object>(
@@ -19,16 +20,22 @@ export async function updateRecord<Saved extends object>({
   changes,
   saved,
   request,
+  problem,
 }: {
   api: Api;
   /** グループの下のパス。 */
   path: string;
-  changes: { [Key in keyof Saved]?: Saved[Key] | undefined };
+  changes: object;
   saved: z.ZodType<Saved>;
   /** 送る項目だけを残し、内容を確かめる。 */
   request: z.ZodType;
+  /** 今の記録に、その変更ができない理由。 */
+  problem?: (current: Saved) => FieldError | undefined;
 }): Promise<Saved> {
   const url = await api.groupPath(path);
-  const draft = mergeDraft(await api.get(url, saved), changes);
+  const current = await api.get(url, saved);
+  const error = problem?.(current);
+  if (error) throw new ApiError("validation_failed", [error]);
+  const draft = mergeDraft(current, changes);
   return api.send("PUT", url, request.parse(draft), saved);
 }
