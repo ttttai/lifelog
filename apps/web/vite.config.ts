@@ -16,5 +16,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
+    // 色のトークンをテストで読む。既定では、CSSの中身は空になる。
+    css: { include: /index\.css/ },
   },
 });

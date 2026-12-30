@@ -14,6 +14,7 @@ import {
   validateCalendarSearch,
   validateDaySearch,
 } from "./calendar-search";
+import { AddCategory, Categories, EditCategory } from "./category-routes";
 import { AddEvent, EditEvent, EventDetail } from "./event-routes";
 import { focusHeadingOnNavigation } from "./focus-heading";
 import { Home } from "./home";
@@ -130,6 +131,24 @@ const groupNameRoute = createRoute({
   component: GroupName,
   staticData: subPage,
 });
+const categoriesRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "categories",
+  component: Categories,
+  staticData: subPage,
+});
+const addCategoryRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "categories/new",
+  component: AddCategory,
+  staticData: subPage,
+});
+const editCategoryRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "categories/$categoryId",
+  component: EditCategory,
+  staticData: subPage,
+});
 
 export function createAppRouter() {
   const router = createRouter({
@@ -148,6 +167,9 @@ export function createAppRouter() {
         displayNameRoute,
         membersRoute,
         groupNameRoute,
+        categoriesRoute,
+        addCategoryRoute,
+        editCategoryRoute,
       ]),
     ]),
     defaultNotFoundComponent: NotFound,

@@ -1,9 +1,9 @@
 import type { Group, Todo } from "@lifelog/contract";
 import { Link } from "@tanstack/react-router";
 import { cn } from "../../lib/cn";
+import { useRepeatedTap } from "../../lib/use-repeated-tap";
 import { TodoCheckbox } from "./todo-checkbox";
 import type { createTodoFocus } from "./todo-focus";
-import { useRepeatedTap } from "./use-repeated-tap";
 
 type Props = {
   todos: Todo[];

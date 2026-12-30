@@ -29,10 +29,12 @@ const isSamePlace = (tap: Tap | undefined, before: Tap | undefined) =>
  * ダブルタップの2回目を、何にも届けない。
  */
 export function ignoreRepeatedTap(event: MouseEvent) {
-  const before = tapOf(event);
+  let before = tapOf(event);
   if (!before) return;
   const ignore = (next: globalThis.MouseEvent) => {
-    if (isSamePlace(tapOf(next), before)) {
+    const tap = tapOf(next);
+    if (isSamePlace(tap, before)) {
+      before = tap;
       next.preventDefault();
       next.stopPropagation();
     } else window.removeEventListener("click", ignore, true);
@@ -46,7 +48,7 @@ export function ignoreRepeatedTap(event: MouseEvent) {
  */
 export function useRepeatedTap() {
   const current = useRef<Tap>(undefined);
-  const removed = useRef<Tap & { todoId: string }>(undefined);
+  const removed = useRef<Tap & { id: string }>(undefined);
 
   return {
     /** 一覧に付ける。チェックが変わる前に、押した場所を覚える。 */
@@ -54,11 +56,16 @@ export function useRepeatedTap() {
       current.current = tapOf(event);
     },
     /** 行が消えるか移る操作をしたら呼ぶ。 */
-    remember: (todoId: string) => {
-      removed.current = current.current && { ...current.current, todoId };
+    remember: (id: string) => {
+      removed.current = current.current && { ...current.current, id };
     },
-    isRepeated: (todoId: string) =>
-      removed.current?.todoId !== todoId &&
-      isSamePlace(current.current, removed.current),
+    isRepeated: (id: string) => {
+      const [tap, before] = [current.current, removed.current];
+      const repeated = before?.id !== id && isSamePlace(tap, before);
+      // 3回以上続けて押したときも、最後に押したときから数える。
+      if (repeated && tap && before)
+        removed.current = { ...before, at: tap.at };
+      return repeated;
+    },
   };
 }

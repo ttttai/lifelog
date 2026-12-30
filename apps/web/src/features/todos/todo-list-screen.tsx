@@ -9,12 +9,12 @@ import { cn } from "../../lib/cn";
 import { isShownFor } from "../../lib/member-owner";
 import { observeHeight } from "../../lib/observe-height";
 import { hasFailed } from "../../lib/query-client";
+import { useRepeatedTap } from "../../lib/use-repeated-tap";
 import { useToday } from "../../lib/use-today";
 import { CompletionFailureNotice, CompletionNotice } from "./completion-notice";
 import { createTodoFocus } from "./todo-focus";
 import { groupOpenTodos } from "./todo-groups";
 import { TodoRow } from "./todo-row";
-import { useRepeatedTap } from "./use-repeated-tap";
 import { useTodoCompletion } from "./use-todo-completion";
 import { useCompletedTodos, useOpenTodos } from "./use-todos";
 

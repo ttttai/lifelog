@@ -8,7 +8,7 @@ import { calendarMonth } from "./calendar-search";
  * 開く前の画面に戻る。URLを直接開いていたら、homeに移る。
  * 日付を渡すと、そのときのカレンダーはその月になる。
  */
-export function useLeave(home: "/" | "/todos" = "/") {
+export function useLeave(home: "/" | "/todos" | "/settings/categories" = "/") {
   const router = useRouter();
   const navigate = useNavigate();
   const today = useToday();
