@@ -69,6 +69,16 @@ jobs:
       - run: pnpm lint
       - run: pnpm lint:layers
       - run: pnpm typecheck
+      - run: pnpm test:scripts
+      # Cloudflareにはつながない。公開リポジトリのログに残るので、トークンや本物の値は渡さない。
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.13.3
+          terraform_wrapper: false
+      - run: terraform -chdir=infra fmt -check
+      - run: terraform -chdir=infra init -backend=false -lockfile=readonly
+      - run: terraform -chdir=infra validate
+      - run: terraform -chdir=infra test
       # どの内容を調べた実行かを、名前で残す。成功したかどうかは、探すときに実行の結果で確かめる。
       - run: echo "$TREE" > "$RUNNER_TEMP/tree"
         if: needs.same-tree.outputs.tree != ''

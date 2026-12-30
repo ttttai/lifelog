@@ -102,6 +102,18 @@ Workersの型を新しく使い始めるときは、`biome.json`の`deniedGlobal
 | lintを無効化するコメントには理由を書く | あとで消せるか判断できるようにする | `// biome-ignore lint/<グループ>/<ルール>: 理由` の形にする |
 | 循環importをしない | 読み込む順番で値が未定義になる | 共通する部分を別のファイルに分ける |
 
+## CloudflareのTerraformとWrangler
+
+| 対象 | 管理するもの |
+| --- | --- |
+| D1、R2、Workerの入れ物、Access | Terraform（`infra`） |
+| コード、バインディング、`workers.dev` の公開、ログ、Cron、テーブルの変更 | Wrangler（`wrangler.jsonc` と `migrations`） |
+
+- 1つの設定は、どちらか片方だけに書きます。`wrangler deploy` は `subdomain`、`observability`、`logpush`、`tail_consumers`、`tags` を毎回書き込むので、この5つは `infra` に書きません。
+- Terraformは `scripts/terraform.sh` で、利用者のMacだけから動かします。CIで行うのは、書式、構文、仮の値を使ったテストだけです。
+- `plan` と `apply` の表示、状態ファイルには、メールアドレスやシークレットが入ることがあります。PR、issue、チャットに貼りません。
+- アカウントID、メールアドレス、チーム名、シークレットは、リポジトリに書きません。
+
 ## レビューで確認すること
 
 lintでは判断できないので、レビューで確認します。

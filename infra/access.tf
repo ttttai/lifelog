@@ -1,0 +1,62 @@
+locals {
+  # Cloudflareの上限の1か月。
+  session_duration = "720h"
+}
+
+# Zero Trustに登録したときに作られるので、最初に取り込む（docs/deploy.md）。
+resource "cloudflare_zero_trust_organization" "this" {
+  account_id       = var.account_id
+  auth_domain      = "${var.team_name}.cloudflareaccess.com"
+  session_duration = local.session_duration
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "cloudflare_zero_trust_access_identity_provider" "google" {
+  account_id = var.account_id
+  name       = "Google"
+  type       = "google"
+
+  config = {
+    client_id     = var.google_client_id
+    client_secret = var.google_client_secret
+  }
+}
+
+resource "cloudflare_zero_trust_access_policy" "family" {
+  account_id = var.account_id
+  name       = "LifeLogを使う人"
+  decision   = "allow"
+  include    = [for email in split(",", var.allowed_emails) : { email = { email = lower(trimspace(email)) } }]
+}
+
+resource "cloudflare_zero_trust_access_application" "lifelog" {
+  account_id = var.account_id
+  name       = "LifeLog"
+  type       = "self_hosted"
+
+  # URLではなくWorkerを守る。後からドメインを足しても、守られないURLができない。
+  destinations = [{
+    type      = "worker"
+    worker_id = cloudflare_worker.lifelog.id
+  }]
+
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.family.id
+    precedence = 1
+  }]
+
+  allowed_idps = [cloudflare_zero_trust_access_identity_provider.google.id]
+  # trueにすると、ログアウトした直後に自動でログインし直してしまう。
+  auto_redirect_to_identity  = false
+  session_duration           = local.session_duration
+  http_only_cookie_attribute = true
+  same_site_cookie_attribute = "lax"
+
+  lifecycle {
+    # 消すと、画面が誰でも開けるようになる。
+    prevent_destroy = true
+  }
+}
