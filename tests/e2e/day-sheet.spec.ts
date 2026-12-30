@@ -3,6 +3,7 @@ import { createEvents } from "./create-events";
 import { homeHeading } from "./home";
 import { headingLayout, layout } from "./layout";
 import { openCalendar } from "./open-calendar";
+import { scrolledToEnd } from "./scrolled-to-end";
 import { fingerDrag } from "./touch";
 
 test.use({ hasTouch: true });
@@ -199,6 +200,7 @@ test("予定が多い日は、シートの中だけがスクロールする", as
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, 100_000);
   await expect.poll(firstTop).toBeLessThan(before - 300);
+  await scrolledToEnd(last);
   await expect(last).toBeInViewport({ ratio: 1 });
   // 端まで動かした後のホイールも、後ろへ伝わらない。
   await page.mouse.wheel(0, 300);

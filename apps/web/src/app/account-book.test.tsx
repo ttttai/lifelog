@@ -207,8 +207,10 @@ test("明細は、新しい日から日付ごとに並べ、同じ日の中はAP
     "href",
     `/transactions/${encodeURIComponent("夕食")}/edit`,
   );
-  // 固定費の画面はまだない。
-  expect(screen.queryByRole("link", { name: /家賃/ })).toBeNull();
+  expect(screen.getByRole("link", { name: /家賃/ })).toHaveAttribute(
+    "href",
+    "/fixed-costs/rent/edit",
+  );
 });
 
 test("カテゴリを押すとその明細だけになり、「戻る」でカテゴリ別に戻る", async () => {
@@ -268,7 +270,7 @@ test("月を移っても、メンバー、表示、絞り込みは変わらず�
 
   await month("2026年12月");
   await waitFor(() =>
-    expect(status()).toBe("この月に「外食」の記録はありません"),
+    expect(status()).toBe("この月に、たろうの「外食」の記録はありません"),
   );
   expect(sections()).toEqual([]);
   expect(radio("たろう")).toBeChecked();

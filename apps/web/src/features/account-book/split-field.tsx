@@ -1,15 +1,15 @@
 import type { Group, SplitMethod } from "@lifelog/contract";
 import { ChoiceField } from "../../components/choice-field";
 import { FieldError, invalidProps } from "../../components/form-row";
-import type { TransactionInput } from "../../lib/add-draft";
 import { cn } from "../../lib/cn";
 import { selfFirst } from "../../lib/member-owner";
 import { formatYen } from "../../lib/yen";
 import {
-  changeShare,
   customShareTexts,
   plannedShares,
-} from "./transaction-form-values";
+  type SplitInput,
+  typedShare,
+} from "./split-values";
 import { useYenInput } from "./use-yen-input";
 
 export const SPLIT_OPTIONS: { value: SplitMethod; label: string }[] = [
@@ -28,10 +28,10 @@ const amountClass =
 type Props = {
   id: string;
   group: Group;
-  values: TransactionInput;
+  values: SplitInput;
   error?: string;
   readOnly: boolean;
-  onChange: (update: (current: TransactionInput) => TransactionInput) => void;
+  onChange: (changed: Partial<SplitInput>) => void;
 };
 
 /** 負担の分け方と、それぞれの負担額。 */
@@ -57,7 +57,7 @@ export function SplitField({
         // 「カスタム」では、入力した欄に理由を付ける。
         error={isCustom ? undefined : error}
         readOnly={readOnly}
-        onChange={(splitMethod) => onChange((v) => ({ ...v, splitMethod }))}
+        onChange={(splitMethod) => onChange({ splitMethod })}
       />
       <div className="-mx-1 my-1 rounded-[10px] bg-surface px-[14px]">
         {isCustom ? (
@@ -68,7 +68,7 @@ export function SplitField({
             error={error}
             readOnly={readOnly}
             onChange={(memberId, amount) =>
-              onChange((v) => changeShare(v, memberId, amount))
+              onChange({ customShare: typedShare(memberId, amount) })
             }
           />
         ) : (
@@ -92,7 +92,7 @@ function PlannedShares({
   values,
 }: {
   group: Group;
-  values: TransactionInput;
+  values: SplitInput;
 }) {
   // 余る1円を負担する人がAPIと同じになるように、参加した順のまま渡す。
   const shares = plannedShares(
@@ -126,7 +126,7 @@ function CustomShares({
 }: {
   id: string;
   members: Group["members"];
-  values: TransactionInput;
+  values: SplitInput;
   error?: string;
   readOnly: boolean;
   onChange: (memberId: string, amount: string) => void;

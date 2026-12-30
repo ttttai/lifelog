@@ -7,6 +7,7 @@ import { logIn } from "./login";
 // playwright.config.tsで順番を決めている。
 test("招待リンクを開いた人がログインして参加でき、使ったリンクは断られる", async ({
   browser,
+  baseURL,
   page,
   viewport,
 }) => {
@@ -21,7 +22,10 @@ test("招待リンクを開いた人がログインして参加でき、使っ�
 
   await expect(page.getByRole("heading", { name: "相手を招待" })).toBeVisible();
   const link = await page.getByText("/invite/").innerText();
-  expect(link).toMatch(/^http:\/\/localhost:8787\/invite\/[A-Za-z0-9_-]{43}$/);
+  const { origin, pathname } = new URL(link);
+  expect(origin).toBe(baseURL);
+  expect(pathname).toMatch(/^\/invite\/[A-Za-z0-9_-]{43}$/);
+  expect(link).toBe(origin + pathname);
   await page.getByRole("button", { name: "カレンダーへ進む" }).click();
   await expect(homeHeading(page)).toBeVisible();
 

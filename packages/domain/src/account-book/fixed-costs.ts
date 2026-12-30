@@ -1,7 +1,8 @@
 import type { LocalDate, YearMonth } from "../calendar/month-grid";
 import { addMonths, LAST_DATE, toYearMonth } from "../calendar/year-month";
 import type { CategoryColor } from "../categories/category-rules";
-import type { Share, SplitMethod } from "./split";
+import type { FixedCostContent } from "./fixed-cost-rules";
+import { type Share, type SplitMethod, splitAmount } from "./split";
 import type { TransactionKind } from "./transaction-rules";
 
 /** 支出、収入、固定費を同じ形にそろえたもの。 */
@@ -48,6 +49,25 @@ export type FixedCost = {
 export type RevisionContent = Omit<FixedCostRevision, "category"> & {
   categoryId: string;
 };
+
+/** 保存する内容にする。負担額は、今のメンバーで決める。使えない分け方ならundefined。 */
+export function revisionOf(
+  { amount, categoryId, split, dayOfMonth }: FixedCostContent,
+  effectiveMonth: YearMonth,
+  memberIds: string[],
+): RevisionContent | undefined {
+  const shares = splitAmount({ amount, memberIds, split });
+  return (
+    shares && {
+      effectiveMonth,
+      amount,
+      categoryId,
+      splitMethod: split.method,
+      shares,
+      dayOfMonth,
+    }
+  );
+}
 
 /** その月の内容。始まる前と、終わった後はundefined。 */
 export function revisionAt<Revision extends { effectiveMonth: YearMonth }>(

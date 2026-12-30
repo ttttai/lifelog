@@ -1,7 +1,7 @@
 import type { FixedCost, FixedCostDraft } from "@lifelog/contract";
+import { revisionOf } from "@lifelog/domain";
 import type { GroupAccess } from "../../../shared/application/group-access";
 import type { FixedCostRepository } from "./fixed-cost-repository";
-import { revisionOf } from "./revision-of";
 import { toFixedCostResponse } from "./to-fixed-cost-response";
 import { transactionRefusal } from "./transaction-refusal";
 import type { TransactionRepository } from "./transaction-repository";

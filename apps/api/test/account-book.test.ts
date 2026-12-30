@@ -785,6 +785,7 @@ test.each<[string, object, string, string]>([
     "amount",
     "金額は99,999,999円以下で入力してください",
   ],
+  ["金額なし", { amount: undefined }, "amount", "金額を入力してください"],
   ["小数", { amount: 0.5 }, "amount", "金額を整数で入力してください"],
   [
     "文字列の金額",

@@ -1,16 +1,28 @@
 import type { LocalDate } from "@lifelog/contract";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useRef } from "react";
 import type { CalendarView } from "../features/calendar/view-switch";
 import { useToday } from "../lib/use-today";
 import { calendarMonth } from "./calendar-search";
 
+/** 家計簿の行から開いた画面で、useLeaveで戻る先を伝える名前。homeはuseLeaveと同じにする。 */
+export function useLeaveLabel(home: "/" | "/account-book") {
+  const router = useRouter();
+  const isFromAccountBook = useLocation({
+    select: ({ state }) => state.openedFromAccountBook === true,
+  });
+  const leadsToAccountBook = router.history.canGoBack()
+    ? isFromAccountBook
+    : home === "/account-book";
+  return leadsToAccountBook ? "家計簿へ戻る" : "カレンダーへ戻る";
+}
+
 /**
  * 開く前の画面に戻る。URLを直接開いていたら、homeに移る。
- * viewを渡すと、そのときのカレンダーはその内容になる。日付を渡すと、その月になる。
+ * 家計簿は、固定費を開く。viewを渡すと、そのときのカレンダーはその内容になる。日付を渡すと、その月になる。
  */
 export function useLeave(
-  home: "/" | "/todos" | "/settings/categories" = "/",
+  home: "/" | "/todos" | "/account-book" | "/settings/categories" = "/",
   view?: CalendarView,
 ) {
   const router = useRouter();
@@ -32,6 +44,10 @@ export function useLeave(
         event: undefined,
         ...(home === "/" && { kind: undefined }),
         ...(home === "/todos" && { day: undefined }),
+        ...(home === "/account-book" && {
+          tab: "fixed-costs",
+          from: undefined,
+        }),
         ...(view && { view }),
         ...(date && { month: calendarMonth(date, today) }),
       }),

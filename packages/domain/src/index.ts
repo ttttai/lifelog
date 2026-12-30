@@ -1,15 +1,16 @@
 export {
+  changeableMonths,
   checkFixedCost,
   checkFixedCostChange,
   checkFixedCostEnd,
   effectiveMonthProblem,
+  endableMonths,
   endMonthProblem,
   FIXED_COST_NAME_MAX_LENGTH,
   type FixedCostChange,
   type FixedCostContent,
   type FixedCostDraft,
   type FixedCostEnd,
-  type FixedCostError,
   type FixedCostField,
   type FixedCostProblem,
 } from "./account-book/fixed-cost-rules";
@@ -21,6 +22,7 @@ export {
   fixedCostEntries,
   type RevisionContent,
   revisionAt,
+  revisionOf,
   sortByDate,
 } from "./account-book/fixed-costs";
 export {
@@ -41,7 +43,6 @@ export {
   TRANSACTION_KINDS,
   TRANSACTION_NOTE_MAX_LENGTH,
   type TransactionDraft,
-  type TransactionError,
   type TransactionField,
   type TransactionKind,
   type TransactionProblem,
