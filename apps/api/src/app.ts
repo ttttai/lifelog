@@ -14,8 +14,8 @@ import type { CategoryRepository } from "./modules/categories/application/catego
 import { categoryRoutes } from "./modules/categories/presentation/category-routes";
 import type { EventRepository } from "./modules/events/application/event-repository";
 import { eventRoutes } from "./modules/events/presentation/event-routes";
-import { findMyGroup } from "./modules/groups/application/get-group";
 import type { GroupRepository } from "./modules/groups/application/group-repository";
+import { findMyGroup } from "./modules/groups/application/groups";
 import type {
   InvitationRepository,
   InvitationTokens,

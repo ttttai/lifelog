@@ -11,18 +11,20 @@ import {
   validateJson,
   validateQuery,
 } from "../../../shared/presentation/validate-json";
-import { createTodo } from "../application/create-todo";
-import { deleteTodo } from "../application/delete-todo";
-import { getTodo } from "../application/get-todo";
 import {
   listCompletedTodos,
   listDueTodos,
   listEventTodos,
   listOpenTodos,
 } from "../application/list-todos";
-import { setTodoCompleted } from "../application/set-todo-completed";
 import type { TodoRepository } from "../application/todo-repository";
-import { updateTodo } from "../application/update-todo";
+import {
+  createTodo,
+  deleteTodo,
+  getTodo,
+  setTodoCompleted,
+  updateTodo,
+} from "../application/todos";
 import {
   completedTodosQuerySchema,
   formatCompletedCursor,
