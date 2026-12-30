@@ -15,8 +15,14 @@ resource "cloudflare_zero_trust_organization" "this" {
 
   lifecycle {
     prevent_destroy = true
-    # チーム名は、登録したときに決めたものを使う。
-    ignore_changes = [auth_domain, name]
+    # セッションの長さのほかは、登録したときのまま使う。書かないと、値を消す差分が出る。
+    ignore_changes = [
+      auth_domain,
+      name,
+      deny_unmatched_requests,
+      deny_unmatched_requests_exempted_zone_names,
+      service_token_inactivity,
+    ]
   }
 }
 
