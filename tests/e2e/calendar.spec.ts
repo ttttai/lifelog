@@ -56,6 +56,20 @@ for (const size of SIZES) {
   });
 }
 
+test("カレンダーだけ、画面全体を上下に引っ張れない", async ({ page }) => {
+  // 引っ張る動きはiOSでしか起きないので、止める指定があることを確かめる。
+  const html = page.locator("html");
+  const menu = page.getByRole("navigation", { name: "メニュー" });
+  await openCalendar(page, "2026-12-29T03:00:00Z");
+  await expect(html).toHaveCSS("overscroll-behavior-y", "none");
+
+  await menu.getByRole("link", { name: "Todo" }).click();
+  await expect(html).toHaveCSS("overscroll-behavior-y", "auto");
+
+  await menu.getByRole("link", { name: "カレンダー" }).click();
+  await expect(html).toHaveCSS("overscroll-behavior-y", "none");
+});
+
 test("今日に印が付き、祝日と日曜は赤、土曜は青になる", async ({ page }) => {
   await openCalendar(page, "2027-01-14T03:00:00Z");
 

@@ -72,7 +72,11 @@ export function CalendarScreen({
 
   // 画面の高さに収め、固定の高さの行を除いた残りをカレンダーにする。
   return (
-    <main className="flex h-[calc(100dvh-var(--bottom-menu,0px))] flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
+    <main
+      // 1画面に収まっていても、iOSは画面全体を上下に引っ張れるので止める（index.css）。
+      data-fixed-screen
+      className="flex h-[calc(100dvh-var(--bottom-menu,0px))] flex-col overflow-hidden pt-[env(safe-area-inset-top)]"
+    >
       {/* 切り替えは、横に並ぶ幅があるときだけ見出しの行に置く。 */}
       <header className="flex shrink-0 flex-col lg:h-16 lg:flex-row lg:items-center lg:pr-6">
         <div className="flex h-12 shrink-0 items-center pr-4 pl-1 md:h-16 md:pr-6 md:pl-3 lg:pr-0">
