@@ -10,7 +10,10 @@ import {
   identifyUser,
   type UserRepository,
 } from "../application/identify-user";
-import { localLoginUsers } from "../application/local-login";
+import {
+  findLocalLoginUser,
+  localLoginUsers,
+} from "../application/local-login";
 import {
   clearLocalLoginCookie,
   isLocalLoginUsable,
@@ -34,7 +37,10 @@ export function localLoginRoutes(deps: {
       return c.json(body);
     })
     .post("/", validateJson(localLoginRequestSchema), async (c) => {
-      const user = await identifyUser(deps.users, c.req.valid("json").email);
+      const user = await identifyUser(
+        deps.users,
+        findLocalLoginUser(c.req.valid("json").email)?.email,
+      );
       if (!user) {
         return errorResponse(c, "validation_failed", [
           {

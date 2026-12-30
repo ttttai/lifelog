@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { AUD, mockAccessCerts, signToken, TEAM } from "./access-token";
 import { LOCAL, send } from "./send";
 
 const COOKIE = "lifelog_local_user=user1%40example.com";
@@ -141,16 +142,29 @@ describe.each([
     ["GET", "/api/local-login/users"],
     ["POST", "/api/local-login"],
     ["DELETE", "/api/local-login"],
-  ])("%s %s は404", async (method, path) => {
-    const res = await send(path, {
+  ])("%s %s は、Accessの署名がなければ401、あれば404", async (method, path) => {
+    mockAccessCerts();
+    const request = {
       ...options,
       method,
       body: method === "POST" ? { email: "user1@example.com" } : undefined,
+    };
+    const unsigned = await send(path, request);
+    const signed = await send(path, {
+      ...request,
+      access: { teamName: TEAM, aud: AUD, token: await signToken() },
     });
+    vi.restoreAllMocks();
 
-    expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: { code: "not_found" } });
-    expect(res.headers.get("Set-Cookie")).toBeNull();
+    expect(unsigned.status).toBe(401);
+    expect(await unsigned.json()).toEqual({
+      error: { code: "unauthenticated" },
+    });
+    expect(signed.status).toBe(404);
+    expect(await signed.json()).toEqual({ error: { code: "not_found" } });
+    for (const res of [unsigned, signed]) {
+      expect(res.headers.get("Set-Cookie")).toBeNull();
+    }
     expect(await countUsers()).toBe(0);
   });
 

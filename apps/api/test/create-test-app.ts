@@ -70,6 +70,7 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
     },
     clock: { now: () => new Date() },
     localLoginEnabled: false,
+    verifyAccess: async () => "user1@example.com",
     ...overrides,
   });
 }

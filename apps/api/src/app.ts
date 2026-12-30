@@ -7,9 +7,13 @@ import {
   identifyUser,
   type UserRepository,
 } from "./modules/auth/application/identify-user";
-import { readLocalLoginEmail } from "./modules/auth/presentation/local-login-cookie";
+import type { VerifyAccess } from "./modules/auth/presentation/access-login";
 import { localLoginRoutes } from "./modules/auth/presentation/local-login-routes";
 import { meRoutes } from "./modules/auth/presentation/me-routes";
+import {
+  type LoginEnv,
+  requireLogin,
+} from "./modules/auth/presentation/require-login";
 import type { CategoryRepository } from "./modules/categories/application/category-repository";
 import { categoryRoutes } from "./modules/categories/presentation/category-routes";
 import type { EventRepository } from "./modules/events/application/event-repository";
@@ -52,19 +56,22 @@ export function createApp(deps: {
   fixedCosts: FixedCostRepository;
   clock: Clock;
   localLoginEnabled: boolean;
+  verifyAccess: VerifyAccess;
 }) {
   const signedIn = requireUser((c) =>
-    identifyUser(deps.users, readLocalLoginEmail(c, deps.localLoginEnabled)),
+    identifyUser(deps.users, c.var.loginEmail),
   );
   const findGroup = (userId: string) => findMyGroup(deps, userId);
   return (
-    new Hono()
+    new Hono<LoginEnv>()
       // 端末に保存すると、ログインの期限が切れた後も古い内容が出る。
       // 断る応答にも付くように、ほかより先にかける。
       .use("/api/*", async (c, next) => {
         await next();
         c.header("Cache-Control", "no-store");
       })
+      // 下のすべてのAPIにかける。知らないパスも、ログインしていなければ断る。
+      .use("/api/*", requireLogin(deps))
       // グループ配下の確認はここだけでかける。下に足すルートも必ず通る。
       .use("/api/groups/*", signedIn)
       .use("/api/groups/:groupId/*", requireGroupAccess(deps))
