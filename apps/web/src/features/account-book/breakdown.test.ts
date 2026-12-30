@@ -1,7 +1,7 @@
 import { totalsOf } from "@lifelog/contract";
 import { expect, test } from "vitest";
 import { sampleEntry } from "../../test-api";
-import { categoryBreakdown } from "./breakdown";
+import { expenseBreakdown, shareLabel } from "./breakdown";
 
 const category = (name: string) =>
   ({ id: `id-${name}`, name, color: "green" }) as const;
@@ -35,36 +35,23 @@ const entries = [
   income("給与", 250_000, "m2"),
 ];
 const listed = (member?: string) =>
-  categoryBreakdown(entries, member).map(
-    ({ kind, category, amount }) => `${kind} ${category.name} ${amount}`,
+  expenseBreakdown(entries, member).map(
+    ({ category, amount }) => `${category.name} ${amount}`,
   );
 
-test("カテゴリごとに合計し、支出、収入の順に、それぞれ金額の多い順に並べる", () => {
+test("支出をカテゴリごとに合計し、金額の多い順に並べる", () => {
   expect(listed()).toEqual([
-    "expense 住居 98000",
+    "住居 98000",
     // 同じ金額なら、名前の順。
-    "expense 交通 2600",
-    "expense 食費 2600",
-    "expense 本 2500",
-    "income 給与 510000",
-    "income その他 5000",
+    "交通 2600",
+    "食費 2600",
+    "本 2500",
   ]);
 });
 
-test("メンバーを選ぶと、支出は負担額、収入は受け取った額になり、0円は含めない", () => {
-  expect(listed("m1")).toEqual([
-    "expense 住居 49000",
-    "expense 本 2500",
-    "expense 食費 1600",
-    "income 給与 260000",
-  ]);
-  expect(listed("m2")).toEqual([
-    "expense 住居 49000",
-    "expense 交通 2600",
-    "expense 食費 1000",
-    "income 給与 250000",
-    "income その他 5000",
-  ]);
+test("メンバーを選ぶと負担額になり、0円は含めない", () => {
+  expect(listed("m1")).toEqual(["住居 49000", "本 2500", "食費 1600"]);
+  expect(listed("m2")).toEqual(["住居 49000", "交通 2600", "食費 1000"]);
 });
 
 test("名前も金額も同じカテゴリは、番号の順に並べる", () => {
@@ -72,21 +59,28 @@ test("名前も金額も同じカテゴリは、番号の順に並べる", () =>
     sampleEntry({ category: { id, name: "本", color: "red" } }),
   );
 
-  expect(categoryBreakdown(same).map(({ category }) => category.id)).toEqual([
+  expect(expenseBreakdown(same).map(({ category }) => category.id)).toEqual([
     "a",
     "b",
   ]);
 });
 
 test.each([undefined, "m1", "m2"])(
-  "カテゴリの金額を足すと、合計と同じになる: %s",
+  "カテゴリの金額を足すと、支出の合計と同じになる: %s",
   (member) => {
-    const sum = (kind: string) =>
-      categoryBreakdown(entries, member)
-        .filter((item) => item.kind === kind)
-        .reduce((total, { amount }) => total + amount, 0);
-    const { expense, income } = totalsOf(entries, member);
+    const sum = expenseBreakdown(entries, member).reduce(
+      (total, { amount }) => total + amount,
+      0,
+    );
 
-    expect([sum("expense"), sum("income")]).toEqual([expense, income]);
+    expect(sum).toBe(totalsOf(entries, member).expense);
   },
 );
+
+test("割合は、残りがあれば99%まで、金額があれば「1%未満」からにする", () => {
+  expect(shareLabel(1, 3)).toBe("33%");
+  expect(shareLabel(5, 5)).toBe("100%");
+  expect(shareLabel(999, 1000)).toBe("99%");
+  expect(shareLabel(1, 100)).toBe("1%");
+  expect(shareLabel(9, 1000)).toBe("1%未満");
+});

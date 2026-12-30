@@ -1,5 +1,6 @@
 import {
   type AccountBookEntry,
+  amountFor,
   type CategoryKind,
   type FixedCost,
   type Group,
@@ -23,7 +24,7 @@ import {
   type ChangeMonth,
   useMonthNavigation,
 } from "../../lib/use-month-navigation";
-import { categoryBreakdown } from "./breakdown";
+import { expenseBreakdown } from "./breakdown";
 import { CategoryBreakdown } from "./category-breakdown";
 import { CategoryFilter } from "./category-filter";
 import { EntryList, entryDays } from "./entry-list";
@@ -88,18 +89,21 @@ export function AccountBookScreen({
   const shown = category
     ? entries?.filter((entry) => entry.category.id === category.id)
     : entries;
-  const breakdown = shown && categoryBreakdown(shown, member);
-  const isReady = breakdown !== undefined && !findingCategory;
-  const isEmpty = isReady && breakdown.length === 0;
+  const isReady = shown !== undefined && !findingCategory;
+  const breakdown = expenseBreakdown(shown ?? [], member);
+  const hasEntries = shown?.some((entry) => amountFor(entry, member) > 0);
+  const isEmpty = isReady && (tab ? !hasEntries : breakdown.length === 0);
   const memberName = member && ownerName(member, members);
+  // カテゴリ別には支出だけを出すので、収入だけがある月もある。
+  const missing = hasEntries ? "支出" : "記録";
   const emptyMessage =
     category && memberName
       ? `この月に、${memberName}の「${category.name}」の記録はありません`
       : category
         ? `この月に「${category.name}」の記録はありません`
         : memberName
-          ? `この月に、${memberName}の記録はありません`
-          : "この月の記録はありません";
+          ? `この月に、${memberName}の${missing}はありません`
+          : `この月の${missing}はありません`;
 
   return (
     <main className="flex min-h-[calc(100dvh-var(--bottom-menu,0px))] flex-col pt-[env(safe-area-inset-top)]">
@@ -165,7 +169,7 @@ export function AccountBookScreen({
             )}
             {isReady &&
               (tab === "entries" ? (
-                <EntryList days={entryDays(shown ?? [], { members, member })} />
+                <EntryList days={entryDays(shown, { members, member })} />
               ) : (
                 <CategoryBreakdown items={breakdown} />
               ))}
