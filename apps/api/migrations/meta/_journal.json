@@ -85,13 +85,6 @@
       "when": 1798685003585,
       "tag": "0011_line_links",
       "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "6",
-      "when": 1798687888826,
-      "tag": "0012_drop_line_links",
-      "breakpoints": true
     }
   ]
 }

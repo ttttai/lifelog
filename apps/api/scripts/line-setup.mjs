@@ -2,21 +2,16 @@
 // 途中でやめても、もう一度最初から動かせる。登録するまで、本番には何も起きない。
 import { spawn, spawnSync } from "node:child_process";
 import { Resolver } from "node:dns/promises";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
-import { parseLifelogUrl } from "../mcp/src/lifelog/config.ts";
 import { startReceiver } from "./line-group-receiver.mjs";
 import { sampleDaily, sampleWeekly } from "./line-sample-cards.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-// MCPの準備で保存した、アプリのURL。
-const MCP_CONFIG = join(homedir(), ".lifelog-mcp/config.json");
 const WEBHOOK = "/v2/bot/channel/webhook/endpoint";
 
 const stop = new AbortController();
@@ -54,16 +49,12 @@ async function askSecret(question) {
 }
 
 function wrangler(args, input) {
-  const { status, stdout } = spawnSync(
-    "pnpm",
-    ["--filter", "@lifelog/api", "exec", "wrangler", ...args],
-    {
-      cwd: ROOT,
-      encoding: "utf8",
-      input,
-      stdio: [input === undefined ? "inherit" : "pipe", "pipe", "inherit"],
-    },
-  );
+  const { status, stdout } = spawnSync("pnpm", ["exec", "wrangler", ...args], {
+    cwd: ROOT,
+    encoding: "utf8",
+    input,
+    stdio: [input === undefined ? "inherit" : "pipe", "pipe", "inherit"],
+  });
   if (status !== 0) {
     throw new Error(
       "wranglerが失敗しました。ログインしていなければ、pnpm --filter @lifelog/api exec wrangler login を動かしてください",
@@ -95,12 +86,11 @@ const createLine =
   };
 
 async function askAppUrl() {
-  const saved = existsSync(MCP_CONFIG)
-    ? JSON.parse(readFileSync(MCP_CONFIG, "utf8")).url
-    : undefined;
-  return parseLifelogUrl(
-    saved ?? (await ask("LifeLogのURL（「開く」で開くページ）: ")),
-  ).origin;
+  const url = URL.parse(await ask("LifeLogのURL（「開く」で開くページ）: "));
+  if (url?.protocol !== "https:") {
+    throw new Error("URLを、https://から始まる形で入れてください");
+  }
+  return url.origin;
 }
 
 async function chooseLifelogGroup() {
@@ -260,7 +250,7 @@ async function findLineGroup(token) {
 
 async function sendSamples(line, to, appUrl) {
   const { module } = await runnerImport(
-    join(ROOT, "apps/api/src/modules/line/infrastructure/flex-message.ts"),
+    join(ROOT, "src/modules/line/infrastructure/flex-message.ts"),
     { root: ROOT, logLevel: "error" },
   );
   await line("POST", "/v2/bot/message/push", {
