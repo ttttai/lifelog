@@ -5,6 +5,7 @@ import {
 } from "@lifelog/contract";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { AccountBookScreen } from "../features/account-book/account-book-screen";
+import { budgetsQuery } from "../features/account-book/budget-queries";
 import { fixedCostsQuery } from "../features/account-book/fixed-cost-queries";
 import { useMonthEntries } from "../features/account-book/use-account-book";
 import { AssetCard } from "../features/assets/asset-card";
@@ -66,10 +67,16 @@ export const AccountBook = withGroup(function AccountBook({ group }) {
     ...fixedCostsQuery(group.id),
     enabled: showsFixedCosts,
   });
+  const showsBudget = search.tab === "budget";
+  const budgetQuery = useQuery({
+    ...budgetsQuery(group.id),
+    enabled: showsBudget,
+  });
   const failures = [
     entriesQuery,
     ...unread,
     ...(showsFixedCosts ? [costsQuery] : []),
+    ...(showsBudget ? [budgetQuery] : []),
   ].filter(hasFailed);
 
   const member = knownMember(group, search.member);
@@ -84,6 +91,7 @@ export const AccountBook = withGroup(function AccountBook({ group }) {
       findingCategory={unread.length > 0}
       entries={entries}
       fixedCosts={costsQuery.data?.fixedCosts}
+      budgets={budgetQuery.data?.budgets}
       addDay={dayToAdd(month, today)}
       failure={
         failures.length > 0

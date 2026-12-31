@@ -1,6 +1,7 @@
 import {
   type AccountBookEntry,
   amountFor,
+  type Budget,
   type CategoryKind,
   type FixedCost,
   type Group,
@@ -26,16 +27,18 @@ import {
   useMonthNavigation,
 } from "../../lib/use-month-navigation";
 import { expenseBreakdown } from "./breakdown";
+import { BudgetView } from "./budget-view";
 import { CategoryBreakdown } from "./category-breakdown";
 import { CategoryFilter } from "./category-filter";
 import { EntryListByDay, EntryListByKind } from "./entry-list";
 import { FixedCostList } from "./fixed-cost-list";
 
 /** 表示の種類。省略するとカテゴリ別。 */
-export type AccountBookTab = "entries" | "fixed-costs";
+export type AccountBookTab = "budget" | "entries" | "fixed-costs";
 
 const TABS = [
   { value: "categories", label: "カテゴリ別" },
+  { value: "budget", label: "予算" },
   { value: "entries", label: "明細" },
   { value: "fixed-costs", label: "固定費" },
 ] as const;
@@ -55,6 +58,8 @@ type Props = {
   entries?: AccountBookEntry[];
   /** すべての固定費。読み終わるまで省略する。 */
   fixedCosts?: FixedCost[];
+  /** すべての月の予算。読み終わるまで省略する。 */
+  budgets?: Budget[];
   /** 記録がないときの追加で、最初に入れておく日。省略すると今日。 */
   addDay?: LocalDate;
   /** 読み込めなかったときに渡す。 */
@@ -80,6 +85,7 @@ export function AccountBookScreen({
   findingCategory,
   entries,
   fixedCosts,
+  budgets,
   addDay,
   failure,
   cards,
@@ -112,9 +118,9 @@ export function AccountBookScreen({
 
   return (
     <main className="flex min-h-[calc(100dvh-var(--bottom-menu,0px))] flex-col pt-[env(safe-area-inset-top)]">
-      {/* カレンダーと同じ位置に、見出し、切り替え、集計欄を置く。広い画面では、右の切り替えの
-          3つの名前が収まるように、同じ幅の中で分け直す。 */}
-      <header className="shrink-0 lg:grid lg:grid-cols-[1fr_228px_276px] lg:items-center lg:gap-x-4">
+      {/* カレンダーと同じ位置に、見出し、切り替え、集計欄を置く。4つの切り替えは、
+          見出しと並べる幅があるときだけ右に置き、なければ一番下に置く。 */}
+      <header className="shrink-0 lg:grid lg:grid-cols-[1fr_252px] xl:grid-cols-[1fr_210px_308px] lg:items-center lg:gap-x-4">
         <div className="flex h-12 items-center pr-4 pl-1 md:h-16 md:pr-6 md:pl-3 lg:pr-0">
           <MonthHeading
             month={month}
@@ -124,7 +130,7 @@ export function AccountBookScreen({
             searchTarget="account-book"
           />
         </div>
-        <div className="px-4 pt-1 md:px-6 lg:p-0">
+        <div className="px-4 pt-1 md:px-6 lg:p-0 lg:pr-6 xl:pr-0">
           <MemberSwitch
             members={members}
             myMemberId={group.myMemberId}
@@ -133,16 +139,16 @@ export function AccountBookScreen({
             className="h-9 md:h-[34px]"
           />
         </div>
-        <div className="lg:col-span-3 lg:row-start-2">
+        <div className="lg:col-span-full lg:row-start-2">
           <MonthSummary
             view="account-book"
             totals={entries && totalsOf(entries, member)}
           />
         </div>
-        <div className="flex gap-2 px-4 pt-0.5 pb-2 md:px-6 lg:col-span-3 lg:row-start-3">
+        <div className="flex gap-2 px-4 pt-0.5 pb-2 md:px-6 lg:col-span-full lg:row-start-3">
           {cards}
         </div>
-        <div className="px-4 pt-1 md:px-6 lg:pt-0 lg:pl-0">
+        <div className="px-4 pt-1 md:px-6 lg:col-span-full lg:row-start-4 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:pt-0 xl:pl-0">
           <SegmentedControl
             label="表示する内容"
             options={TABS}
@@ -165,6 +171,14 @@ export function AccountBookScreen({
             month={month}
             members={members}
             member={member}
+            failed={failure !== undefined}
+          />
+        ) : tab === "budget" ? (
+          <BudgetView
+            budgets={budgets}
+            entries={entries}
+            month={month}
+            hasMember={member !== undefined}
             failed={failure !== undefined}
           />
         ) : (

@@ -20,6 +20,7 @@ import {
   EditAssetAccount,
 } from "./asset-routes";
 import { validateAssetSearch } from "./asset-search";
+import { EditBudget } from "./budget-route";
 import {
   type CalendarSearch,
   validateAddSearch,
@@ -150,6 +151,12 @@ const editFixedCostRoute = createRoute({
   component: EditFixedCost,
   staticData: subPage,
 });
+const editBudgetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/budgets/$month",
+  component: EditBudget,
+  staticData: subPage,
+});
 const assetsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/assets",
@@ -260,6 +267,7 @@ export function createAppRouter() {
       editTransactionRoute,
       addFixedCostRoute,
       editFixedCostRoute,
+      editBudgetRoute,
       assetsRoute,
       assetKindRoute,
       assetRecordRoute,

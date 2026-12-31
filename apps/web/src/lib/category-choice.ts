@@ -35,6 +35,8 @@ export type CategoryPickerSlot = {
     selected: CategoryChoice | null;
     /** 開いたときに付いていたもの。 */
     saved: CategoryChoice | null;
+    /** 一覧に出さないカテゴリの番号。 */
+    excluded?: string[];
     /** nullはカテゴリなし。必ず付けるものでは、渡されない。 */
     onSelect: (category: CategoryChoice | null) => void;
     onClose: () => void;

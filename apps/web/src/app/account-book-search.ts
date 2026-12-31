@@ -13,7 +13,10 @@ export const validateAccountBookSearch = ({
   tab,
   category,
 }: Record<string, unknown>): AccountBookSearch => ({
-  tab: tab === "entries" || tab === "fixed-costs" ? tab : undefined,
+  tab:
+    tab === "budget" || tab === "entries" || tab === "fixed-costs"
+      ? tab
+      : undefined,
   category:
     tab === "entries" && typeof category === "string" ? category : undefined,
 });

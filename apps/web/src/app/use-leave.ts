@@ -1,6 +1,7 @@
 import type { LocalDate } from "@lifelog/contract";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useRef } from "react";
+import type { AccountBookTab } from "../features/account-book/account-book-screen";
 import type { CalendarView } from "../features/calendar/view-switch";
 import { useToday } from "../lib/use-today";
 import { calendarMonth } from "./calendar-search";
@@ -22,7 +23,7 @@ export function useLeaveLabel(home: "/" | "/account-book") {
 /**
  * 開く前の画面に戻る。URLを直接開いていたら、homeに移る。
  * onArriveは、戻った先のURLに変わったときに呼ぶ。
- * 家計簿は、固定費を開く。viewを渡すと、そのときのカレンダーはその内容になる。日付を渡すと、その月になる。
+ * 家計簿は、tabを開く。viewを渡すと、そのときのカレンダーはその内容になる。日付を渡すと、その月になる。
  */
 export function useLeave(
   home:
@@ -32,6 +33,7 @@ export function useLeave(
     | "/assets"
     | "/settings/categories" = "/",
   view?: CalendarView,
+  tab: AccountBookTab = "fixed-costs",
 ) {
   const router = useRouter();
   const navigate = useNavigate();
@@ -59,7 +61,7 @@ export function useLeave(
         ...(home === "/" && { kind: undefined }),
         ...(home === "/todos" && { day: undefined }),
         ...(home === "/account-book" && {
-          tab: "fixed-costs",
+          tab,
           from: undefined,
         }),
         ...(view && { view }),

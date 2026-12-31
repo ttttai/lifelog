@@ -25,6 +25,8 @@ type Props = {
   selected: CategoryChoice | null;
   /** 保存してあるもの。非表示になっていても選べる。 */
   saved: CategoryChoice | null;
+  /** 一覧に出さないカテゴリの番号。 */
+  excluded?: string[];
   /** nullは「なし」。予定のときだけ選べる。 */
   onSelect: (category: CategoryChoice | null) => void;
   /** 選ぶ代わりに、新しく作る欄を出す。 */
@@ -45,6 +47,7 @@ export function CategoryPicker({
   kind,
   selected,
   saved,
+  excluded = [],
   onSelect,
   adding,
   onAdd,
@@ -114,18 +117,20 @@ export function CategoryPicker({
                 </ChoiceRow>
               </li>
             )}
-            {choices(categories, selected, saved).map(({ id, name, color }) => (
-              <li key={id}>
-                <ChoiceRow
-                  selected={id === selected?.id}
-                  onClick={() => onSelect({ id, name, color })}
-                >
-                  <span className="min-w-0 self-center py-2 text-sm font-medium">
-                    <CategoryLabel category={{ name, color }} />
-                  </span>
-                </ChoiceRow>
-              </li>
-            ))}
+            {choices(categories, selected, saved)
+              .filter(({ id }) => !excluded.includes(id))
+              .map(({ id, name, color }) => (
+                <li key={id}>
+                  <ChoiceRow
+                    selected={id === selected?.id}
+                    onClick={() => onSelect({ id, name, color })}
+                  >
+                    <span className="min-w-0 self-center py-2 text-sm font-medium">
+                      <CategoryLabel category={{ name, color }} />
+                    </span>
+                  </ChoiceRow>
+                </li>
+              ))}
           </ul>
           {categories ? (
             <button
