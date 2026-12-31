@@ -1,0 +1,163 @@
+{
+  "type": "bubble",
+  "body": {
+    "type": "box",
+    "layout": "vertical",
+    "paddingAll": "20px",
+    "contents": [
+      {
+        "type": "box",
+        "layout": "vertical",
+        "contents": [
+          {
+            "type": "text",
+            "text": "1月12日(火)",
+            "color": "#1f2937",
+            "size": "xl",
+            "weight": "bold"
+          }
+        ]
+      },
+      {
+        "type": "separator",
+        "margin": "xl",
+        "color": "#e5e7eb"
+      },
+      {
+        "type": "box",
+        "layout": "vertical",
+        "contents": [
+          {
+            "type": "text",
+            "text": "今日の予定",
+            "color": "#6b7280",
+            "size": "sm",
+            "weight": "bold"
+          },
+          {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "md",
+            "contents": [
+              {
+                "type": "box",
+                "layout": "vertical",
+                "contents": [],
+                "width": "4px",
+                "cornerRadius": "2px",
+                "backgroundColor": "#2563eb"
+              },
+              {
+                "type": "box",
+                "layout": "vertical",
+                "flex": 1,
+                "contents": [
+                  {
+                    "type": "text",
+                    "text": "歯医者",
+                    "color": "#1f2937",
+                    "size": "md",
+                    "wrap": true,
+                    "maxLines": 2
+                  },
+                  {
+                    "type": "text",
+                    "text": "18:30・たろう",
+                    "color": "#6b7280",
+                    "size": "sm",
+                    "wrap": true
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "margin": "xl"
+      },
+      {
+        "type": "separator",
+        "margin": "xl",
+        "color": "#e5e7eb"
+      },
+      {
+        "type": "box",
+        "layout": "vertical",
+        "contents": [
+          {
+            "type": "text",
+            "text": "今日が締切のTodo",
+            "color": "#6b7280",
+            "size": "sm",
+            "weight": "bold"
+          },
+          {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "md",
+            "contents": [
+              {
+                "type": "box",
+                "layout": "vertical",
+                "width": "16px",
+                "paddingTop": "4px",
+                "contents": [
+                  {
+                    "type": "box",
+                    "layout": "vertical",
+                    "contents": [],
+                    "width": "16px",
+                    "height": "16px",
+                    "borderColor": "#9ca3af",
+                    "borderWidth": "2px",
+                    "cornerRadius": "4px"
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "layout": "vertical",
+                "flex": 1,
+                "contents": [
+                  {
+                    "type": "text",
+                    "text": "家賃の振込",
+                    "color": "#1f2937",
+                    "size": "md",
+                    "wrap": true,
+                    "maxLines": 2
+                  },
+                  {
+                    "type": "text",
+                    "text": "はなこ",
+                    "color": "#6b7280",
+                    "size": "sm",
+                    "wrap": true
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "margin": "xl"
+      }
+    ]
+  },
+  "footer": {
+    "type": "box",
+    "layout": "vertical",
+    "contents": [
+      {
+        "type": "button",
+        "style": "secondary",
+        "height": "sm",
+        "action": {
+          "type": "uri",
+          "label": "開く",
+          "uri": "https://lifelog.example.com/?openExternalBrowser=1"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,454 @@
+{
+  "type": "bubble",
+  "body": {
+    "type": "box",
+    "layout": "vertical",
+    "paddingAll": "20px",
+    "contents": [
+      {
+        "type": "box",
+        "layout": "vertical",
+        "contents": [
+          {
+            "type": "text",
+            "text": "今週の支出",
+            "color": "#6b7280",
+            "size": "sm",
+            "weight": "bold"
+          },
+          {
+            "type": "box",
+            "layout": "baseline",
+            "spacing": "md",
+            "contents": [
+              {
+                "type": "text",
+                "text": "￥32,400",
+                "color": "#1f2937",
+                "size": "xxl",
+                "weight": "bold",
+                "flex": 0
+              },
+              {
+                "type": "text",
+                "text": "↓ ￥4,100",
+                "color": "#15803d",
+                "size": "sm",
+                "weight": "bold"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "md",
+            "contents": [
+              {
+                "type": "text",
+                "text": "食費",
+                "color": "#1f2937",
+                "size": "sm",
+                "flex": 1
+              },
+              {
+                "type": "text",
+                "text": "￥14,200",
+                "color": "#1f2937",
+                "size": "sm",
+                "flex": 0,
+                "align": "end"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "md",
+            "contents": [
+              {
+                "type": "text",
+                "text": "日用品",
+                "color": "#1f2937",
+                "size": "sm",
+                "flex": 1
+              },
+              {
+                "type": "text",
+                "text": "￥8,600",
+                "color": "#1f2937",
+                "size": "sm",
+                "flex": 0,
+                "align": "end"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "md",
+            "contents": [
+              {
+                "type": "text",
+                "text": "外食",
+                "color": "#1f2937",
+                "size": "sm",
+                "flex": 1
+              },
+              {
+                "type": "text",
+                "text": "￥5,400",
+                "color": "#1f2937",
+                "size": "sm",
+                "flex": 0,
+                "align": "end"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "md",
+            "contents": [
+              {
+                "type": "text",
+                "text": "ほか",
+                "color": "#1f2937",
+                "size": "sm",
+                "flex": 1
+              },
+              {
+                "type": "text",
+                "text": "￥4,200",
+                "color": "#1f2937",
+                "size": "sm",
+                "flex": 0,
+                "align": "end"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "separator",
+        "margin": "xl",
+        "color": "#e5e7eb"
+      },
+      {
+        "type": "box",
+        "layout": "horizontal",
+        "spacing": "md",
+        "contents": [
+          {
+            "type": "box",
+            "layout": "vertical",
+            "flex": 1,
+            "contents": [
+              {
+                "type": "text",
+                "text": "たろう",
+                "color": "#6b7280",
+                "size": "sm"
+              },
+              {
+                "type": "text",
+                "text": "￥18,000",
+                "color": "#1f2937",
+                "size": "lg",
+                "weight": "bold"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "layout": "vertical",
+            "flex": 1,
+            "contents": [
+              {
+                "type": "text",
+                "text": "はなこ",
+                "color": "#6b7280",
+                "size": "sm"
+              },
+              {
+                "type": "text",
+                "text": "￥14,400",
+                "color": "#1f2937",
+                "size": "lg",
+                "weight": "bold"
+              }
+            ]
+          }
+        ],
+        "margin": "xl"
+      },
+      {
+        "type": "separator",
+        "margin": "xl",
+        "color": "#e5e7eb"
+      },
+      {
+        "type": "box",
+        "layout": "vertical",
+        "contents": [
+          {
+            "type": "text",
+            "text": "来週の予定",
+            "color": "#6b7280",
+            "size": "sm",
+            "weight": "bold"
+          },
+          {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "md",
+            "contents": [
+              {
+                "type": "box",
+                "layout": "vertical",
+                "contents": [],
+                "width": "4px",
+                "cornerRadius": "2px",
+                "backgroundColor": "#2563eb"
+              },
+              {
+                "type": "box",
+                "layout": "vertical",
+                "flex": 1,
+                "contents": [
+                  {
+                    "type": "text",
+                    "text": "歯医者",
+                    "color": "#1f2937",
+                    "size": "md",
+                    "wrap": true,
+                    "maxLines": 2
+                  },
+                  {
+                    "type": "text",
+                    "text": "12日(火) 18:30・たろう",
+                    "color": "#6b7280",
+                    "size": "sm",
+                    "wrap": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "md",
+            "contents": [
+              {
+                "type": "box",
+                "layout": "vertical",
+                "contents": [],
+                "width": "4px",
+                "cornerRadius": "2px",
+                "backgroundColor": "#ea580c"
+              },
+              {
+                "type": "box",
+                "layout": "vertical",
+                "flex": 1,
+                "contents": [
+                  {
+                    "type": "text",
+                    "text": "夕食の約束",
+                    "color": "#1f2937",
+                    "size": "md",
+                    "wrap": true,
+                    "maxLines": 2
+                  },
+                  {
+                    "type": "text",
+                    "text": "15日(金) 19:00",
+                    "color": "#6b7280",
+                    "size": "sm",
+                    "wrap": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "md",
+            "contents": [
+              {
+                "type": "box",
+                "layout": "vertical",
+                "contents": [],
+                "width": "4px",
+                "cornerRadius": "2px",
+                "backgroundColor": "#16a34a"
+              },
+              {
+                "type": "box",
+                "layout": "vertical",
+                "flex": 1,
+                "contents": [
+                  {
+                    "type": "text",
+                    "text": "温泉旅行",
+                    "color": "#1f2937",
+                    "size": "md",
+                    "wrap": true,
+                    "maxLines": 2
+                  },
+                  {
+                    "type": "text",
+                    "text": "16日(土)〜17日(日)",
+                    "color": "#6b7280",
+                    "size": "sm",
+                    "wrap": true
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "margin": "xl"
+      },
+      {
+        "type": "separator",
+        "margin": "xl",
+        "color": "#e5e7eb"
+      },
+      {
+        "type": "box",
+        "layout": "vertical",
+        "contents": [
+          {
+            "type": "text",
+            "text": "来週が締切のTodo",
+            "color": "#6b7280",
+            "size": "sm",
+            "weight": "bold"
+          },
+          {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "md",
+            "contents": [
+              {
+                "type": "box",
+                "layout": "vertical",
+                "width": "16px",
+                "paddingTop": "4px",
+                "contents": [
+                  {
+                    "type": "box",
+                    "layout": "vertical",
+                    "contents": [],
+                    "width": "16px",
+                    "height": "16px",
+                    "borderColor": "#9ca3af",
+                    "borderWidth": "2px",
+                    "cornerRadius": "4px"
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "layout": "vertical",
+                "flex": 1,
+                "contents": [
+                  {
+                    "type": "text",
+                    "text": "家賃の振込",
+                    "color": "#1f2937",
+                    "size": "md",
+                    "wrap": true,
+                    "maxLines": 2
+                  },
+                  {
+                    "type": "text",
+                    "text": "12日(火)まで・はなこ",
+                    "color": "#6b7280",
+                    "size": "sm",
+                    "wrap": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "layout": "horizontal",
+            "spacing": "md",
+            "margin": "md",
+            "contents": [
+              {
+                "type": "box",
+                "layout": "vertical",
+                "width": "16px",
+                "paddingTop": "4px",
+                "contents": [
+                  {
+                    "type": "box",
+                    "layout": "vertical",
+                    "contents": [],
+                    "width": "16px",
+                    "height": "16px",
+                    "borderColor": "#9ca3af",
+                    "borderWidth": "2px",
+                    "cornerRadius": "4px"
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "layout": "vertical",
+                "flex": 1,
+                "contents": [
+                  {
+                    "type": "text",
+                    "text": "旅行の荷物をまとめる",
+                    "color": "#1f2937",
+                    "size": "md",
+                    "wrap": true,
+                    "maxLines": 2
+                  },
+                  {
+                    "type": "text",
+                    "text": "15日(金)まで",
+                    "color": "#6b7280",
+                    "size": "sm",
+                    "wrap": true
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "margin": "xl"
+      }
+    ]
+  },
+  "footer": {
+    "type": "box",
+    "layout": "vertical",
+    "contents": [
+      {
+        "type": "button",
+        "style": "secondary",
+        "height": "sm",
+        "action": {
+          "type": "uri",
+          "label": "開く",
+          "uri": "https://lifelog.example.com/?openExternalBrowser=1"
+        }
+      }
+    ]
+  }
+}
