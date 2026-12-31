@@ -437,26 +437,3 @@ export const assetBalances = sqliteTable(
     index("asset_balances_group_month").on(table.groupId, table.month),
   ],
 );
-
-// 使っていない。使わないバージョンを公開した後に、別のPRで消す。
-export const lineLinks = sqliteTable(
-  "line_links",
-  {
-    groupId: text("group_id").primaryKey(),
-    // 合言葉を出した人。通知は、この人の権限で記録を読む。
-    userId: text("user_id").notNull(),
-    // 「開く」で開くURL。末尾に/を付けない。
-    appUrl: text("app_url").notNull(),
-    // nullは、まだつながっていない。
-    lineGroupId: text("line_group_id").unique(),
-    // つながった後は、どちらもnull。
-    codeHash: text("code_hash").unique(),
-    codeExpiresAt: text("code_expires_at"),
-  },
-  (table) => [
-    foreignKey({
-      columns: [table.groupId, table.userId],
-      foreignColumns: [memberships.groupId, memberships.userId],
-    }),
-  ],
-);
