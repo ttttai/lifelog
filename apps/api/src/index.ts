@@ -15,11 +15,8 @@ import { createD1GroupRepository } from "./modules/groups/infrastructure/d1-grou
 import { createD1InvitationRepository } from "./modules/groups/infrastructure/d1-invitation-repository";
 import { invitationTokens } from "./modules/groups/infrastructure/invitation-token";
 import { createD1DatabasePing } from "./modules/health/infrastructure/d1-database-ping";
-import { sendReports } from "./modules/line/application/send-reports";
-import { createD1LineLinkRepository } from "./modules/line/infrastructure/d1-line-link-repository";
-import { lineCodes } from "./modules/line/infrastructure/line-codes";
+import { sendReport } from "./modules/line/application/send-report";
 import { createLineMessenger } from "./modules/line/infrastructure/line-messenger";
-import { createLineSignatureVerifier } from "./modules/line/infrastructure/line-signature";
 import { createD1TodoRepository } from "./modules/todos/infrastructure/d1-todo-repository";
 import { createReportSource } from "./report-source";
 import { createD1MembershipLookup } from "./shared/infrastructure/d1-group-access";
@@ -28,13 +25,16 @@ import { systemClock } from "./shared/infrastructure/system-clock";
 
 // LOCAL_LOGINは公開する設定に残さないためにwrangler.jsoncに書かず、
 // devとpreviewのスクリプトで渡す。
-// ACCESS_*とLINE_*は公開した環境のシークレット。どれも、あるとは限らない。
+// ほかは公開した環境のシークレット。どれも、あるとは限らない。
+// APP_URLから下は、LINEへの通知に使う。
 type AppEnv = Env & {
   LOCAL_LOGIN?: string;
   ACCESS_TEAM_NAME?: string;
   ACCESS_AUD?: string;
-  LINE_CHANNEL_SECRET?: string;
+  APP_URL?: string;
+  LIFELOG_GROUP_ID?: string;
   LINE_CHANNEL_ACCESS_TOKEN?: string;
+  LINE_GROUP_ID?: string;
 };
 
 // 日本時間の21時に動いたら毎週の通知、ほかは毎朝の通知。
@@ -86,10 +86,6 @@ const createDeps = (env: AppEnv) => ({
     clock: systemClock,
     ids: randomIdGenerator,
   }),
-  lineLinks: createD1LineLinkRepository(env.DB),
-  lineCodes,
-  lineMessenger: createLineMessenger(env.LINE_CHANNEL_ACCESS_TOKEN),
-  verifyLineSignature: createLineSignatureVerifier(env.LINE_CHANNEL_SECRET),
   clock: systemClock,
 });
 
@@ -107,11 +103,32 @@ export default {
   },
   // LINEへの通知。時刻はwrangler.jsoncのtriggersで決める。
   async scheduled(controller, env) {
+    const {
+      APP_URL: appUrl,
+      LIFELOG_GROUP_ID: groupId,
+      LINE_CHANNEL_ACCESS_TOKEN: accessToken,
+      LINE_GROUP_ID: lineGroupId,
+    } = env;
+    // 登録するまでは、何も送らない。
+    if (!appUrl || !groupId || !accessToken || !lineGroupId) return;
     const deps = createDeps(env);
     const hour = hourInJapan(new Date(controller.scheduledTime));
-    await sendReports(
-      { ...deps, reportSource: createReportSource(deps) },
-      hour === WEEKLY_REPORT_HOUR ? "weekly" : "daily",
-    );
+    try {
+      await sendReport(
+        {
+          ...deps,
+          lineMessenger: createLineMessenger({
+            accessToken,
+            lineGroupId,
+            appUrl,
+          }),
+          reportSource: createReportSource(deps),
+        },
+        hour === WEEKLY_REPORT_HOUR ? "weekly" : "daily",
+        groupId,
+      );
+    } catch (error) {
+      console.error("LINEへの通知に失敗しました", error);
+    }
   },
 } satisfies ExportedHandler<AppEnv>;

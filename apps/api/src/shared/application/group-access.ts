@@ -23,6 +23,8 @@ export interface MembershipLookup {
     groupId: string,
   ): Promise<{ memberId: string } | undefined>;
   findGroupId(userId: string): Promise<string | undefined>;
+  // 最初に参加した人。グループがなければundefined。
+  findFirstUserId(groupId: string): Promise<string | undefined>;
 }
 
 export async function verifyGroupAccess(

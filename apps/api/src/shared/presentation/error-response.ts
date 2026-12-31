@@ -16,7 +16,6 @@ const statusByCode: Record<ApiErrorCode, ContentfulStatusCode> = {
   invitation_used: 410,
   invitation_expired: 410,
   invitation_revoked: 410,
-  line_failed: 502,
   internal_error: 500,
 };
 

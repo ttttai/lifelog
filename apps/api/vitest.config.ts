@@ -14,5 +14,9 @@ export default defineConfig({
       },
     })),
   ],
-  test: { setupFiles: ["./test/apply-migrations.ts"] },
+  test: {
+    // scriptsのテストはNodeで動かす（pnpm test:scripts）。
+    include: ["{src,test}/**/*.test.ts"],
+    setupFiles: ["./test/apply-migrations.ts"],
+  },
 });

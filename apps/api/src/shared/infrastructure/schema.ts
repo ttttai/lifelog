@@ -393,7 +393,7 @@ export const assetBalances = sqliteTable(
   ],
 );
 
-// グループと、通知を送るLINEのグループのつながり。
+// 使っていない。使わないバージョンを公開した後に、別のPRで消す。
 export const lineLinks = sqliteTable(
   "line_links",
   {

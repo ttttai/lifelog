@@ -11,7 +11,11 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
   return createApp({
     database: { ping: async () => {} },
     users: { findOrCreateByEmail: unused },
-    memberships: { findMembership: unused, findGroupId: unused },
+    memberships: {
+      findMembership: unused,
+      findGroupId: unused,
+      findFirstUserId: unused,
+    },
     groups: {
       create: unused,
       find: unused,
@@ -83,16 +87,6 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
       saveRecord: unused,
       deleteRecord: unused,
     },
-    lineLinks: {
-      find: unused,
-      saveCode: unused,
-      delete: unused,
-      connect: unused,
-      deleteByLineGroup: unused,
-      listConnected: unused,
-    },
-    lineCodes: { issue: unused, hash: unused },
-    verifyLineSignature: async () => false,
     clock: { now: () => new Date() },
     localLoginEnabled: false,
     verifyAccess: async () => "user1@example.com",

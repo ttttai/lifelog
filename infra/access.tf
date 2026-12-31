@@ -75,13 +75,6 @@ resource "cloudflare_zero_trust_access_application" "lifelog" {
   destinations = [{
     type      = "worker"
     worker_id = cloudflare_worker.lifelog.id
-
-    # LINEはログインできないので、受け口だけを誰でも呼べるようにする。Workerが署名を確かめる。
-    # 下のパスは含まれない。ほかのパスは足さない。
-    overrides = [{
-      behavior     = "public"
-      path_pattern = "/api/line/webhook"
-    }]
   }]
 
   policies = [{

@@ -14,6 +14,7 @@ test("グループ配下のすべてのルートは、所属していなけれ�
     memberships: {
       findMembership,
       findGroupId: async () => undefined,
+      findFirstUserId: async () => undefined,
     },
     localLoginEnabled: true,
   });
