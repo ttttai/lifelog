@@ -51,6 +51,7 @@ export function stubSession(email?: string, group: Group | null = null) {
     "GET /api/groups/g1/account-book": () => json({ entries: [] }),
     "GET /api/groups/g1/assets": () => json({ accounts: [], records: [] }),
     "GET /api/groups/g1/events": () => json({ events: [] }),
+    "GET /api/groups/g1/line": () => json({ status: "unavailable" }),
     "GET /api/groups/g1/todos/open": () => json({ todos: [] }),
     "GET /api/groups/g1/todos/due": () => json({ todos: [] }),
     "GET /api/local-login/users": () =>

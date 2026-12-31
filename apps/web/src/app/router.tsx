@@ -38,6 +38,7 @@ import { NotFound, RouteError } from "./route-fallbacks";
 import {
   DisplayName,
   GroupName,
+  Line,
   Members,
   Settings,
   SettingsLayout,
@@ -213,6 +214,12 @@ const groupNameRoute = createRoute({
   component: GroupName,
   staticData: subPage,
 });
+const lineRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "line",
+  component: Line,
+  staticData: subPage,
+});
 const categoriesRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "categories",
@@ -262,6 +269,7 @@ export function createAppRouter() {
         displayNameRoute,
         membersRoute,
         groupNameRoute,
+        lineRoute,
         categoriesRoute,
         addCategoryRoute,
         editCategoryRoute,

@@ -3,15 +3,17 @@ import type { ReactNode } from "react";
 import { Screen } from "../../components/screen";
 import { SettingRow } from "./setting-row";
 
-// ログアウトとメールアドレスはauthのものなので、app/から受け取る。
+// ログアウトとメールアドレスはauth、LINE通知はlineのものなので、app/から受け取る。
 export function SettingsScreen({
   group,
   email,
+  line,
   logout,
   notice,
 }: {
   group: Group;
   email: string;
+  line: ReactNode;
   logout: ReactNode;
   notice: ReactNode;
 }) {
@@ -32,6 +34,7 @@ export function SettingsScreen({
         value={group.name}
         suffix={`・${group.members.length}人`}
       />
+      {line}
       <h2 className="mt-6 text-xs font-bold text-sub">予定と家計簿</h2>
       <SettingRow
         to="/settings/categories"

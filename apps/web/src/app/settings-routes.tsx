@@ -5,6 +5,8 @@ import { DisplayNameScreen } from "../features/groups/display-name-screen";
 import { GroupNameScreen } from "../features/groups/group-name-screen";
 import { MembersScreen } from "../features/groups/members-screen";
 import { SettingsScreen } from "../features/groups/settings-screen";
+import { LineScreen } from "../features/line/line-screen";
+import { LineSetting } from "./line-setting";
 import { LogoutSection } from "./logout-section";
 import { withGroup } from "./with-group";
 
@@ -24,6 +26,7 @@ export function Settings() {
     <SettingsScreen
       group={data.group}
       email={data.user.email}
+      line={<LineSetting group={data.group} />}
       logout={<LogoutSection />}
       notice={<ReloadErrorNotice queries={[me]} className="mt-auto" />}
     />
@@ -41,3 +44,4 @@ export const Members = withGroup(function Members({ group }) {
   );
 });
 export const GroupName = withGroup(GroupNameScreen);
+export const Line = withGroup(LineScreen);
