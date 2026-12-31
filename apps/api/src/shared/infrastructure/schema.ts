@@ -344,6 +344,51 @@ export const fixedCostShares = sqliteTable(
   ],
 );
 
+// 1か月の予算。monthから、次の行の前の月まで効く。月は`YYYY-MM`で持つ。
+export const budgets = sqliteTable(
+  "budgets",
+  {
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id),
+    month: text("month").notNull(),
+    // 予算を付けていないカテゴリの支出を受け止める分。
+    buffer: integer("buffer").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.groupId, table.month] }),
+    check("budgets_buffer", sql`${table.buffer} >= 0`),
+  ],
+);
+
+// カテゴリごとの予算。カテゴリを削除すると、一緒に消える。
+export const budgetItems = sqliteTable(
+  "budget_items",
+  {
+    groupId: text("group_id").notNull(),
+    month: text("month").notNull(),
+    categoryId: text("category_id").notNull(),
+    // いつもexpense。支出のカテゴリだけを指せるように、参照する組に入れる。
+    categoryKind: text("category_kind", { enum: ["expense"] })
+      .notNull()
+      .default("expense"),
+    amount: integer("amount").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.groupId, table.month, table.categoryId] }),
+    check("budget_items_amount", sql`${table.amount} > 0`),
+    check("budget_items_category_kind", sql`${table.categoryKind} = 'expense'`),
+    foreignKey({
+      columns: [table.groupId, table.month],
+      foreignColumns: [budgets.groupId, budgets.month],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.groupId, table.categoryId, table.categoryKind],
+      foreignColumns: [categories.groupId, categories.id, categories.kind],
+    }).onDelete("cascade"),
+  ],
+);
+
 // 資産の口座。
 export const assetAccounts = sqliteTable(
   "asset_accounts",

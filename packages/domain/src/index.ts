@@ -1,4 +1,14 @@
 export {
+  type Budget,
+  type BudgetDraft,
+  type BudgetGauge,
+  type BudgetUsage,
+  budgetAmountProblem,
+  budgetAt,
+  budgetTotal,
+  budgetUsage,
+} from "./account-book/budgets";
+export {
   changeableMonths,
   checkFixedCost,
   checkFixedCostChange,
@@ -47,6 +57,7 @@ export {
 export { amountFor, totalsOf } from "./account-book/totals";
 export {
   AMOUNT_MAX,
+  type AmountProblem,
   checkTransaction,
   type ExpenseDraft,
   type IncomeDraft,
