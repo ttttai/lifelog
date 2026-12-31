@@ -1,21 +1,30 @@
-import type { LocalDate } from "@lifelog/contract";
+import type { Group, LocalDate } from "@lifelog/contract";
 import { BackButton } from "../../components/item-placeholders";
 import { LoadErrorNotice } from "../../components/load-error";
 import { NoticeStack } from "../../components/saved-notice";
+import { Button } from "../../components/ui/button";
 import { SegmentedControl } from "../../components/ui/segmented-control";
 import { focusHeading } from "../../lib/focus-heading";
 import { retryWithFocus } from "../../lib/retry-with-focus";
+import { FilterBar } from "./filter-bar";
+import { type CategoryGroup, RANGE_REVERSED } from "./filter-options";
 import { RecentList } from "./recent-list";
 import { useRecentSearches } from "./recent-searches";
 import { SearchBox } from "./search-box";
+import {
+  filtersFor,
+  foundFor,
+  hasFilters,
+  isRangeReversed,
+  type SearchFilters,
+  type SearchTarget,
+  TARGETS,
+} from "./search-filters";
 import type { SearchItem } from "./search-item";
 import { type RenderLink, SearchResults } from "./search-results";
+import { SearchTotals } from "./search-totals";
 import { useSearchText } from "./use-search-text";
 
-/** 探す種類。省略するとすべて。 */
-export type SearchTarget = "event" | "todo" | "account-book";
-
-const TARGETS = ["event", "todo", "account-book"] as const;
 const targetLabels = {
   all: "すべて",
   event: "予定",
@@ -24,12 +33,16 @@ const targetLabels = {
 };
 
 type Props = {
-  myMemberId: string;
+  group: Group;
   today: LocalDate;
-  /** 探している言葉。空なら、まだ探していない。 */
+  /** 探している言葉。空なら、言葉では絞らない。 */
   text: string;
   target?: SearchTarget;
-  /** 見つかったもの。読み終わっていない種類は省略する。 */
+  /** すべての種類の条件。 */
+  filters: SearchFilters;
+  categories: CategoryGroup[];
+  categoriesFailure?: { retrying: boolean; onRetry: () => void };
+  /** 種類ごとに見つかったもの。探していないか、読み終わっていない種類は省略する。 */
   found: Partial<Record<SearchTarget, SearchItem[]>>;
   /** 出しているのが、前の言葉で見つかったもの。 */
   isStale: boolean;
@@ -42,49 +55,75 @@ type Props = {
   };
   onTextChange: (text: string) => void;
   onTargetChange: (target: SearchTarget | undefined) => void;
+  onFiltersChange: (changed: SearchFilters) => void;
+  onFiltersClear: () => void;
   onShowMore: () => void;
   onBack: () => void;
   renderLink: RenderLink;
 };
 
 export function SearchScreen({
-  myMemberId,
+  group,
   today,
   text,
   target,
+  filters: allFilters,
+  categories,
+  categoriesFailure,
   found,
   isStale,
   count,
   failure,
   onTextChange,
   onTargetChange,
+  onFiltersChange,
+  onFiltersClear,
   onShowMore,
   onBack,
   renderLink,
 }: Props) {
   const typed = useSearchText(text, onTextChange);
-  const recent = useRecentSearches(myMemberId);
-  const isSearching = text !== "";
-  const itemsOf = (targets: readonly SearchTarget[]) => {
-    const loaded = targets.flatMap((each) => found[each] ?? []);
-    return {
-      loaded,
-      isComplete: targets.every((each) => found[each] !== undefined),
-    };
-  };
+  const recent = useRecentSearches(group.myMemberId);
+  const filters = filtersFor(target, allFilters);
+  const isFiltered = hasFilters(filters);
+  const isReversed = isRangeReversed(filters);
+  const isSearching = text !== "" || isFiltered;
   const labelOf = (value: keyof typeof targetLabels) => {
-    const { loaded, isComplete } = itemsOf(value === "all" ? TARGETS : [value]);
-    return isSearching && isComplete
-      ? `${targetLabels[value]} ${loaded.length}`
-      : targetLabels[value];
+    const each = value === "all" ? undefined : value;
+    const count =
+      isReversed || (text === "" && !hasFilters(filtersFor(each, allFilters)))
+        ? undefined
+        : foundFor(each, found, allFilters)?.length;
+    return count === undefined
+      ? targetLabels[value]
+      : `${targetLabels[value]} ${count}`;
   };
-  const { loaded: items, isComplete } = itemsOf(target ? [target] : TARGETS);
-  const isEmpty = isSearching && isComplete && !isStale && items.length === 0;
-  const isLoading = isSearching && !isEmpty && items.length === 0 && !failure;
+  const complete =
+    isSearching && !isReversed
+      ? foundFor(target, found, allFilters)
+      : undefined;
+  // 一部を読めなくても、読めたものは出す。
+  const items =
+    complete ??
+    foundFor(
+      target,
+      { event: [], todo: [], "account-book": [], ...found },
+      allFilters,
+    ) ??
+    [];
+  const isEmpty = complete?.length === 0 && !isStale;
+  const isLoading =
+    isSearching && !isReversed && !isEmpty && items.length === 0 && !failure;
 
   const search = (next: string) => {
     const searched = typed.search(next);
     if (searched !== "") recent.remember(searched);
+  };
+
+  // 押したボタンは消えるので、フォーカスを移す。
+  const clearFilters = () => {
+    focusHeading();
+    onFiltersClear();
   };
 
   return (
@@ -104,7 +143,7 @@ export function SearchScreen({
           onClear={() => typed.search("")}
         />
       </div>
-      <div className="flex shrink-0 flex-col gap-2 pt-1 pb-4 md:flex-row">
+      <div className="flex shrink-0 flex-col gap-2.5 pt-1 pb-4 md:flex-row md:gap-3">
         <SegmentedControl
           label="探す種類"
           options={(["all", ...TARGETS] as const).map((value) => ({
@@ -115,9 +154,26 @@ export function SearchScreen({
           onChange={(value) =>
             onTargetChange(value === "all" ? undefined : value)
           }
-          className="md:w-[400px]"
+          switchBelow
+          className="md:w-[340px]"
+        />
+        <FilterBar
+          group={group}
+          today={today}
+          target={target}
+          filters={filters}
+          // 見つからないときは、結果の場所に出す。
+          showsClear={isFiltered && !isEmpty}
+          categories={categories}
+          categoriesFailure={categoriesFailure}
+          count={complete?.length}
+          onChange={onFiltersChange}
+          onClear={clearFilters}
         />
       </div>
+      {target === "account-book" && complete && complete.length > 0 && (
+        <SearchTotals items={complete} />
+      )}
       {isSearching ? (
         <SearchResults
           items={items}
@@ -125,7 +181,9 @@ export function SearchScreen({
           count={count}
           onShowMore={onShowMore}
           // 開いた結果の言葉を、次に探すときのために残す。
-          onOpen={() => recent.remember(text)}
+          onOpen={() => {
+            if (text !== "") recent.remember(text);
+          }}
           renderLink={renderLink}
         />
       ) : (
@@ -137,16 +195,35 @@ export function SearchScreen({
       )}
       {/* 変わったことを読み上げるために、文がないときも置いておく。 */}
       <div role="status" className="text-center">
-        {isEmpty ? (
-          <p className="pt-[18dvh] font-bold wrap-anywhere">
-            「{text}」は見つかりませんでした
-          </p>
+        {isReversed ? (
+          <p className="pt-10 text-sm text-sub">{RANGE_REVERSED}</p>
+        ) : isEmpty ? (
+          <div className="flex flex-col items-center gap-2 pt-[18dvh]">
+            <p className="font-bold wrap-anywhere">
+              {text === ""
+                ? "条件に合うものは見つかりませんでした"
+                : `「${text}」は見つかりませんでした`}
+            </p>
+            {isFiltered && (
+              <>
+                <p className="text-[13px] text-sub">
+                  絞り込みの条件を消すと、見つかるかもしれません。
+                </p>
+                <Button
+                  variant="secondary"
+                  onClick={clearFilters}
+                  className="mt-3 w-auto px-9 text-sm"
+                >
+                  条件を消す
+                </Button>
+              </>
+            )}
+          </div>
         ) : isLoading ? (
           <p className="pt-10 text-sm text-sub">読み込み中…</p>
         ) : (
-          isSearching &&
-          isComplete && (
-            <p className="sr-only">{items.length}件見つかりました</p>
+          complete && (
+            <p className="sr-only">{complete.length}件見つかりました</p>
           )
         )}
       </div>

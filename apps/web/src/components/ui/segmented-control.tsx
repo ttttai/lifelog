@@ -74,7 +74,7 @@ export function SegmentedControl<T extends string>({
                 描き直さないことがある。選んだ印は、値から決める。 */}
             <span
               className={cn(
-                "pointer-events-none relative flex h-full items-center justify-center rounded-full px-2 text-[13px] peer-focus-visible:outline-2 peer-focus-visible:outline-link",
+                "pointer-events-none relative flex h-full items-center justify-center rounded-full px-1 text-[13px] peer-focus-visible:outline-2 peer-focus-visible:outline-link",
                 option.value === value
                   ? "bg-white font-bold text-ink"
                   : "font-medium text-sub",

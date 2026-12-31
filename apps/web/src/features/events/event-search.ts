@@ -11,15 +11,16 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { isNotFound, requestJson } from "../../lib/api-client";
 import { compareText } from "../../lib/compare-text";
 import { eventColor } from "../../lib/event-color";
-import { ownerName } from "../../lib/member-owner";
+import { isShownFor, ownerName } from "../../lib/member-owner";
 import { checkGroup } from "../../lib/query-client";
+import { type RecordSearch, recordSearchParams } from "../../lib/record-search";
 import { searchesKey } from "./event-queries";
 import { recurrenceLabels } from "./recurrence-label";
 
 /** 言葉で探した予定。保存や削除に合わせて直す。 */
-export const eventSearchQuery = (groupId: string, text: string) =>
+export const eventSearchQuery = (groupId: string, search: RecordSearch) =>
   queryOptions({
-    queryKey: [...searchesKey(groupId), text],
+    queryKey: [...searchesKey(groupId), recordSearchParams(search)],
     // 詳細から戻ったときに、すぐ出して同じ位置に戻れるようにする。
     gcTime: 30 * 60_000,
     // 言葉を変えるたびに、画面が読み込み中に戻らないようにする。
@@ -28,7 +29,7 @@ export const eventSearchQuery = (groupId: string, text: string) =>
     queryFn: async ({ client }) => {
       try {
         return await requestJson(
-          `/api/groups/${groupId}/events/search?${new URLSearchParams({ q: text })}`,
+          `/api/groups/${groupId}/events/search?${recordSearchParams(search)}`,
           { schema: eventsResponseSchema },
         );
       } catch (error) {
@@ -38,18 +39,37 @@ export const eventSearchQuery = (groupId: string, text: string) =>
     },
   });
 
+type SearchedOptions = {
+  members: Group["members"];
+  today: LocalDate;
+  /** 省略すると全体。 */
+  member?: string;
+  from?: LocalDate;
+  to?: LocalDate;
+};
+
 /** 検索の結果に出す行。繰り返しの予定は、前回と次回だけにする。 */
 export function searchedEvents(
   events: Event[],
-  { members, today }: { members: Group["members"]; today: LocalDate },
+  {
+    members,
+    today,
+    member,
+    from = FIRST_DATE,
+    to = LAST_DATE,
+  }: SearchedOptions,
 ) {
-  const range = { from: FIRST_DATE, to: LAST_DATE, today };
   return (
-    [...events]
+    events
+      .filter(({ memberId }) => isShownFor(memberId, member))
       // 同じ日は、終日が先、次に開始時刻の順にする。
       .sort((a, b) => compareText(a.startTime ?? "", b.startTime ?? ""))
       .flatMap((event) => {
-        const { previous, next } = nearestOccurrences(event, range);
+        const { previous, next } = nearestOccurrences(event, {
+          from,
+          to,
+          today,
+        });
         return [previous, next]
           .filter((occurrence) => occurrence !== undefined)
           .map(({ startDate, endDate }) => ({

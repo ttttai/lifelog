@@ -10,13 +10,24 @@ import {
   entrySearchQuery,
   searchedEntries,
 } from "../features/account-book/entry-search";
+import { categoriesQuery } from "../features/categories/category-queries";
 import {
   eventSearchQuery,
   searchedEvents,
 } from "../features/events/event-search";
+import { NO_FILTERS } from "../features/search/filter-bar";
+import {
+  filtersFor,
+  hasFilters,
+  isRangeReversed,
+  rangeOf,
+  type SearchFilters,
+  type SearchTarget,
+} from "../features/search/search-filters";
 import type { RenderLink } from "../features/search/search-results";
 import { SearchScreen } from "../features/search/search-screen";
 import { searchedTodos, todoSearchQuery } from "../features/todos/todo-search";
+import { knownMember } from "../lib/member-owner";
 import { hasFailed, refetchAll } from "../lib/query-client";
 import { useToday } from "../lib/use-today";
 import type { SearchParams } from "./search-params";
@@ -64,23 +75,66 @@ const renderLink: RenderLink = ({ record, startDate }, props) => {
 
 // URLの言葉と種類で探して、結果を画面に渡す。
 export const Search = withGroup(function Search({ group }) {
-  const { q = "", target } = useSearch({ from: PATH });
+  const { q = "", target, ...search } = useSearch({ from: PATH });
   const count = useLocation({
     select: ({ state }) => state.searchCount ?? PAGE_SIZE,
   });
   const navigate = useNavigate();
   const leave = useLeave();
   const today = useToday();
-  const enabled = q !== "";
-  const events = useQuery({ ...eventSearchQuery(group.id, q), enabled });
-  const todos = useQuery({ ...todoSearchQuery(group.id, q), enabled });
-  const entries = useQuery({ ...entrySearchQuery(group.id, q), enabled });
-  const queries = [events, todos, entries];
+  const { eventCategories, entryCategories, period, from, to } = search;
+  const filters: SearchFilters = {
+    member: knownMember(group, search.member),
+    eventCategories,
+    entryCategories,
+    period,
+    from,
+    to,
+  };
+  const range = rangeOf(filters, today);
+  // 言葉も条件もなければ、すべての記録を読むことになるので、探さない。
+  const isSearching = (target: SearchTarget) =>
+    !isRangeReversed(range) &&
+    (q !== "" || hasFilters(filtersFor(target, filters)));
+  const events = useQuery({
+    ...eventSearchQuery(group.id, {
+      text: q,
+      ...range,
+      categoryIds: eventCategories,
+    }),
+    enabled: isSearching("event"),
+  });
+  const todos = useQuery({
+    ...todoSearchQuery(group.id, q),
+    enabled: isSearching("todo"),
+  });
+  const entries = useQuery({
+    ...entrySearchQuery(group.id, {
+      text: q,
+      ...range,
+      categoryIds: entryCategories,
+    }),
+    enabled: isSearching("account-book"),
+  });
+  const queries = [
+    isSearching("event") && events,
+    isSearching("todo") && todos,
+    isSearching("account-book") && entries,
+  ].filter((query) => query !== false);
   const failures = queries.filter(hasFailed);
-  const options = { members: group.members, today };
+  const eventKinds = useQuery(categoriesQuery(group.id, "event"));
+  const expenseKinds = useQuery(categoriesQuery(group.id, "expense"));
+  const incomeKinds = useQuery(categoriesQuery(group.id, "income"));
+  const failedKinds = [eventKinds, expenseKinds, incomeKinds].filter(hasFailed);
+  const options = {
+    members: group.members,
+    today,
+    member: filters.member,
+    ...range,
+  };
 
   // 戻るボタンで入力や切り替えをたどらないように、履歴は置き換える。
-  const change = (changed: SearchParams) =>
+  const change = (changed: SearchParams & SearchFilters) =>
     navigate({
       to: PATH,
       search: (current) => ({ ...current, ...changed }),
@@ -89,15 +143,48 @@ export const Search = withGroup(function Search({ group }) {
 
   return (
     <SearchScreen
-      myMemberId={group.myMemberId}
+      group={group}
       today={today}
       text={q}
       target={target}
+      filters={filters}
+      categories={[
+        {
+          title: "予定",
+          key: "eventCategories",
+          items: eventKinds.data?.categories,
+        },
+        {
+          title: "支出",
+          key: "entryCategories",
+          items: expenseKinds.data?.categories,
+        },
+        {
+          title: "収入",
+          key: "entryCategories",
+          items: incomeKinds.data?.categories,
+        },
+      ]}
+      categoriesFailure={
+        failedKinds.length > 0
+          ? {
+              retrying: failedKinds.some(({ isFetching }) => isFetching),
+              onRetry: () => refetchAll(failedKinds),
+            }
+          : undefined
+      }
       found={{
-        event: events.data && searchedEvents(events.data.events, options),
-        todo: todos.data && searchedTodos(todos.data.todos, options),
-        "account-book":
-          entries.data && searchedEntries(entries.data.entries, options),
+        // 探すのをやめても前の結果が残るので、探しているときだけ渡す。
+        ...(isSearching("event") &&
+          events.data && {
+            event: searchedEvents(events.data.events, options),
+          }),
+        ...(isSearching("todo") &&
+          todos.data && { todo: searchedTodos(todos.data.todos, options) }),
+        ...(isSearching("account-book") &&
+          entries.data && {
+            "account-book": searchedEntries(entries.data.entries, options),
+          }),
       }}
       isStale={queries.some(({ isPlaceholderData }) => isPlaceholderData)}
       count={count}
@@ -113,6 +200,8 @@ export const Search = withGroup(function Search({ group }) {
         if (text !== q) change({ q: text || undefined });
       }}
       onTargetChange={(target) => change({ target })}
+      onFiltersChange={change}
+      onFiltersClear={() => change(NO_FILTERS)}
       onShowMore={() =>
         navigate({
           to: PATH,

@@ -21,6 +21,8 @@ vi.mock("./lib/use-repeated-tap", async (original) => ({
 if (typeof window !== "undefined") {
   window.scrollTo = () => {};
   Element.prototype.scrollIntoView = () => {};
+  // jsdomには画面の幅がないので、スマホの幅として扱う。
+  window.matchMedia = () => ({ matches: false }) as MediaQueryList;
   // jsdomは大きさを計算しないので、変わったことも知らせない。
   window.ResizeObserver = class {
     observe() {}

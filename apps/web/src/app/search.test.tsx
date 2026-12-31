@@ -1,10 +1,16 @@
-import type { AccountBookEntry, Event, Todo } from "@lifelog/contract";
+import type {
+  AccountBookEntry,
+  Category,
+  Event,
+  Todo,
+} from "@lifelog/contract";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   json,
   offline,
+  sampleCategory,
   sampleEntry,
   sampleEvent,
   sampleGroup,
@@ -32,6 +38,15 @@ const EVENTS = "GET /api/groups/g1/events/search";
 const TODOS = "GET /api/groups/g1/todos/search";
 const ENTRIES = "GET /api/groups/g1/account-book/search";
 const hospital = { name: "病院", color: "teal" } as const;
+
+const categories: Record<string, Category[]> = {
+  event: [sampleCategory({ id: "hospital", name: "病院", kind: "event" })],
+  expense: [
+    sampleCategory({ id: "trip", name: "旅行", kind: "expense" }),
+    sampleCategory({ id: "food", name: "食費", kind: "expense" }),
+  ],
+  income: [sampleCategory({ id: "salary", name: "給与", kind: "income" })],
+};
 
 type Records = {
   events?: Event[];
@@ -81,6 +96,8 @@ function renderAt(path: string, records: Records = dentist) {
     json({ todos: found(url) ? (records.todos ?? []) : [] });
   api.routes[ENTRIES] = (_, url) =>
     json({ entries: found(url) ? (records.entries ?? []) : [] });
+  api.routes["GET /api/groups/g1/categories"] = (_, url) =>
+    json({ categories: categories[url.searchParams.get("kind") ?? ""] });
   render(<App />);
   return {
     ...api,
@@ -273,4 +290,172 @@ test("最近の検索を端末に残せなくても、結果を開ける", async
   routes["GET /api/groups/g1/todos/t1"] = () => json(dentist.todos?.[0]);
   await user.click(await screen.findByRole("link", { name: /歯医者に電話/ }));
   await screen.findByRole("heading", { level: 1, name: "Todoを編集" });
+});
+
+/** 開いた条件の画面。 */
+const panel = (name: string) => screen.findByRole("dialog", { name });
+const open = async (
+  user: ReturnType<typeof renderAt>["user"],
+  name: string,
+) => {
+  await user.click(await screen.findByRole("button", { name }));
+  return within(await panel(name));
+};
+/** 最後に探したときのクエリ。 */
+const lastQuery = (fetch: ReturnType<typeof renderAt>["fetch"], key: string) =>
+  fetch.mock.calls
+    .map(([path]) => new URL(path, "http://localhost"))
+    .findLast(({ pathname }) => key.endsWith(pathname))?.search;
+
+test("カテゴリをいくつも選ぶと、言葉がなくても探し、選ぶたびに件数が変わる", async () => {
+  const { user, routes, fetch } = renderAt("/search?target=account-book");
+  routes[ENTRIES] = (_, url) =>
+    json({
+      entries: url.searchParams
+        .getAll("category")
+        .map((id) => sampleEntry({ note: id, date: "2026-11-22" })),
+    });
+  const sheet = await open(user, "カテゴリ");
+  await sheet.findByRole("checkbox", { name: "旅行" });
+  expect(sheet.getAllByRole("group").map((group) => group.textContent)).toEqual(
+    ["支出旅行食費", "収入給与"],
+  );
+
+  await user.click(sheet.getByRole("checkbox", { name: "旅行" }));
+  await sheet.findByRole("button", { name: "1件を表示" });
+  await user.click(sheet.getByRole("checkbox", { name: "給与" }));
+  await user.click(await sheet.findByRole("button", { name: "2件を表示" }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const chip = screen.getByRole("button", { name: "カテゴリ: 旅行ほか1件" });
+  await waitFor(() => expect(document.activeElement).toBe(chip));
+  expect(results()[0]?.[0]).toBe("2026年");
+  expect(lastQuery(fetch, ENTRIES)).toBe("?q=&category=trip&category=salary");
+});
+
+test("すべての種類では、予定と家計簿のカテゴリを分けて並べ、Todoでは選べない", async () => {
+  const { user } = renderAt("/search?q=歯");
+  const sheet = await open(user, "カテゴリ");
+  await sheet.findByRole("checkbox", { name: "病院" });
+  expect(sheet.getAllByRole("group").map((group) => group.textContent)).toEqual(
+    ["予定病院", "支出旅行食費", "収入給与"],
+  );
+  await user.click(sheet.getByRole("checkbox", { name: "病院" }));
+  // 予定だけになる。
+  await user.click(await sheet.findByRole("button", { name: "3件を表示" }));
+
+  await user.click(await screen.findByRole("radio", { name: "Todo 3" }));
+  expect(screen.queryByRole("button", { name: /^カテゴリ/ })).toBeNull();
+  // Todoには関係しない条件なので、消すものがない。
+  expect(screen.queryByRole("button", { name: "条件を消す" })).toBeNull();
+});
+
+test("期間とメンバーで絞り、条件をまとめて消すと、言葉と種類が残る", async () => {
+  const { user, fetch } = renderAt("/search?q=歯&target=todo");
+  let sheet = await open(user, "期間");
+  expect(
+    sheet
+      .getAllByRole("radio")
+      .map((radio) => radio.closest("label")?.textContent),
+  ).toEqual([
+    "すべての期間",
+    "今月1/1〜1/31",
+    "今年2027/1/1〜12/31",
+    "過去1年2026/1/15〜2027/1/14",
+    "日付を選ぶ",
+  ]);
+  await user.click(sheet.getByRole("radio", { name: /過去1年/ }));
+  await user.click(await sheet.findByRole("button", { name: "1件を表示" }));
+  await waitFor(() =>
+    expect(results()).toEqual([
+      ["2026年", "12/2水歯医者を探す完了したTodo・全員1か月前"],
+    ]),
+  );
+  expect(lastQuery(fetch, EVENTS)).toBe(
+    `?q=${encodeURIComponent("歯")}&from=2026-01-15&to=2027-01-14`,
+  );
+
+  sheet = await open(user, "メンバー");
+  await user.click(sheet.getByRole("radio", { name: "はなこ" }));
+  await user.click(sheet.getByRole("button", { name: "1件を表示" }));
+  await screen.findByRole("button", { name: "メンバー: はなこ" });
+
+  await user.click(screen.getByRole("button", { name: "条件を消す" }));
+  await screen.findByRole("radio", { name: "Todo 3", checked: true });
+  expect(Object.fromEntries(search())).toEqual({ q: "歯", target: "todo" });
+  screen.getByRole("button", { name: "メンバー" });
+  screen.getByRole("button", { name: "期間" });
+});
+
+test("日付を選んで絞る。開始日が後なら、理由を出して探さない", async () => {
+  const { user, fetch } = renderAt("/search?q=歯");
+  const sheet = await open(user, "期間");
+  await user.click(sheet.getByRole("radio", { name: "日付を選ぶ" }));
+  await user.type(sheet.getByLabelText("開始日"), "2027-01-10");
+  await user.type(sheet.getByLabelText("終了日"), "2027-01-05");
+  await sheet.findByText("終了日は開始日以後にしてください");
+  expect(lastQuery(fetch, EVENTS)).toBe(
+    `?q=${encodeURIComponent("歯")}&from=2027-01-10`,
+  );
+
+  await user.clear(sheet.getByLabelText("終了日"));
+  await user.type(sheet.getByLabelText("終了日"), "2027-02-28");
+  await waitFor(() =>
+    expect(lastQuery(fetch, EVENTS)).toContain("from=2027-01-10&to=2027-02-28"),
+  );
+  await user.click(await sheet.findByRole("button", { name: /件を表示/ }));
+  await screen.findByRole("button", { name: "期間: 2027/1/10〜2/28" });
+});
+
+test("家計簿だけなら、件数と、支出と収入の合計を出す。メンバーを選ぶと、その人の分になる", async () => {
+  const { user } = renderAt("/search?q=歯&target=account-book", {
+    entries: [
+      sampleEntry({
+        note: "歯医者",
+        amount: 3000,
+        splitMethod: "half",
+        shares: [
+          { memberId: "m1", amount: 1500 },
+          { memberId: "m2", amount: 1500 },
+        ],
+      }),
+      sampleEntry({ note: "歯ブラシ", amount: 500 }),
+      sampleEntry({
+        note: "歯の給付金",
+        kind: "income",
+        amount: 2000,
+        memberId: "m1",
+        shares: [],
+      }),
+    ],
+  });
+  const sum = await screen.findByTestId("search-totals");
+  expect(sum.textContent).toBe("3件収入の合計 ￥2,000支出の合計 ￥3,500");
+  const sheet = await open(user, "メンバー");
+  await user.click(sheet.getByRole("radio", { name: "はなこ" }));
+  await waitFor(() => expect(sum.textContent).toBe("1件支出の合計 ￥1,500"));
+});
+
+test("条件で絞って見つからなければ、結果の場所からも条件を消せる", async () => {
+  const { user } = renderAt("/search?q=ハワイ&period=past-year");
+  await screen.findByText("「ハワイ」は見つかりませんでした");
+  screen.getByText("絞り込みの条件を消すと、見つかるかもしれません。");
+  await user.click(screen.getByRole("button", { name: "条件を消す" }));
+  await waitFor(() =>
+    expect(Object.fromEntries(search())).toEqual({ q: "ハワイ" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "条件を消す" })).toBeNull(),
+  );
+});
+
+test("PCでは、ボタンの下の一覧で選ぶ", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const { user } = renderAt("/search?q=歯");
+  const list = await open(user, "メンバー");
+  await user.click(list.getByRole("radio", { name: "はなこ" }));
+  await screen.findByRole("button", { name: "メンバー: はなこ", hidden: true });
+  expect(list.queryByRole("button", { name: /件を表示/ })).toBeNull();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
