@@ -264,3 +264,13 @@ test("一部を読めなければ、読めたものを出したまま、もう�
   await user.click(screen.getByRole("button", { name: "もう一度試す" }));
   await screen.findByRole("radio", { name: "すべて 7" });
 }, 15_000);
+
+test("最近の検索を端末に残せなくても、結果を開ける", async () => {
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("", "QuotaExceededError");
+  });
+  const { user, routes } = renderAt("/search?q=歯");
+  routes["GET /api/groups/g1/todos/t1"] = () => json(dentist.todos?.[0]);
+  await user.click(await screen.findByRole("link", { name: /歯医者に電話/ }));
+  await screen.findByRole("heading", { level: 1, name: "Todoを編集" });
+});

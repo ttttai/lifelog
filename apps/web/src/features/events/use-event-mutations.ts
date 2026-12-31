@@ -6,6 +6,7 @@ import {
   type NewRecord,
 } from "@lifelog/contract";
 import {
+  matchQuery,
   type QueryClient,
   useMutation,
   useQueryClient,
@@ -13,7 +14,13 @@ import {
 import { z } from "zod";
 import { isNotFound, requestJson } from "../../lib/api-client";
 import { checkGroup } from "../../lib/query-client";
-import { eventKey, eventPath, monthsKey, singlesKey } from "./event-queries";
+import {
+  eventKey,
+  eventPath,
+  monthsKey,
+  searchesKey,
+  singlesKey,
+} from "./event-queries";
 
 // 予定は月をまたぎ、繰り返すこともあるので、読み込み済みのすべての月を直す。
 // どの日に出るかは画面で計算するので、かからない月に入れても何も出ない。
@@ -30,8 +37,19 @@ async function applyChange(
     client.cancelQueries(months),
     client.cancelQueries(single),
   ]);
+  // 言葉に合うかどうかは読み直すまでわからないので、検索の結果には足さない。
+  const searches = { queryKey: searchesKey(groupId) };
   client.setQueriesData<EventsResponse>(
-    months,
+    searches,
+    (current) =>
+      current && {
+        events: current.events.flatMap((each) =>
+          each.id !== eventId ? [each] : event ? [event] : [],
+        ),
+      },
+  );
+  client.setQueriesData<EventsResponse>(
+    { ...months, predicate: (query) => !matchQuery(searches, query) },
     (current) =>
       current && {
         events: [

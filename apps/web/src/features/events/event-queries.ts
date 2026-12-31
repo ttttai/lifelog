@@ -12,6 +12,11 @@ import { checkGroup } from "../../lib/query-client";
 
 /** 読み込み済みのすべての月の予定。 */
 export const monthsKey = (groupId: string) => ["events", groupId];
+/** 言葉で探した結果のすべて。月ごとの予定と一緒に読み直す。 */
+export const searchesKey = (groupId: string) => [
+  ...monthsKey(groupId),
+  "search",
+];
 /** 読み込み済みの、1件ずつの予定のすべて。 */
 export const singlesKey = (groupId: string) => ["event", groupId];
 export const eventKey = (groupId: string, eventId: string) => [

@@ -13,13 +13,13 @@ import { compareText } from "../../lib/compare-text";
 import { eventColor } from "../../lib/event-color";
 import { ownerName } from "../../lib/member-owner";
 import { checkGroup } from "../../lib/query-client";
-import { monthsKey } from "./event-queries";
+import { searchesKey } from "./event-queries";
 import { recurrenceLabels } from "./recurrence-label";
 
-/** 言葉で探した予定。月ごとの予定と同じキーの下に置き、保存や削除に合わせて直す。 */
+/** 言葉で探した予定。保存や削除に合わせて直す。 */
 export const eventSearchQuery = (groupId: string, text: string) =>
   queryOptions({
-    queryKey: [...monthsKey(groupId), "search", text],
+    queryKey: [...searchesKey(groupId), text],
     // 詳細から戻ったときに、すぐ出して同じ位置に戻れるようにする。
     gcTime: 30 * 60_000,
     // 言葉を変えるたびに、画面が読み込み中に戻らないようにする。

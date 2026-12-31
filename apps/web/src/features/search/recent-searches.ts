@@ -14,6 +14,14 @@ function load(key: string): string[] {
   }
 }
 
+function save(key: string, words: string[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(words));
+  } catch {
+    // 端末に残せなくても、検索と、結果を開くことは続けられるようにする。
+  }
+}
+
 /**
  * 最近の検索を、新しい順に。この端末だけに残す。同じ端末でほかの人がログインしても
  * 見えないように、メンバーごとに分ける。
@@ -28,11 +36,11 @@ export function useRecentSearches(memberId: string) {
         0,
         MAX_COUNT,
       );
-      localStorage.setItem(key, JSON.stringify(next));
+      save(key, next);
       setWords(next);
     },
     clear() {
-      localStorage.removeItem(key);
+      save(key, []);
       setWords([]);
     },
   };
