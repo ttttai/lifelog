@@ -1,5 +1,6 @@
 import type {
   LocalDate,
+  RecordSearchQuery,
   Share,
   Transaction,
   TransactionDraft,
@@ -12,6 +13,8 @@ export interface TransactionRepository {
     access: GroupAccess,
     range: { from: LocalDate; to: LocalDate },
   ): Promise<Transaction[]>;
+  // メモかカテゴリの名前に言葉があるものを、listと同じ順で返す。
+  search(access: GroupAccess, query: RecordSearchQuery): Promise<Transaction[]>;
   find(
     access: GroupAccess,
     transactionId: string,

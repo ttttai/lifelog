@@ -9,7 +9,7 @@ import type { GroupAccess } from "../../../shared/application/group-access";
 import type { FixedCostRepository } from "./fixed-cost-repository";
 import type { TransactionRepository } from "./transaction-repository";
 
-const toEntry = (transaction: Transaction): AccountBookEntry => ({
+export const toEntry = (transaction: Transaction): AccountBookEntry => ({
   source: { type: "transaction", id: transaction.id },
   kind: transaction.kind,
   date: transaction.date,

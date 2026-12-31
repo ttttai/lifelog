@@ -1,4 +1,4 @@
-import type { EventDraft } from "@lifelog/contract";
+import type { EventDraft, LocalDate } from "@lifelog/contract";
 import {
   and,
   asc,
@@ -28,6 +28,10 @@ import {
   events,
   todos,
 } from "../../../shared/infrastructure/schema";
+import {
+  anyIncludes,
+  isOneOf,
+} from "../../../shared/infrastructure/search-conditions";
 import type { EventRepository } from "../application/event-repository";
 
 const FAILED = "予定の読み書きに失敗しました";
@@ -49,6 +53,25 @@ const columns = {
   // batchの結果は列の名前で取り出す。予定には、nameもcolorもない。
   category: { name: categories.name, color: categories.color },
 };
+
+const byStartDate = [asc(events.startDate), asc(events.id)];
+
+/** 期間にかかる可能性があるか。繰り返しは展開しない。 */
+const mayOverlap = ({ from, to }: { from: LocalDate; to: LocalDate }) =>
+  and(
+    lte(events.startDate, to),
+    or(
+      and(eq(events.recurrence, "none"), gte(events.endDate, from)),
+      and(
+        ne(events.recurrence, "none"),
+        or(
+          isNull(events.recurrenceUntil),
+          // 最後の回は、繰り返しの終了日から予定の長さだけ先まで続く。
+          sql`julianday(${events.recurrenceUntil}) + julianday(${events.endDate}) - julianday(${events.startDate}) >= julianday(${from})`,
+        ),
+      ),
+    ),
+  );
 
 export function createD1EventRepository(db: D1Database): EventRepository {
   const orm = drizzle(db);
@@ -78,25 +101,25 @@ export function createD1EventRepository(db: D1Database): EventRepository {
       : exists(selectableCategory(orm, groupId, "event", categoryId));
 
   return {
-    list: (access, { from, to }) =>
+    list: (access, range) =>
+      withDbErrorLog(FAILED, () =>
+        select(
+          and(eq(events.groupId, access.groupId), mayOverlap(range)),
+        ).orderBy(...byStartDate),
+      ),
+    search: (access, { q, categoryIds, ...range }) =>
       withDbErrorLog(FAILED, () =>
         select(
           and(
             eq(events.groupId, access.groupId),
-            lte(events.startDate, to),
-            or(
-              and(eq(events.recurrence, "none"), gte(events.endDate, from)),
-              and(
-                ne(events.recurrence, "none"),
-                or(
-                  isNull(events.recurrenceUntil),
-                  // 最後の回は、繰り返しの終了日から予定の長さだけ先まで続く。
-                  sql`julianday(${events.recurrenceUntil}) + julianday(${events.endDate}) - julianday(${events.startDate}) >= julianday(${from})`,
-                ),
-              ),
+            mayOverlap(range),
+            anyIncludes(
+              [events.title, events.location, events.note, categories.name],
+              q,
             ),
+            isOneOf(events.categoryId, categoryIds),
           ),
-        ).orderBy(asc(events.startDate), asc(events.id)),
+        ).orderBy(...byStartDate),
       ),
     find: (access, eventId) =>
       withDbErrorLog(FAILED, () => select(byId(access.groupId, eventId)).get()),

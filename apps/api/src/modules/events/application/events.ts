@@ -5,6 +5,7 @@ import {
   eventProblemMessage,
   type LocalDate,
   type NewRecord,
+  type RecordSearchQuery,
 } from "@lifelog/contract";
 import { AppError } from "../../../shared/application/app-error";
 import type { GroupAccess } from "../../../shared/application/group-access";
@@ -31,6 +32,14 @@ export async function listEvents(
   range: { from: LocalDate; to: LocalDate },
 ): Promise<EventsResponse> {
   return { events: await deps.events.list(access, range) };
+}
+
+export async function searchEvents(
+  deps: { events: EventRepository },
+  access: GroupAccess,
+  query: RecordSearchQuery,
+): Promise<EventsResponse> {
+  return { events: await deps.events.search(access, query) };
 }
 
 export const createEvent = (

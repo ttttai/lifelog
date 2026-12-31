@@ -5,7 +5,7 @@ import {
 } from "@lifelog/domain";
 import { z } from "zod";
 
-const queryDate = (name: string) => {
+export const queryDate = (name: string) => {
   const error = `${name}を正しく指定してください`;
   return z.string({ error }).refine(isLocalDate, { error });
 };

@@ -13,3 +13,8 @@ export function addDays(date: LocalDate, days: number): LocalDate {
 export function daysBetween(a: LocalDate, b: LocalDate): number {
   return (Date.parse(b) - Date.parse(a)) / DAY_MS;
 }
+
+export const earlierDate = (a: LocalDate, b: LocalDate): LocalDate =>
+  a < b ? a : b;
+export const laterDate = (a: LocalDate, b: LocalDate): LocalDate =>
+  a > b ? a : b;

@@ -22,6 +22,14 @@ export async function listDueTodos(
   return { todos: await deps.todos.listDue(access, range) };
 }
 
+export async function searchTodos(
+  deps: Deps,
+  access: GroupAccess,
+  text: string,
+): Promise<TodosResponse> {
+  return { todos: await deps.todos.search(access, text) };
+}
+
 export async function listEventTodos(
   deps: Deps,
   access: GroupAccess,

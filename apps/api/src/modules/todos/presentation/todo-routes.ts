@@ -2,6 +2,7 @@ import {
   type CompletedTodosResponse,
   createTodoRequestSchema,
   dateRangeQuerySchema,
+  textSearchQuerySchema,
   todoCompletionSchema,
   updateTodoRequestSchema,
 } from "@lifelog/contract";
@@ -16,6 +17,7 @@ import {
   listDueTodos,
   listEventTodos,
   listOpenTodos,
+  searchTodos,
 } from "../application/list-todos";
 import type { TodoRepository } from "../application/todo-repository";
 import {
@@ -59,6 +61,12 @@ export function todoRoutes(deps: { todos: TodoRepository }) {
         validateQuery(dateRangeQuerySchema),
         async (c) =>
           c.json(await listDueTodos(deps, c.var.access, c.req.valid("query"))),
+      )
+      .get(
+        "/:groupId/todos/search",
+        validateQuery(textSearchQuerySchema),
+        async (c) =>
+          c.json(await searchTodos(deps, c.var.access, c.req.valid("query").q)),
       )
       .get("/:groupId/events/:eventId/todos", async (c) =>
         c.json(

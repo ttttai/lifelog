@@ -1,6 +1,7 @@
 import {
   createEventRequestSchema,
   dateRangeQuerySchema,
+  recordSearchQuerySchema,
   updateEventRequestSchema,
 } from "@lifelog/contract";
 import { Hono } from "hono";
@@ -15,10 +16,11 @@ import {
   deleteEvent,
   getEvent,
   listEvents,
+  searchEvents,
   updateEvent,
 } from "../application/events";
 
-// 認証と所属の確認は、app.tsがパスにまとめてかける。
+// 認証と所属の確認は、app.tsがパスにまとめてかける。検索のパスは、:eventIdより先に置く。
 export function eventRoutes(deps: { events: EventRepository }) {
   return new Hono<GroupEnv>()
     .get("/:groupId/events", validateQuery(dateRangeQuerySchema), async (c) =>
@@ -32,6 +34,12 @@ export function eventRoutes(deps: { events: EventRepository }) {
         const { saved, isNew } = await createEvent(deps, c.var.access, input);
         return c.json(saved, isNew ? 201 : 200);
       },
+    )
+    .get(
+      "/:groupId/events/search",
+      validateQuery(recordSearchQuerySchema),
+      async (c) =>
+        c.json(await searchEvents(deps, c.var.access, c.req.valid("query"))),
     )
     .get("/:groupId/events/:eventId", async (c) =>
       c.json(await getEvent(deps, c.var.access, c.req.param("eventId"))),

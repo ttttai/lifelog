@@ -49,6 +49,7 @@ export {
   monthGrid,
   monthToRecord,
   msUntilNextDayInJapan,
+  nearestOccurrences,
   occurrencesBetween,
   parseYearMonth,
   type Recurrence,
@@ -180,6 +181,12 @@ export {
   monthlyTotalsResponseSchema,
 } from "./monthly-totals";
 export type { NewRecord } from "./new-record";
+export {
+  type RecordSearchQuery,
+  recordSearchQuerySchema,
+  SEARCH_TEXT_MAX_LENGTH,
+  textSearchQuerySchema,
+} from "./search";
 export {
   type CompletedTodosResponse,
   completedTodosResponseSchema,

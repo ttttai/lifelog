@@ -8,6 +8,7 @@ import {
   type FixedCost,
   type FixedCostRevision,
   fixedCostEntries,
+  fixedCostEntriesAround,
   isAlreadyChanged,
   isAsCreated,
   type RevisionContent,
@@ -371,4 +372,49 @@ test("選んだ月の内容がすでに同じなら、変更は済んでいる�
       false,
     );
   }
+});
+
+const searched = (
+  costs: FixedCost[],
+  change: Partial<Parameters<typeof fixedCostEntriesAround>[1]> = {},
+) =>
+  fixedCostEntriesAround(costs, {
+    from: "2000-01-01",
+    to: "2099-12-31",
+    today: "2027-03-15",
+    ...change,
+  }).map(({ source, date }) => `${source.id} ${date}`);
+
+test("検索では、これまでのすべての月と、次の1回だけを返す", () => {
+  expect(searched([cost()])).toEqual([
+    "f1 2027-01-27",
+    "f1 2027-02-27",
+    "f1 2027-03-27",
+  ]);
+  expect(searched([cost()], { today: "2027-03-27" })).toHaveLength(3);
+  expect(searched([cost()], { today: "2027-03-28" })).toEqual([
+    "f1 2027-01-27",
+    "f1 2027-02-27",
+    "f1 2027-03-27",
+    "f1 2027-04-27",
+  ]);
+});
+
+test("検索では、まだ始まらない固定費は最初の月だけを、終わった固定費はこれまでの分だけを返す", () => {
+  const later = cost({ id: "f2", revisions: [revision("2030-05")] });
+  const ended = cost({ id: "f3", endMonth: "2027-02" });
+  expect(searched([later, ended])).toEqual([
+    "f3 2027-01-27",
+    "f3 2027-02-27",
+    "f2 2030-05-27",
+  ]);
+});
+
+test("検索では、期間に入る分だけを返す", () => {
+  expect(searched([cost()], { from: "2027-02-01", to: "2027-02-28" })).toEqual([
+    "f1 2027-02-27",
+  ]);
+  expect(searched([cost()], { from: "2027-08-01", to: "2027-09-30" })).toEqual([
+    "f1 2027-08-27",
+  ]);
 });
