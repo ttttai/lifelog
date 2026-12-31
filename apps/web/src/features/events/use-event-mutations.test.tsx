@@ -38,7 +38,7 @@ test("保存した予定を、月の一覧には足し、検索の結果では�
   });
   const { current, user } = renderWithSession(<Probe />);
   const month = [...monthsKey("g1"), "2027-01-01", "2027-01-31"];
-  const { queryKey: search } = eventSearchQuery("g1", "歯");
+  const { queryKey: search } = eventSearchQuery("g1", { text: "歯" });
   const events = [sampleEvent({ id: "old", title: "歯医者" })];
   act(() => {
     current.client?.setQueryData(month, { events });

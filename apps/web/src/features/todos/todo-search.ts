@@ -7,7 +7,7 @@ import {
   todosResponseSchema,
 } from "@lifelog/contract";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import { ownerName } from "../../lib/member-owner";
+import { isShownFor, ownerName } from "../../lib/member-owner";
 import { read, todoKeys } from "./todo-queries";
 
 /** 言葉で探したTodo。完了済みも含む。 */
@@ -31,14 +31,27 @@ export const todoSearchQuery = (groupId: string, text: string) =>
 const dateOf = ({ dueDate, completedAt }: Todo) =>
   dueDate ?? (completedAt && todayInJapan(new Date(completedAt)));
 
-/** 検索の結果に出す行。 */
+type SearchedOptions = {
+  members: Group["members"];
+  today: LocalDate;
+  /** 省略すると全体。 */
+  member?: string;
+  from?: LocalDate;
+  to?: LocalDate;
+};
+
+/** 検索の結果に出す行。期間で絞ると、日付のないものは出さない。 */
 export const searchedTodos = (
   todos: Todo[],
-  { members, today }: { members: Group["members"]; today: LocalDate },
+  { members, today, member, from, to }: SearchedOptions,
 ) =>
-  todos.map((todo) => {
+  todos.flatMap((todo) => {
     const isCompleted = todo.completedAt !== null;
     const date = dateOf(todo);
+    const isInRange = date
+      ? (!from || from <= date) && (!to || date <= to)
+      : !from && !to;
+    if (!isInRange || !isShownFor(todo.memberId, member)) return [];
     return {
       key: `todo:${todo.id}`,
       record: { type: "todo" as const, id: todo.id },
