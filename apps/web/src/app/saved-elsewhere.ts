@@ -331,6 +331,8 @@ export function savedElsewhere(
   ) {
     return hiddenInAccountBook(record, search, context);
   }
+  // 結果に出るかどうかは、読み直すまでわからない。
+  if (pathname === "/search") return undefined;
   // 予定の画面には、その予定と、紐づくTodoが出る。
   const shownEventId =
     record.kind === "event"

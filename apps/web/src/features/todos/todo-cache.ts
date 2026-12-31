@@ -80,6 +80,11 @@ export async function replaceTodo(
     completed,
     (data) => data && replaceInCompleted(data, todoId, todo),
   );
+  // 言葉に合うかどうかは、読み直すまでわからない。
+  client.setQueriesData<TodosResponse>(
+    { queryKey: todoKeys.searches(groupId) },
+    (data) => data && { todos: replaceIn(data.todos, todoId, todo) },
+  );
   // 紐づける予定や締切が変わると、入る一覧も変わる。
   const replaceInEach = (
     queryKey: string[],

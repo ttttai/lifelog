@@ -5,14 +5,16 @@ import type { CalendarView } from "../features/calendar/view-switch";
 import { useToday } from "../lib/use-today";
 import { calendarMonth } from "./calendar-search";
 
-/** 家計簿の行から開いた画面で、useLeaveで戻る先を伝える名前。homeはuseLeaveと同じにする。 */
+/** 家計簿か検索の行から開いた画面で、useLeaveで戻る先を伝える名前。homeはuseLeaveと同じにする。 */
 export function useLeaveLabel(home: "/" | "/account-book") {
   const router = useRouter();
-  const isFromAccountBook = useLocation({
-    select: ({ state }) => state.openedFromAccountBook === true,
+  const { openedFromAccountBook, openedFromSearch } = useLocation({
+    select: ({ state }) => state,
   });
-  const leadsToAccountBook = router.history.canGoBack()
-    ? isFromAccountBook
+  const canGoBack = router.history.canGoBack();
+  if (canGoBack && openedFromSearch) return "検索へ戻る";
+  const leadsToAccountBook = canGoBack
+    ? openedFromAccountBook === true
     : home === "/account-book";
   return leadsToAccountBook ? "家計簿へ戻る" : "カレンダーへ戻る";
 }

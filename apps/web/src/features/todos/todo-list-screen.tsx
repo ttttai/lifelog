@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { LoadErrorNotice } from "../../components/load-error";
 import { MemberSwitch } from "../../components/member-switch";
 import { NoticeStack } from "../../components/saved-notice";
+import { SearchLink } from "../../components/search-link";
 import { Button } from "../../components/ui/button";
 import { SegmentedControl } from "../../components/ui/segmented-control";
 import { cn } from "../../lib/cn";
@@ -181,8 +182,9 @@ export function TodoListScreen({
     >
       {/* カレンダーと同じ位置に、見出しと切り替えを置く。 */}
       <header className="flex shrink-0 flex-col lg:h-16 lg:flex-row lg:items-center lg:pr-6">
-        <div className="flex h-12 shrink-0 items-center px-5 md:h-16 md:px-6">
+        <div className="flex h-12 shrink-0 items-center pr-4 pl-5 md:h-16 md:px-6 lg:pr-0">
           <h1 className="text-[22px] font-bold">Todo</h1>
+          <SearchLink target="todo" className="ml-auto lg:ml-2" />
         </div>
         <div className="flex flex-col gap-2 px-4 pt-1 md:px-6 lg:ml-auto lg:flex-row lg:gap-4 lg:p-0">
           <MemberSwitch

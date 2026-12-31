@@ -9,6 +9,10 @@ export function focusHeadingOnNavigation(router: AnyRouter) {
   router.subscribe(
     "onRendered",
     ({ fromLocation, toLocation, pathChanged }) => {
+      if (toLocation.state.startsSearch) {
+        document.querySelector<HTMLElement>("input[type=search]")?.focus();
+        return;
+      }
       // 最初に開いたときは、移る前の場所がない。
       if (!fromLocation || toLocation.state.switchedKind) return;
       // 家計簿のカテゴリを押すか、絞り込みを外すと、押したものが消える。
