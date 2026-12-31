@@ -15,7 +15,7 @@ const lineKey = (groupId: string) => ["groups", groupId, "line"];
 
 export const useLineStatus = (
   groupId: string,
-  { waiting = false }: { waiting?: boolean } = {},
+  { waitingUntil }: { waitingUntil?: string } = {},
 ) =>
   useQuery({
     queryKey: lineKey(groupId),
@@ -23,8 +23,9 @@ export const useLineStatus = (
       requestJson(`/api/groups/${groupId}/line`, {
         schema: lineStatusResponseSchema,
       }),
-    refetchInterval: ({ state }) =>
-      waiting && state.data?.status !== "connected"
+    // 合言葉の期限が切れたら、つながることはないので止める。
+    refetchInterval: () =>
+      waitingUntil && Date.now() < Date.parse(waitingUntil)
         ? WAITING_INTERVAL_MS
         : false,
   });

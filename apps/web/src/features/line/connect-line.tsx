@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
-import { useIssueLineCode } from "./use-line";
+import { useIssueLineCode, useLineStatus } from "./use-line";
 
 const timeFormat = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo",
@@ -8,14 +8,10 @@ const timeFormat = new Intl.DateTimeFormat("ja-JP", {
   minute: "2-digit",
 });
 
-export function ConnectLine({
-  groupId,
-  onIssued,
-}: {
-  groupId: string;
-  onIssued: () => void;
-}) {
+export function ConnectLine({ groupId }: { groupId: string }) {
   const issue = useIssueLineCode(groupId);
+  // つながると、この画面ごと消えて止まる。
+  useLineStatus(groupId, { waitingUntil: issue.data?.expiresAt });
   return (
     <div className="mt-6">
       {issue.data && (
@@ -34,9 +30,7 @@ export function ConnectLine({
         variant={issue.data ? "outline" : "default"}
         aria-disabled={issue.isPending || undefined}
         onClick={() => {
-          if (!issue.isPending) {
-            issue.mutate(undefined, { onSuccess: onIssued });
-          }
+          if (!issue.isPending) issue.mutate();
         }}
       >
         {issue.data ? "合言葉を作り直す" : "つなぐ"}

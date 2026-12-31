@@ -1,5 +1,4 @@
 import type { Group } from "@lifelog/contract";
-import { useState } from "react";
 import { LoadError } from "../../components/load-error";
 import { Loading } from "../../components/loading";
 import { Screen } from "../../components/screen";
@@ -10,8 +9,7 @@ import { ConnectedLine } from "./connected-line";
 import { useLineStatus } from "./use-line";
 
 export function LineScreen({ group }: { group: Group }) {
-  const [waiting, setWaiting] = useState(false);
-  const line = useLineStatus(group.id, { waiting });
+  const line = useLineStatus(group.id);
   if (!line.data) {
     return hasFailed(line) ? (
       <LoadError onRetry={() => line.refetch()} />
@@ -27,9 +25,7 @@ export function LineScreen({ group }: { group: Group }) {
         毎週日曜の21時に今週の支出と来週の予定を、毎朝7時に今日の予定と締切のTodoを、LINEのグループに送ります。
       </p>
       {status === "connected" && <ConnectedLine groupId={group.id} />}
-      {status === "disconnected" && (
-        <ConnectLine groupId={group.id} onIssued={() => setWaiting(true)} />
-      )}
+      {status === "disconnected" && <ConnectLine groupId={group.id} />}
       {status === "unavailable" && (
         <p className="mt-6 text-sm text-sub">
           LINEの準備がまだ終わっていないため、使えません。

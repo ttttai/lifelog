@@ -35,7 +35,13 @@ test("サーバーにLINEの設定がなければ、設定に出さない", asyn
 });
 
 test("合言葉を出してコピーし、LINEに送るとつながった画面に替わる", async () => {
-  const { routes, line, user } = renderAt("/settings", "disconnected");
+  vi.useFakeTimers({
+    toFake: ["Date"],
+    now: new Date("2027-01-10T12:00:00.000Z"),
+  });
+  const { fetch, routes, line, user } = renderAt("/settings", "disconnected");
+  const statusCalls = () =>
+    fetch.mock.calls.filter(([path]) => path === "/api/groups/g1/line").length;
   routes["POST /api/groups/g1/line/code"] = () =>
     json({ code: CODE, expiresAt: "2027-01-10T12:10:00.000Z" }, 201);
 
@@ -58,7 +64,31 @@ test("合言葉を出してコピーし、LINEに送るとつながった画面�
       { timeout: 5000 },
     ),
   ).toBeVisible();
-}, 10_000);
+
+  // つながった後は、確かめ続けない。
+  const calls = statusCalls();
+  await new Promise((resolve) => setTimeout(resolve, 3500));
+  expect(statusCalls()).toBe(calls);
+}, 15_000);
+
+test("合言葉の期限が切れたら、つながったかを確かめるのをやめる", async () => {
+  vi.useFakeTimers({
+    toFake: ["Date"],
+    now: new Date("2027-01-10T12:00:00.000Z"),
+  });
+  const { fetch, routes, user } = renderAt("/settings/line", "disconnected");
+  routes["POST /api/groups/g1/line/code"] = () =>
+    json({ code: CODE, expiresAt: "2027-01-10T12:10:00.000Z" }, 201);
+  await user.click(await button("つなぐ"));
+  await screen.findByText(CODE);
+
+  vi.setSystemTime(new Date("2027-01-10T12:10:00.000Z"));
+  // すでに予約された1回が終わるまで待つ。
+  await new Promise((resolve) => setTimeout(resolve, 3500));
+  const calls = fetch.mock.calls.length;
+  await new Promise((resolve) => setTimeout(resolve, 3500));
+  expect(fetch.mock.calls.length).toBe(calls);
+}, 15_000);
 
 test("カードを試しに送り、送らなかったときと失敗したときは知らせる", async () => {
   const { routes, user } = renderAt("/settings/line", "connected");
