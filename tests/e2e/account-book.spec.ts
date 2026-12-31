@@ -680,6 +680,78 @@ test("カテゴリを押して選び直すのを繰り返し、読み込み直�
   await remove();
 });
 
+test("予算を決めると残りが出て、明細から戻れる。幅320pxと200%の文字でもはみ出さない", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  const month = inScreenYear("09");
+  const remove = await createTransactions(page, [
+    { date: `${month}-10`, amount: 26_000 },
+    { date: `${month}-11`, amount: 3000, category: "日用品" },
+  ]);
+  const main = page.getByRole("main");
+  await page.goto(`/account-book?month=${month}`);
+  await choice(page, "表示する内容", "予算").check();
+  await main.getByRole("link", { name: "予算を決める" }).click();
+  await button(page, "＋ カテゴリを追加").click();
+  await page.getByRole("dialog").getByRole("button", { name: "食費" }).click();
+  await expect(field(page, "食費の予算")).toBeFocused();
+  await page.keyboard.type("20000");
+  await field(page, "バッファの予算").fill("10000");
+  await button(page, "保存").click();
+
+  await expect(page).toHaveURL(`/account-book?month=${month}&tab=budget`);
+  await expect(main.getByRole("listitem")).toHaveText([
+    /食費.*￥6,000 超過/,
+    /バッファ.*日用品.*あと ￥7,000/,
+  ]);
+  await main.getByRole("link", { name: /食費/ }).click();
+  await expect(main.getByText("合計 ￥26,000")).toBeVisible();
+  await page.goBack();
+  await chosenTab(page, "予算");
+
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const path of [
+    `/account-book?month=${month}&tab=budget`,
+    `/budgets/${month}`,
+  ]) {
+    await page.goto(path);
+    await expect(main.getByText("バッファ").first()).toBeVisible();
+    await expect(async () => expect(await overflow()).toBe(0)).toPass();
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await expect(async () => expect(await overflow()).toBe(0)).toPass();
+  }
+
+  // 4つの切り替えの名前は、どの幅でも省略しない。
+  await page.goto(`/account-book?month=${inScreenYear("12")}`);
+  const tabs = page.getByRole("group", { name: "表示する内容", exact: true });
+  for (const width of [320, 375, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const clipped = () =>
+      tabs
+        .locator("span.truncate")
+        .evaluateAll((names) =>
+          names
+            .filter((name) => name.scrollWidth > name.clientWidth)
+            .map((name) => name.textContent),
+        );
+    await expect(async () => {
+      expect(await clipped()).toEqual([]);
+      expect(await overflow()).toBe(0);
+    }).toPass();
+  }
+  await page.goto(`/budgets/${month}`);
+
+  // 先の月にも効き続けるので、やめる。
+  await button(page, "食費の予算を外す").click();
+  await field(page, "バッファの予算").fill("0");
+  await button(page, "保存").click();
+  await expect(main.getByText("まだ予算がありません")).toBeVisible();
+  await remove();
+});
+
 // 固定費だけで使う年。先の月にも出続けるので、テストの終わりに必ず消す。
 const inFixedCostYear = (monthAndDay: string) =>
   `${test.info().project.name.startsWith("mobile") ? 2085 : 2086}-${monthAndDay}`;
@@ -888,7 +960,7 @@ test("PCでは、家計簿の表示の切り替えの名前が省略されない
         .evaluateAll((names) =>
           names.map((name) => name.scrollWidth <= name.clientWidth),
         ),
-    ).toEqual(Array(6).fill(true)),
+    ).toEqual(Array(7).fill(true)),
   ).toPass();
 });
 
