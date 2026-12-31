@@ -2,6 +2,7 @@ import type { TransactionKind } from "@lifelog/contract";
 import { TextField } from "../../components/text-field";
 import { cn } from "../../lib/cn";
 import { useYenInput } from "../../lib/use-yen-input";
+import { useKeypadInput } from "./use-amount-keypad";
 
 // 標準の大きさでは30px。文字を大きくしても8桁が収まるように、画面の幅で抑える。
 // 記号と数字がずれないように、高さと余白は文字の大きさに合わせる。
@@ -33,6 +34,7 @@ export function AmountField({ kind, value, error, readOnly, onChange }: Props) {
           color,
         )}
         {...useYenInput(onChange)}
+        {...useKeypadInput()}
       />
       {/* 記号を押しても入力できるように、入力欄の上に重ねる。 */}
       <span

@@ -24,6 +24,8 @@ type Props = {
   day: LocalDate;
   /** 最初に入れておくもの。 */
   draft: AddDraft;
+  /** 種類を切り替えて開いた。フォーカスは切り替えに置く。 */
+  switched: boolean;
   kindSwitch: KindSwitch;
   categoryGrid: CategoryGridSlot;
   categoryPicker: CategoryPickerSlot;
@@ -40,6 +42,7 @@ export function AddTransactionScreen({
   kind,
   day,
   draft,
+  switched,
   kindSwitch,
   categoryGrid,
   categoryPicker,
@@ -56,7 +59,7 @@ export function AddTransactionScreen({
   );
 
   return (
-    <Screen className="px-5 pt-1">
+    <Screen className="px-5 pt-1 has-data-amount-keypad:pb-0">
       <SubHeader
         title="追加"
         leading={<CancelButton onCancel={onCancel} />}
@@ -67,6 +70,8 @@ export function AddTransactionScreen({
         group={group}
         kind={kind}
         initialValues={initialValues}
+        // キーボードでは、矢印キーで続けて切り替えられるようにする。
+        startsWithAmount={switched ? "touch" : "always"}
         categoryGrid={categoryGrid}
         categoryPicker={categoryPicker}
         header={(transaction) => kindSwitch({ draft: { transaction }, saving })}

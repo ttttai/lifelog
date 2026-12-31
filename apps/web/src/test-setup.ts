@@ -21,8 +21,16 @@ vi.mock("./lib/use-repeated-tap", async (original) => ({
 if (typeof window !== "undefined") {
   window.scrollTo = () => {};
   Element.prototype.scrollIntoView = () => {};
-  // jsdomには画面の幅がないので、スマホの幅として扱う。
-  window.matchMedia = () => ({ matches: false }) as MediaQueryList;
+  // jsdomは画面の幅も指での操作も調べられないので、幅はスマホ、操作はマウスとして扱う。
+  // 指で操作する端末にするテストは、test-touch.tsを使う。
+  window.matchMedia = (media) =>
+    Object.assign(new EventTarget(), {
+      media,
+      matches: false,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+    });
   // jsdomは大きさを計算しないので、変わったことも知らせない。
   window.ResizeObserver = class {
     observe() {}

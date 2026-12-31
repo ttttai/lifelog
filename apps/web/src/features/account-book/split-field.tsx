@@ -11,6 +11,7 @@ import {
   type SplitInput,
   typedShare,
 } from "./split-values";
+import { useKeypadInput } from "./use-amount-keypad";
 
 export const SPLIT_OPTIONS: { value: SplitMethod; label: string }[] = [
   { value: "single", label: "一人" },
@@ -187,6 +188,7 @@ function ShareInput({
           className="field-sizing-content h-8 max-w-32 min-w-4 bg-transparent text-right outline-none placeholder:text-sub"
           {...invalidProps(id, error)}
           {...useYenInput(onChange)}
+          {...useKeypadInput()}
         />
       </span>
     </label>

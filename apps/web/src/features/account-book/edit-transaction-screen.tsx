@@ -58,7 +58,7 @@ export function EditTransactionScreen({
 
   // 中身が入れ替わっても見出しは残す。作り直すと、見出しに移したフォーカスが外れる。
   return (
-    <Screen className="px-5 pt-1 pb-4">
+    <Screen className="px-5 pt-1 pb-4 has-data-amount-keypad:pb-0">
       <SubHeader
         title={kindName ? `${kindName}を編集` : "編集"}
         leading={
@@ -102,6 +102,7 @@ export function EditTransactionScreen({
             group={group}
             kind={opened.kind}
             initialValues={editValues(opened, group)}
+            startsWithAmount="never"
             categoryGrid={categoryGrid}
             categoryPicker={categoryPicker}
             onSave={(draft, onError) =>

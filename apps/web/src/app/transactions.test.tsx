@@ -30,6 +30,7 @@ import {
 } from "../test-api";
 import { contrast, rgbOf } from "../test-colors";
 import { findHome } from "../test-home";
+import { stubTouch } from "../test-touch";
 import { App } from "./app";
 
 vi.mock("../features/calendar/observe-lanes", () => ({
@@ -1000,4 +1001,152 @@ test("支出のカテゴリを変えると、読み込み済みの家計簿を�
     queryKey: ["account-book", "g1"],
   });
   expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["events", "g1"] });
+});
+
+const keypad = () => screen.queryByRole("group", { name: "金額のキーパッド" });
+const press = async (user: User, ...names: string[]) => {
+  const pad = within(screen.getByRole("group", { name: "金額のキーパッド" }));
+  for (const name of names) await user.click(pad.getByRole("button", { name }));
+};
+const caret = (input: HTMLElement) =>
+  (input as HTMLInputElement).selectionStart;
+
+test("PCでは、追加の画面を開くとそのまま金額を打て、キーパッドは出ない", async () => {
+  const { user } = renderAt("/account-book");
+  // jsdomでは、スマホとPCの「追加」が両方見える。
+  const [add] = await screen.findAllByRole("link", { name: "追加" });
+  await user.click(add as HTMLElement);
+  await heading("追加");
+
+  await waitFor(() => expect(field("金額")).toHaveFocus());
+  await user.keyboard("1200");
+  expect(field("金額")).toHaveValue("1,200");
+  expect(field("金額")).toHaveAttribute("inputmode", "numeric");
+  expect(keypad()).not.toBeInTheDocument();
+});
+
+test("スマホでは、最初から出ているキーパッドで打って保存できる", async () => {
+  stubTouch();
+  const { user, sent } = renderAt(NEW);
+  await heading("追加");
+  expect(field("金額")).toHaveFocus();
+  // 端末のキーボードを出さない。
+  expect(field("金額")).toHaveAttribute("inputmode", "none");
+
+  await press(user, "1", "2", "00", "5", "1文字消す", "0");
+  expect(field("金額")).toHaveValue("12,000");
+  expect(screen.getByText("12,000円")).toHaveAttribute("role", "status");
+  // カテゴリを選んでも閉じず、続けて打てる。
+  await chooseCategory(user, "外食");
+  await press(user, "0");
+  expect(field("金額")).toHaveValue("120,000");
+  expect(field("金額")).toHaveFocus();
+  await press(user, "保存");
+
+  await findHome();
+  expect(sent("POST")).toEqual([
+    expect.objectContaining({ amount: 120_000, categoryId: "dining" }),
+  ]);
+});
+
+test("キーパッドは、カーソルの場所に打ち、選んだ文字を消す", async () => {
+  stubTouch();
+  const { user } = renderAt(NEW);
+  await heading("追加");
+  const amount = field("金額") as HTMLInputElement;
+  // 何もなければ、消しても変わらない。
+  await press(user, "1文字消す", "1", "2", "3", "4", "5");
+  amount.setSelectionRange(1, 1);
+  await press(user, "9");
+  expect(amount).toHaveValue("192,345");
+  expect(caret(amount)).toBe(2);
+  await press(user, "1文字消す");
+  expect(amount).toHaveValue("12,345");
+  expect(caret(amount)).toBe(1);
+  amount.setSelectionRange(0, 4);
+  await press(user, "1文字消す");
+  expect(amount).toHaveValue("45");
+  amount.select();
+  await press(user, "7");
+  expect(amount).toHaveValue("7");
+});
+
+test("キーパッドは、閉じるキーかほかの欄で閉じ、金額を押すとまた出る", async () => {
+  stubTouch();
+  const { user } = renderAt(NEW);
+  await heading("追加");
+  await press(user, "キーパッドを閉じる");
+  expect(keypad()).not.toBeInTheDocument();
+  await closed();
+  await user.click(field("金額"));
+  expect(keypad()).toBeInTheDocument();
+
+  for (const press of [
+    () => user.click(field("日付")),
+    () => user.click(field("メモ")),
+    () => pick(user, "負担の分け方", "割り勘"),
+  ]) {
+    await press();
+    expect(keypad()).not.toBeInTheDocument();
+    await user.click(field("金額"));
+    expect(keypad()).toBeInTheDocument();
+  }
+  expect(field("メモ")).not.toHaveAttribute("inputmode");
+
+  // 一覧から選んで戻っても閉じない。
+  await tilesShown("食費", "外食");
+  await chooseFromAll(user, "食費");
+  expect(keypad()).toBeInTheDocument();
+});
+
+test("「カスタム」の負担額も、キーパッドで打てる", async () => {
+  stubTouch();
+  const { user } = renderAt(NEW);
+  await heading("追加");
+  await press(user, "5", "00", "0");
+  await pick(user, "負担の分け方", "カスタム");
+  expect(field("はなこの負担")).toHaveAttribute("inputmode", "none");
+  // 名前を押しても、入力欄を押したことになる。
+  await user.click(screen.getByText("はなこの負担"));
+  await press(user, "2", "00", "0");
+  expect(field("はなこの負担")).toHaveValue("2,000");
+  expect(field("たろうの負担")).toHaveValue("3,000");
+  expect(field("金額")).toHaveValue("5,000");
+});
+
+test("種類を切り替えて開いた収入の画面でも、キーパッドで打てる", async () => {
+  stubTouch();
+  const { user } = renderAt(NEW);
+  await heading("追加");
+  await pick(user, "追加するもの", "収入");
+  await waitFor(() => expect(checked("追加するもの")).toBe("収入"));
+  await waitFor(() => expect(field("金額")).toHaveFocus());
+  await press(user, "3");
+  expect(field("金額")).toHaveValue("3");
+  await user.click(screen.getByRole("radio", { name: "はなこ" }));
+  expect(keypad()).not.toBeInTheDocument();
+});
+
+test("編集の画面では、金額を押すまでキーパッドを出さない", async () => {
+  stubTouch();
+  const { user, sent } = renderAt("/transactions/dinner/edit", {
+    initial: [dinner],
+  });
+  await heading("支出を編集");
+  expect(keypad()).not.toBeInTheDocument();
+  await user.click(field("金額"));
+  await press(user, "0", "保存");
+  await findHome();
+  expect(sent("PUT")).toEqual([expect.objectContaining({ amount: 50_000 })]);
+});
+
+test("保存している間は、キーパッドで打てない", async () => {
+  stubTouch();
+  const { user, routes } = renderAt(NEW);
+  await heading("追加");
+  await press(user, "8");
+  await chooseCategory(user, "食費");
+  routes[`POST ${TRANSACTIONS}`] = () => new Promise<Response>(() => {});
+  await press(user, "保存", "5", "1文字消す");
+  expect(field("金額")).toHaveValue("8");
 });
