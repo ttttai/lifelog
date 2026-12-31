@@ -1,4 +1,5 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** 右に置く操作の見た目。 */
@@ -31,13 +32,8 @@ export function SubHeader({
 
 export function BackIcon() {
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 6 12"
-      className="h-3 w-1.5 overflow-visible fill-none stroke-ink stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"
-    >
-      <path d="M6 0L0 6L6 12" />
-    </svg>
+    // 矢印の左端を、画面の左の余白にそろえる。
+    <ChevronLeft className="-ml-2.25 size-6 shrink-0 stroke-ink" />
   );
 }
 

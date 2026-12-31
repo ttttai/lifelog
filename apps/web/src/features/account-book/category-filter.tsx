@@ -1,4 +1,5 @@
 import type { CategoryKind } from "@lifelog/contract";
+import { X } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
 import { formatSignedYen, formatYen } from "../../lib/yen";
@@ -31,13 +32,7 @@ export function CategoryFilter({
       >
         <span className="flex min-h-7 items-center gap-1.5 rounded-[14px] bg-ink px-4 py-1 text-xs/4 font-bold text-white outline-offset-2 group-focus-visible:outline-2 group-focus-visible:outline-link">
           <span className="wrap-anywhere">{name}</span>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 8 8"
-            className="size-2 shrink-0 fill-none stroke-current stroke-[1.5] [stroke-linecap:round]"
-          >
-            <path d="M0 0L8 8M8 0L0 8" />
-          </svg>
+          <X className="-mx-1 size-4 shrink-0" />
         </span>
       </button>
       {total && (

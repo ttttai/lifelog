@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { type ReactNode, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
@@ -124,13 +125,7 @@ export function Sheet({
               onClick={ignoreRepeatedTap}
               className="flex cursor-pointer items-center justify-center text-sub max-md:sr-only max-md:focus-visible:not-sr-only max-md:focus-visible:ml-auto md:absolute md:top-2.5 md:right-[9px] md:size-11"
             >
-              <svg
-                aria-hidden="true"
-                viewBox="-1 -1 14 14"
-                className="size-3.5 fill-none stroke-current stroke-2 [stroke-linecap:round]"
-              >
-                <path d="M0 0 12 12M12 0 0 12" />
-              </svg>
+              <X className="size-6" />
             </Dialog.Close>
           </div>
           {/* スクロールするときは、キーボードでも動かせるようにする。

@@ -6,6 +6,7 @@ import type {
   YearMonth,
 } from "@lifelog/contract";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
+import { X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CategoryLabel } from "../../components/category-label";
@@ -387,13 +388,7 @@ function AmountRow({
               }}
               className="flex size-11 cursor-pointer items-center justify-center text-sub"
             >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 10 10"
-                className="size-2.5 overflow-visible fill-none stroke-current stroke-[1.5] [stroke-linecap:round]"
-              >
-                <path d="M0 0L10 10M10 0L0 10" />
-              </svg>
+              <X className="size-5" />
             </button>
           )}
         </span>

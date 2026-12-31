@@ -1,4 +1,5 @@
 import type { Todo } from "@lifelog/contract";
+import { X } from "lucide-react";
 import { type Ref, useId } from "react";
 import { cn } from "../../lib/cn";
 import { ignoreRepeatedTap } from "../../lib/use-repeated-tap";
@@ -31,13 +32,7 @@ function CloseButton({
       }}
       className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg"
     >
-      <svg
-        aria-hidden="true"
-        viewBox="-1 -1 14 14"
-        className="size-3 fill-none stroke-current stroke-2 [stroke-linecap:round]"
-      >
-        <path d="M0 0 12 12M12 0 0 12" />
-      </svg>
+      <X className="size-5" />
     </button>
   );
 }

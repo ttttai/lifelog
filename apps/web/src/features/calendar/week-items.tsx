@@ -17,7 +17,7 @@ function Box({ done }: { done: boolean }) {
         done && "bg-sub",
       )}
     >
-      {done && <CheckMark className="h-1 w-1.5 md:h-[5px] md:w-[7px]" />}
+      {done && <CheckMark className="size-2.25 md:size-2.75" />}
     </span>
   );
 }

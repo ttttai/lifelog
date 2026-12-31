@@ -6,6 +6,7 @@ import {
   type YearMonth,
 } from "@lifelog/contract";
 import { useQuery } from "@tanstack/react-query";
+import { Eye, EyeOff } from "lucide-react";
 import { SummaryCard } from "../../components/summary-card";
 import { formatYen } from "../../lib/yen";
 import { assetsQuery } from "./asset-queries";
@@ -30,6 +31,7 @@ export function AssetCard({
 }) {
   const { data } = useQuery(assetsQuery(group.id));
   const { hidden, toggle } = useAmountHidden();
+  const EyeMark = hidden ? EyeOff : Eye;
   const latest =
     data &&
     latestAssetTotal(data.records, accountsFor(data.accounts, member), month);
@@ -48,7 +50,7 @@ export function AssetCard({
             // 見た目は小さいまま、押せる範囲を44pxにする。
             className="absolute -top-1.5 right-4 flex size-11 cursor-pointer touch-manipulation items-center justify-center rounded-lg text-sub focus-visible:outline-2 focus-visible:-outline-offset-8 focus-visible:outline-link"
           >
-            <EyeIcon crossed={hidden} />
+            <EyeMark strokeWidth={1.75} className="size-5.5" />
           </button>
         )
       }
@@ -72,19 +74,5 @@ export function AssetCard({
         )}
       </span>
     </SummaryCard>
-  );
-}
-
-function EyeIcon({ crossed }: { crossed: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 20 14"
-      className="h-3.5 w-5 overflow-visible fill-none stroke-current stroke-[1.5] [stroke-linecap:round] [stroke-linejoin:round]"
-    >
-      <path d="M1 7c2-3.7 5.2-6 9-6s7 2.3 9 6c-2 3.7-5.2 6-9 6S3 10.7 1 7Z" />
-      <circle cx="10" cy="7" r="2.7" />
-      {crossed && <path d="M3 14 17 0" />}
-    </svg>
   );
 }

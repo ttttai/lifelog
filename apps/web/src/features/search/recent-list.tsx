@@ -31,7 +31,7 @@ export function RecentList({ words, onSelect, onClear }: Props) {
               onClick={() => onSelect(word)}
               className="flex min-h-[46px] w-full cursor-pointer items-center gap-3 py-2 text-left text-[15px] -outline-offset-2 focus-visible:outline-2 focus-visible:outline-link"
             >
-              <SearchIcon className="size-4 stroke-faint" />
+              <SearchIcon className="-m-0.25 size-4.5 stroke-faint" />
               <span className="min-w-0 wrap-anywhere">{word}</span>
             </button>
           </li>

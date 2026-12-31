@@ -1,4 +1,11 @@
 import { Link, Outlet, useMatches, useSearch } from "@tanstack/react-router";
+import {
+  Calendar,
+  CreditCard,
+  Plus,
+  Settings2,
+  SquareCheck,
+} from "lucide-react";
 import { Fragment } from "react";
 import { SavedNoticeProvider } from "../components/saved-notice";
 import { useMe } from "../features/auth/use-me";
@@ -10,25 +17,25 @@ const items = [
     label: "カレンダー",
     // 「/」はすべての画面の先頭に当たるので、完全に一致したときだけ選ぶ。
     exact: true,
-    icon: "M3 5H19V20H3ZM3 9H19M7 2V6M15 2V6",
+    Icon: Calendar,
   },
   {
     to: "/todos",
     label: "Todo",
     exact: false,
-    icon: "M3 3H19V19H3ZM8 11L10 13L14 9",
+    Icon: SquareCheck,
   },
   {
     to: "/account-book",
     label: "家計簿",
     exact: false,
-    icon: "M2 4H20V18H2ZM2 9H20",
+    Icon: CreditCard,
   },
   {
     to: "/settings",
     label: "設定",
     exact: false,
-    icon: "M4 7H13M17 7H19M4 16H6M10 16H19M17 7A2 2 0 1 1 13 7A2 2 0 1 1 17 7M10 16A2 2 0 1 1 6 16A2 2 0 1 1 10 16",
+    Icon: Settings2,
   },
 ] as const;
 
@@ -71,7 +78,7 @@ export function AppShell() {
           <ul className="flex md:mt-5 md:flex-col md:gap-1.5">
             {/* 見た目とTabの順がそろうように、並べ替えずに、幅ごとの位置に置く。 */}
             <AddItem className="max-md:hidden" />
-            {items.map(({ to, label, exact, icon }, index) => (
+            {items.map(({ to, label, exact, Icon }, index) => (
               <Fragment key={to}>
                 {index === ADD_INDEX && <AddItem className="md:hidden" />}
                 <li className="flex-1 md:flex-none">
@@ -88,13 +95,7 @@ export function AppShell() {
                       "md:h-[42px] md:flex-row md:justify-start md:gap-2.5 md:rounded-[10px] md:px-3 md:text-sm md:aria-[current=page]:bg-surface",
                     )}
                   >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 22 22"
-                      className="size-[22px] fill-none stroke-current stroke-[1.8] [stroke-linecap:round] [stroke-linejoin:round] max-md:group-aria-[current=page]:stroke-[2.4]"
-                    >
-                      <path d={icon} />
-                    </svg>
+                    <Icon className="size-[22px] max-md:group-aria-[current=page]:stroke-[2.6]" />
                     {label}
                   </Link>
                 </li>
@@ -158,13 +159,8 @@ function AddItem({ className }: { className: string }) {
         activeOptions={{ includeSearch: false }}
         className="flex size-[46px] items-center justify-center gap-1.5 rounded-full bg-ink text-sm font-bold text-white outline-offset-2 md:h-[42px] md:w-full md:rounded-[10px]"
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          className="size-4 overflow-visible fill-none stroke-current stroke-[2.2] [stroke-linecap:round] md:size-2.5 md:stroke-[3]"
-        >
-          <path d="M8 0V16M0 8H16" />
-        </svg>
+        {/* 文字との間が広がらないように、印の余白を詰める。 */}
+        <Plus className="size-[28px] md:-mx-[4px] md:size-[18px] md:stroke-[2.5]" />
         <span className="max-md:sr-only">追加</span>
       </Link>
     </li>

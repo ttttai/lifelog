@@ -1,6 +1,7 @@
 import type { Category, Group, LocalDate } from "@lifelog/contract";
 import { isLocalDate, LAST_DATE } from "@lifelog/contract";
 import { type ReactNode, useId, useState } from "react";
+import { Chevron } from "../../components/chevron";
 import { pickerClass } from "../../components/input-class";
 import { RETRYING, RetryButton } from "../../components/load-error";
 import { CheckMark } from "../../components/ui/checkbox";
@@ -47,7 +48,7 @@ function OptionRow({ name, checked, onSelect, aside, children }: OptionProps) {
         {children}
       </span>
       {aside && <span className="text-xs text-sub tabular-nums">{aside}</span>}
-      {checked && <CheckMark className="h-[9px] w-3 shrink-0" />}
+      {checked && <CheckMark className="-mx-0.75 size-4.5" />}
     </label>
   );
 }
@@ -135,17 +136,7 @@ export function PeriodOptions({
           setPicking(true);
           pickDate({});
         }}
-        aside={
-          !isPicking && (
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 5 8"
-              className="mr-1 h-2.5 w-1.5 overflow-visible fill-none stroke-current stroke-[1.5] [stroke-linecap:round] [stroke-linejoin:round]"
-            >
-              <path d="M0 0 4 4 0 8" />
-            </svg>
-          )
-        }
+        aside={!isPicking && <Chevron className="mr-[5px] stroke-current" />}
       >
         日付を選ぶ
       </OptionRow>
@@ -266,7 +257,7 @@ export function CategoryOptions({
                 )}
               />
               <span className="min-w-0 wrap-anywhere">{name}</span>
-              {checked && <CheckMark className="ml-0.5 h-[7px] w-2.5" />}
+              {checked && <CheckMark className="-mr-0.75 -ml-0.25 size-4" />}
             </label>
           );
         })}

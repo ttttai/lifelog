@@ -1,4 +1,5 @@
 import { SEARCH_TEXT_MAX_LENGTH } from "@lifelog/contract";
+import { X } from "lucide-react";
 import { useRef } from "react";
 import { SearchIcon } from "../../components/search-icon";
 
@@ -23,7 +24,7 @@ export function SearchBox({ value, onChange, onSubmit, onClear }: Props) {
         }}
         className="relative flex h-10 items-center rounded-xl bg-surface text-sub outline-ink focus-within:outline-2"
       >
-        <SearchIcon className="pointer-events-none absolute left-3" />
+        <SearchIcon className="pointer-events-none absolute left-[11px]" />
         {/* 16px未満にすると、iOSは入力のときに画面を拡大する。 */}
         <input
           ref={input}
@@ -47,13 +48,7 @@ export function SearchBox({ value, onChange, onSubmit, onClear }: Props) {
             }}
             className="absolute -top-0.5 right-0 flex size-11 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-link"
           >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 10 10"
-              className="size-2.5 overflow-visible fill-none stroke-current stroke-2 [stroke-linecap:round]"
-            >
-              <path d="M0 0L10 10M10 0L0 10" />
-            </svg>
+            <X className="size-5" />
           </button>
         )}
       </form>
