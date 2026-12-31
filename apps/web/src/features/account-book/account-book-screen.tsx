@@ -121,6 +121,7 @@ export function AccountBookScreen({
             onPrevious={navigation.goPrevious}
             onNext={navigation.goNext}
             onToday={navigation.goToday}
+            searchTarget="account-book"
           />
         </div>
         <div className="px-4 pt-1 md:px-6 lg:p-0">

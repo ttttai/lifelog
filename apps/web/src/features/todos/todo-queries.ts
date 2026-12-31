@@ -30,6 +30,8 @@ export const todoKeys = {
     from,
     to,
   ],
+  /** 言葉で探した結果のすべて。 */
+  searches: (groupId: string) => ["todos", groupId, "search"],
   /** 予定ごとの一覧のすべて。 */
   events: (groupId: string) => ["todos", groupId, "event"],
   event: (groupId: string, eventId: string) => [
@@ -49,7 +51,7 @@ export const todoKey = (groupId: string, todoId: string) => [
 export const todoPath = (groupId: string, todoId: string) =>
   `/api/groups/${groupId}/todos/${encodeURIComponent(todoId)}`;
 
-async function read<T>(
+export async function read<T>(
   client: QueryClient,
   path: string,
   schema: z.ZodType<T>,

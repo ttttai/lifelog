@@ -1,21 +1,31 @@
 import type { YearMonth } from "@lifelog/contract";
+import {
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { sampleGroup } from "../../test-api";
 import { CalendarScreen } from "./calendar-screen";
 
+const router = createRouter({ routeTree: createRootRoute() });
+
 const Screen = ({ month = "2026-12" }: { month?: YearMonth }) => (
-  <CalendarScreen
-    month={month}
-    today="2026-12-29"
-    items={[]}
-    events={0}
-    group={sampleGroup}
-    onMonthChange={() => {}}
-    onDayPress={() => {}}
-    onMemberChange={() => {}}
-    onViewChange={() => {}}
-  />
+  // 見出しの行に、検索へのリンクがある。
+  <RouterContextProvider router={router}>
+    <CalendarScreen
+      month={month}
+      today="2026-12-29"
+      items={[]}
+      events={0}
+      group={sampleGroup}
+      onMonthChange={() => {}}
+      onDayPress={() => {}}
+      onMemberChange={() => {}}
+      onViewChange={() => {}}
+    />
+  </RouterContextProvider>
 );
 
 const heading = () => screen.getByRole("heading", { level: 1 });

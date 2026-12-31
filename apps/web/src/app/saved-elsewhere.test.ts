@@ -493,3 +493,9 @@ describe("ほかの画面", () => {
     ["設定から追加したTodo", todo({}), "/settings", "Todoの一覧に追加しました"],
   ]);
 });
+
+test("検索に戻ったら、開いていた記録を保存したことだけを伝える", () => {
+  expect(notice(event({}), "/search?q=予定")).toBeUndefined();
+  expect(notice(todo({}, false), "/search")).toBeUndefined();
+  expect(notice(expense({}), "/search?target=account-book")).toBeUndefined();
+});

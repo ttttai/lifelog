@@ -35,6 +35,8 @@ import { focusHeadingOnNavigation } from "./focus-heading";
 import { Home } from "./home";
 import { Invitation } from "./invitation-routes";
 import { NotFound, RouteError } from "./route-fallbacks";
+import { Search } from "./search-page";
+import { validateSearchParams } from "./search-params";
 import {
   DisplayName,
   GroupName,
@@ -114,6 +116,13 @@ const accountBookRoute = createRoute({
   path: "/account-book",
   validateSearch: validateAccountBookSearch,
   component: AccountBook,
+});
+const searchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/search",
+  validateSearch: validateSearchParams,
+  component: Search,
+  staticData: subPage,
 });
 const addTransactionRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -246,6 +255,7 @@ export function createAppRouter() {
       addTodoRoute,
       editTodoRoute,
       accountBookRoute,
+      searchRoute,
       addTransactionRoute,
       editTransactionRoute,
       addFixedCostRoute,

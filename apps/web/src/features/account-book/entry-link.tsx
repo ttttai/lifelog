@@ -4,24 +4,37 @@ import {
   type YearMonth,
 } from "@lifelog/contract";
 import { Link, useLocation } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useToday } from "../../lib/use-today";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
     /** 家計簿の行を押して積んだ履歴。1つ前は、家計簿になる。 */
     openedFromAccountBook?: true;
+    /** 検索の結果を押して積んだ履歴。1つ前は、検索になる。 */
+    openedFromSearch?: true;
   }
 }
 
-type LinkProps = { id: string; className: string; children: ReactNode };
+type LinkProps = {
+  ref?: Ref<HTMLAnchorElement>;
+  id: string;
+  className: string;
+  onClick?: () => void;
+  children: ReactNode;
+};
 
 /** 編集を開いた画面を、履歴に残す。 */
 function useOrigin() {
-  const isAccountBook = useLocation({
-    select: ({ pathname }) => pathname === "/account-book",
-  });
-  return isAccountBook ? { openedFromAccountBook: true as const } : {};
+  const pathname = useLocation({ select: ({ pathname }) => pathname });
+  switch (pathname) {
+    case "/account-book":
+      return { openedFromAccountBook: true as const };
+    case "/search":
+      return { openedFromSearch: true as const };
+    default:
+      return {};
+  }
 }
 
 function TransactionLink({ id, ...props }: LinkProps) {
@@ -61,7 +74,10 @@ export function EntryLink({
   source: { type, id },
   date,
   ...props
-}: Pick<AccountBookEntry, "source" | "date"> & Omit<LinkProps, "id">) {
+}: {
+  source: Pick<AccountBookEntry["source"], "type" | "id">;
+} & Pick<AccountBookEntry, "date"> &
+  Omit<LinkProps, "id">) {
   return type === "fixedCost" ? (
     <FixedCostLink id={id} month={toYearMonth(date)} {...props} />
   ) : (
