@@ -111,10 +111,10 @@ test("カードを試しに送り、送らなかったときと失敗したと�
   expect(screen.queryByText("送りました")).not.toBeInTheDocument();
 });
 
-test("確かめてから、つなぐのをやめる", async () => {
-  const { routes, line, user } = renderAt("/settings/line", "connected");
+test("確かめてから、つなぐのをやめる。状態を取り直せなくても画面が替わる", async () => {
+  const { routes, user } = renderAt("/settings/line", "connected");
   routes["DELETE /api/groups/g1/line"] = () => {
-    line.status = "disconnected";
+    routes["GET /api/groups/g1/line"] = () => apiError("internal", 500);
     return new Response(null, { status: 204 });
   };
 

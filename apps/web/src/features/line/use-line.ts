@@ -1,5 +1,6 @@
 import {
   type LineReportKind,
+  type LineStatusResponse,
   lineCodeResponseSchema,
   lineStatusResponseSchema,
   sendLineReportResponseSchema,
@@ -63,7 +64,12 @@ export function useDisconnectLine(groupId: string) {
         method: "DELETE",
         schema: z.undefined(),
       }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: lineKey(groupId) }),
+    // 取り直しに失敗しても画面が替わるように、手元の状態を書き換える。
+    onSuccess: async () => {
+      await queryClient.cancelQueries({ queryKey: lineKey(groupId) });
+      queryClient.setQueryData<LineStatusResponse>(lineKey(groupId), {
+        status: "disconnected",
+      });
+    },
   });
 }
