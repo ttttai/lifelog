@@ -3,6 +3,8 @@ import type {
   CategoryDraft,
   CategoryKind,
   CategoryUsage,
+  LocalDate,
+  TransactionKind,
 } from "@lifelog/contract";
 import type { GroupAccess } from "../../../shared/application/group-access";
 
@@ -32,6 +34,12 @@ export interface CategoryRepository {
     kind: CategoryKind,
     categoryIds: string[],
   ): Promise<Category[] | undefined>;
+  // 期間の両端の日を含めて、支出か収入の記録を数える。使っていないカテゴリは入らない。
+  countUsesByCategory(
+    access: GroupAccess,
+    kind: TransactionKind,
+    period: { from: LocalDate; to: LocalDate },
+  ): Promise<Map<string, number>>;
   countUses(
     access: GroupAccess,
     categoryId: string,

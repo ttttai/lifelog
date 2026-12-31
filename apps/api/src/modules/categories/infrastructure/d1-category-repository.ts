@@ -2,6 +2,7 @@ import { CATEGORY_MAX_COUNT, type CategoryKind } from "@lifelog/domain";
 import {
   and,
   asc,
+  between,
   count,
   countDistinct,
   eq,
@@ -167,6 +168,21 @@ export function createD1CategoryRepository(
           current.length === categoryIds.length
           ? current
           : undefined;
+      }),
+    countUsesByCategory: ({ groupId }, kind, { from, to }) =>
+      withDbErrorLog(FAILED, async () => {
+        const rows = await orm
+          .select({ categoryId: transactions.categoryId, count: count() })
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.groupId, groupId),
+              eq(transactions.kind, kind),
+              between(transactions.date, from, to),
+            ),
+          )
+          .groupBy(transactions.categoryId);
+        return new Map(rows.map((row) => [row.categoryId, row.count]));
       }),
     countUses: ({ groupId }, categoryId) =>
       withDbErrorLog(FAILED, async () => {

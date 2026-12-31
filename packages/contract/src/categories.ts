@@ -6,6 +6,7 @@ import {
   type CategoryDraft,
   type CategoryProblem,
   checkCategory,
+  TRANSACTION_KINDS,
 } from "@lifelog/domain";
 import { z } from "zod";
 import { checkDraft } from "./check-draft";
@@ -27,9 +28,8 @@ export function categoryProblemMessage(
   }
 }
 
-const kind = z.enum(CATEGORY_KINDS, {
-  error: "カテゴリの種類を正しく指定してください",
-});
+const kindError = { error: "カテゴリの種類を正しく指定してください" };
+const kind = z.enum(CATEGORY_KINDS, kindError);
 
 const draftFields = z.object({
   name: z.string({ error: categoryProblemMessage("name", "empty") }),
@@ -41,6 +41,11 @@ const draftFields = z.object({
 const check = checkDraft(checkCategory, categoryProblemMessage);
 
 export const categoriesQuerySchema = z.object({ kind });
+
+// 家計簿の記録から数えるので、予定のカテゴリでは使えない。
+export const frequentCategoriesQuerySchema = z.object({
+  kind: z.enum(TRANSACTION_KINDS, kindError),
+});
 
 export const createCategoryRequestSchema = draftFields
   .extend({ kind })
