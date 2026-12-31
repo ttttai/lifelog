@@ -24,6 +24,7 @@ import {
   recordWithId,
 } from "../../../shared/infrastructure/record-id";
 import { events, todos } from "../../../shared/infrastructure/schema";
+import { anyIncludes } from "../../../shared/infrastructure/search-conditions";
 import type { TodoRepository } from "../application/todo-repository";
 
 const FAILED = "Todoの読み書きに失敗しました";
@@ -86,6 +87,15 @@ export function createD1TodoRepository(
       withDbErrorLog(FAILED, () =>
         select(
           and(eq(todos.groupId, access.groupId), isNull(todos.completedAt)),
+        ).orderBy(...byDueDate),
+      ),
+    search: (access, text) =>
+      withDbErrorLog(FAILED, () =>
+        select(
+          and(
+            eq(todos.groupId, access.groupId),
+            anyIncludes([todos.title, todos.note], text),
+          ),
         ).orderBy(...byDueDate),
       ),
     listCompleted: (access, { after, limit }) =>

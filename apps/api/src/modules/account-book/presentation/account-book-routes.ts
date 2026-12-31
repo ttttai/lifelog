@@ -2,9 +2,11 @@ import {
   createTransactionRequestSchema,
   dateRangeQuerySchema,
   monthlyTotalsQuerySchema,
+  recordSearchQuerySchema,
   updateTransactionRequestSchema,
 } from "@lifelog/contract";
 import { Hono } from "hono";
+import type { Clock } from "../../../shared/application/clock";
 import type { GroupEnv } from "../../../shared/presentation/require-group-access";
 import {
   validateJson,
@@ -13,6 +15,7 @@ import {
 import type { FixedCostRepository } from "../application/fixed-cost-repository";
 import { listAccountBook } from "../application/list-account-book";
 import { listMonthlyTotals } from "../application/list-monthly-totals";
+import { searchAccountBook } from "../application/search-account-book";
 import type { TransactionRepository } from "../application/transaction-repository";
 import {
   createTransaction,
@@ -25,6 +28,7 @@ import {
 export function accountBookRoutes(deps: {
   transactions: TransactionRepository;
   fixedCosts: FixedCostRepository;
+  clock: Clock;
 }) {
   return new Hono<GroupEnv>()
     .get(
@@ -32,6 +36,14 @@ export function accountBookRoutes(deps: {
       validateQuery(dateRangeQuerySchema),
       async (c) =>
         c.json(await listAccountBook(deps, c.var.access, c.req.valid("query"))),
+    )
+    .get(
+      "/:groupId/account-book/search",
+      validateQuery(recordSearchQuerySchema),
+      async (c) =>
+        c.json(
+          await searchAccountBook(deps, c.var.access, c.req.valid("query")),
+        ),
     )
     .get(
       "/:groupId/monthly-totals",

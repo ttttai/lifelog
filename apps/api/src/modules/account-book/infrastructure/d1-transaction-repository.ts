@@ -12,6 +12,7 @@ import {
   between,
   eq,
   exists,
+  inArray,
   notExists,
   or,
   type SQL,
@@ -34,6 +35,10 @@ import {
   transactionShares,
   transactions,
 } from "../../../shared/infrastructure/schema";
+import {
+  anyIncludes,
+  isOneOf,
+} from "../../../shared/infrastructure/search-conditions";
 import type { TransactionRepository } from "../application/transaction-repository";
 
 const FAILED = "支出と収入の読み書きに失敗しました";
@@ -169,6 +174,32 @@ export function createD1TransactionRepository(
           and(
             eq(transactions.groupId, access.groupId),
             between(transactions.date, from, to),
+          ),
+        ),
+      ),
+    search: (access, { q, from, to, categoryIds }) =>
+      withDbErrorLog(FAILED, () =>
+        read(
+          and(
+            eq(transactions.groupId, access.groupId),
+            between(transactions.date, from, to),
+            isOneOf(transactions.categoryId, categoryIds),
+            or(
+              anyIncludes([transactions.note], q),
+              // 負担額を読む問い合わせにはカテゴリの表がないので、別に調べる。
+              inArray(
+                transactions.categoryId,
+                orm
+                  .select({ id: categories.id })
+                  .from(categories)
+                  .where(
+                    and(
+                      eq(categories.groupId, access.groupId),
+                      anyIncludes([categories.name], q),
+                    ),
+                  ),
+              ),
+            ),
           ),
         ),
       ),

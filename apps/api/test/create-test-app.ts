@@ -22,6 +22,7 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
     invitationTokens: { issue: unused, hash: unused },
     events: {
       list: unused,
+      search: unused,
       find: unused,
       create: unused,
       isIdTaken: unused,
@@ -33,6 +34,7 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
       listOpen: unused,
       listCompleted: unused,
       listDue: unused,
+      search: unused,
       listByEvent: unused,
       find: unused,
       create: unused,
@@ -54,6 +56,7 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
     },
     transactions: {
       list: unused,
+      search: unused,
       find: unused,
       listMemberIds: unused,
       create: unused,

@@ -1,3 +1,4 @@
+import { addDays, earlierDate, laterDate } from "../calendar/days";
 import type { LocalDate, YearMonth } from "../calendar/month-grid";
 import {
   addMonths,
@@ -133,6 +134,32 @@ export function fixedCostEntries(
     }
   }
   return sortByDate(entries);
+}
+
+/** 期間（両端を含む）に入る固定費のうち、今日より前の分すべてと、今日からの次の1回ずつを返す。 */
+export function fixedCostEntriesAround(
+  costs: FixedCost[],
+  { from, to, today }: { from: LocalDate; to: LocalDate; today: LocalDate },
+): AccountBookEntry[] {
+  const past = fixedCostEntries(costs, {
+    from,
+    to: earlierDate(to, addDays(today, -1)),
+  });
+  const next = costs.flatMap((cost) => {
+    const [first] = cost.revisions;
+    if (!first) return [];
+    const start = laterDate(
+      laterDate(from, today),
+      `${first.effectiveMonth}-01`,
+    );
+    // その月の日を過ぎていても、次の月には必ずある。
+    const end = dateInMonth(addMonths(toYearMonth(start), 1), 31);
+    return fixedCostEntries([cost], {
+      from: start,
+      to: earlierDate(to, end),
+    }).slice(0, 1);
+  });
+  return sortByDate([...past, ...next]);
 }
 
 /**

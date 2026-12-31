@@ -20,6 +20,7 @@ export {
   type FixedCost,
   type FixedCostRevision,
   fixedCostEntries,
+  fixedCostEntriesAround,
   isAlreadyChanged,
   isAsCreated,
   type RevisionContent,
@@ -129,6 +130,7 @@ export {
   RECURRENCES,
   type Recurrence,
 } from "./events/event-rules";
+export { nearestOccurrences } from "./events/nearest-occurrences";
 export { type Occurrence, occurrencesBetween } from "./events/occurrences";
 export {
   DISPLAY_NAME_MAX_LENGTH,

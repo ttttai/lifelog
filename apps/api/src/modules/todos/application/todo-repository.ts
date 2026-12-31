@@ -15,6 +15,8 @@ export interface TodoRepository {
     access: GroupAccess,
     range: { from: LocalDate; to: LocalDate },
   ): Promise<Todo[]>;
+  // 名前かメモに言葉があるTodoを、完了したものも含めて返す。
+  search(access: GroupAccess, text: string): Promise<Todo[]>;
   // 予定がグループになければundefinedを返す。
   listByEvent(
     access: GroupAccess,
