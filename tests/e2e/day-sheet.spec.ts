@@ -380,6 +380,8 @@ test("詳細を下までスクロールして予定を開き、戻ると、同�
   await day(page, date).click();
   await expect(entries(page)).toHaveCount(16);
   await settled(page);
+  // 家計簿を読み込み終えると、一覧の下の表示が消えて中身が短くなる。
+  await expect(sheet(page).getByText("読み込み中…")).toBeHidden();
   // 中身がスクロールする部分の位置。
   const scrolled = () =>
     sheet(page).evaluate((element) =>
