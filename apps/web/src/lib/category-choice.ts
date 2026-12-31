@@ -1,8 +1,28 @@
-import type { Category, CategoryKind } from "@lifelog/contract";
-import type { ReactNode } from "react";
+import type {
+  Category,
+  CategoryKind,
+  TransactionKind,
+} from "@lifelog/contract";
+import type { ReactNode, Ref } from "react";
 
 /** 選んだカテゴリ。一覧を読まなくても出せるように、名前と色も持つ。 */
 export type CategoryChoice = Pick<Category, "id" | "name" | "color">;
+
+/** よく使うカテゴリを並べた欄に渡すもの。 */
+export type CategoryGridProps = {
+  kind: TransactionKind;
+  id: string;
+  value: CategoryChoice | null;
+  error?: string;
+  readOnly: boolean;
+  onSelect: (category: CategoryChoice) => void;
+  /** すべてのカテゴリから選ぶ画面を開く。 */
+  onOpenAll: () => void;
+  allRef: Ref<HTMLButtonElement>;
+};
+
+/** よく使うカテゴリを並べた欄。 */
+export type CategoryGridSlot = (props: CategoryGridProps) => ReactNode;
 
 /** カテゴリを選ぶ画面。 */
 export type CategoryPickerSlot = {

@@ -4,9 +4,11 @@ import {
   categoryVisibilitySchema,
   createCategoryRequestSchema,
   deleteCategoryQuerySchema,
+  frequentCategoriesQuerySchema,
   updateCategoryRequestSchema,
 } from "@lifelog/contract";
 import { Hono } from "hono";
+import type { Clock } from "../../../shared/application/clock";
 import type { GroupEnv } from "../../../shared/presentation/require-group-access";
 import {
   validateJson,
@@ -17,6 +19,7 @@ import {
   deleteCategory,
   getCategoryUsage,
   listCategories,
+  listFrequentCategories,
   reorderCategories,
   setCategoryHidden,
   updateCategory,
@@ -24,7 +27,10 @@ import {
 import type { CategoryRepository } from "../application/category-repository";
 
 // 認証と所属の確認は、app.tsがパスにまとめてかける。
-export function categoryRoutes(deps: { categories: CategoryRepository }) {
+export function categoryRoutes(deps: {
+  categories: CategoryRepository;
+  clock: Clock;
+}) {
   return (
     new Hono<GroupEnv>()
       .get(
@@ -33,6 +39,14 @@ export function categoryRoutes(deps: { categories: CategoryRepository }) {
         async (c) => {
           const { kind } = c.req.valid("query");
           return c.json(await listCategories(deps, c.var.access, kind));
+        },
+      )
+      .get(
+        "/:groupId/categories/frequent",
+        validateQuery(frequentCategoriesQuerySchema),
+        async (c) => {
+          const { kind } = c.req.valid("query");
+          return c.json(await listFrequentCategories(deps, c.var.access, kind));
         },
       )
       .post(

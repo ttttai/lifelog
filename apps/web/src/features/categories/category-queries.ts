@@ -3,6 +3,7 @@ import {
   type Category,
   type CategoryKind,
   categoriesResponseSchema,
+  type TransactionKind,
 } from "@lifelog/contract";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { isNotFound, requestJson } from "../../lib/api-client";
@@ -17,17 +18,16 @@ const categoriesKey = (groupId: string, kind: CategoryKind) => [
   kind,
 ];
 
-/** 並び順のすべて。非表示のものも含む。 */
-export const categoriesQuery = (groupId: string, kind: CategoryKind) =>
+const listQuery = (groupId: string, queryKey: string[], path: string) =>
   queryOptions({
-    queryKey: categoriesKey(groupId, kind),
+    queryKey,
     // 既定では、失敗してデータがないと読み直さない。画面は失敗しても残るので、いつも読み直す。
     refetchOnWindowFocus: true,
     // networkModeがalwaysだと、既定では通信が戻っても読み直さない。
     refetchOnReconnect: true,
     queryFn: async ({ client }) => {
       try {
-        return await requestJson(`${categoriesPath(groupId)}?kind=${kind}`, {
+        return await requestJson(`${categoriesPath(groupId)}${path}`, {
           schema: categoriesResponseSchema,
         });
       } catch (error) {
@@ -36,6 +36,21 @@ export const categoriesQuery = (groupId: string, kind: CategoryKind) =>
       }
     },
   });
+
+/** 並び順のすべて。非表示のものも含む。 */
+export const categoriesQuery = (groupId: string, kind: CategoryKind) =>
+  listQuery(groupId, categoriesKey(groupId, kind), `?kind=${kind}`);
+
+/** よく使うもの。キーは一覧の後に続け、カテゴリが変わったときに一緒に読み直す。 */
+export const frequentCategoriesQuery = (
+  groupId: string,
+  kind: TransactionKind,
+) =>
+  listQuery(
+    groupId,
+    [...categoriesKey(groupId, kind), "frequent"],
+    `/frequent?kind=${kind}`,
+  );
 
 /** 読み込み済みの一覧を、保存できた内容にそろえる。 */
 export async function updateCategories(

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { chooseCategory } from "./choose-category";
 import { ensureGroup, logIn } from "./login";
 import { skipRetryWaits } from "./skip-retry-waits";
 
@@ -56,12 +57,6 @@ async function open(page: Page, path: string) {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-async function pickCategory(page: Page, name: string) {
-  await button(page, /^カテゴリ: /).click();
-  await page.getByRole("dialog").getByRole("button", { name }).click();
-  await expect(button(page, `カテゴリ: ${name}`)).toBeFocused();
-}
-
 /** 保存して、作った記録を消す関数を返す。 */
 async function save(page: Page, resource: string) {
   const response = page.waitForResponse(
@@ -82,7 +77,7 @@ test("家計簿からほかの月の支出を追加すると、下のメニュ�
   const held = await hold(page);
   await page.getByRole("link", { name: "追加", exact: true }).click();
   await page.getByLabel("金額").fill("1200");
-  await pickCategory(page, "食費");
+  await chooseCategory(page, "食費");
   await page.getByLabel("日付").fill(`${year()}-12-05`);
   const remove = await save(page, "/transactions");
 
@@ -193,7 +188,7 @@ test("戻った先を読み込めないことの知らせとも重ならない",
   await hold(page);
   await page.getByRole("link", { name: "追加", exact: true }).click();
   await page.getByLabel("金額").fill("1200");
-  await pickCategory(page, "食費");
+  await chooseCategory(page, "食費");
   await page.getByLabel("日付").fill(`${year()}-12-05`);
   await page.route("**/account-book?*", (route) => route.abort());
   const remove = await save(page, "/transactions");

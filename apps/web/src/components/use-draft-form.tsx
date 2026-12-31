@@ -69,7 +69,8 @@ export function useDraftForm<Values, Draft extends object>({
     );
     const target = first?.matches("fieldset")
       ? (first.querySelector<HTMLElement>("input:checked") ??
-        first.querySelector<HTMLElement>("input"))
+        // 選べるものを読み込めていなければ、ほかの選び方のボタンに移る。
+        first.querySelector<HTMLElement>("input, button"))
       : first;
     target?.focus();
   };

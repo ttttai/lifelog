@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { chooseCategory } from "./choose-category";
 import { ensureGroup, logIn } from "./login";
 
 test.use({ timezoneId: "Asia/Tokyo" });
@@ -51,7 +52,7 @@ const KINDS: {
     open: () => `/transactions/new?kind=expense&day=${month()}-05`,
     fill: async (page, name) => {
       await field(page, "金額").fill("1200");
-      await pickCategory(page, "食費");
+      await chooseCategory(page, "食費");
       await field(page, "メモ").fill(name);
     },
     named: "メモ",

@@ -9,7 +9,10 @@ import { CancelButton, SaveButton } from "../../components/form-header";
 import { Screen } from "../../components/screen";
 import { SubHeader } from "../../components/sub-header";
 import type { AddDraft, KindSwitch } from "../../lib/add-draft";
-import type { CategoryPickerSlot } from "../../lib/category-choice";
+import type {
+  CategoryGridSlot,
+  CategoryPickerSlot,
+} from "../../lib/category-choice";
 import { TransactionForm } from "./transaction-form";
 import { newValues } from "./transaction-form-values";
 import { useCreateTransaction } from "./use-transaction-mutations";
@@ -22,6 +25,7 @@ type Props = {
   /** 最初に入れておくもの。 */
   draft: AddDraft;
   kindSwitch: KindSwitch;
+  categoryGrid: CategoryGridSlot;
   categoryPicker: CategoryPickerSlot;
   /** 保存する記録のid。画面を開いている間は変わらない。 */
   recordId: string;
@@ -37,6 +41,7 @@ export function AddTransactionScreen({
   day,
   draft,
   kindSwitch,
+  categoryGrid,
   categoryPicker,
   recordId,
   onCreated,
@@ -62,6 +67,7 @@ export function AddTransactionScreen({
         group={group}
         kind={kind}
         initialValues={initialValues}
+        categoryGrid={categoryGrid}
         categoryPicker={categoryPicker}
         header={(transaction) => kindSwitch({ draft: { transaction }, saving })}
         onSave={(draft, onError) =>

@@ -461,7 +461,7 @@ test("支出を保存すると、詳細とマスと月の合計にすぐ反映�
     "/?view=account-book&month=2027-01",
     [december],
     (routes) => {
-      routes["GET /api/groups/g1/categories"] = () =>
+      routes["GET /api/groups/g1/categories/frequent"] = () =>
         json({ categories: [food] });
       routes["POST /api/groups/g1/transactions"] = (body) => {
         const { amount, date } = body as TransactionDraft;
@@ -485,13 +485,7 @@ test("支出を保存すると、詳細とマスと月の合計にすぐ反映�
     await screen.findByRole("link", { name: "＋ この日に追加" }),
   );
   await user.type(await screen.findByLabelText("金額"), "5000");
-  await user.click(screen.getByRole("button", { name: /^カテゴリ: / }));
-  await user.click(
-    await within(await findSheet()).findByRole("button", { name: "食費" }),
-  );
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  // 閉じた直後の操作が、ダブルタップとして扱われないようにする。
-  await act(() => vi.advanceTimersByTimeAsync(450));
+  await user.click(await screen.findByRole("radio", { name: "食費" }));
   await user.click(button("保存"));
 
   await findSheet();

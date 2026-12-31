@@ -28,6 +28,7 @@ import {
   sampleIncome,
   stubSession,
 } from "../test-api";
+import { contrast, rgbOf } from "../test-colors";
 import { findHome } from "../test-home";
 import { App } from "./app";
 
@@ -130,6 +131,16 @@ function renderAt(
         ({ kind }) => kind === url.searchParams.get("kind"),
       ),
     });
+  // 選び方はAPIで決まるので、ここでは表示中のものを順に返す。
+  routes[`GET ${CATEGORIES}/frequent`] = (_, url) =>
+    json({
+      categories: server.categories
+        .filter(
+          ({ kind, hidden }) =>
+            kind === url.searchParams.get("kind") && !hidden,
+        )
+        .slice(0, 7),
+    });
   routes[`POST ${CATEGORIES}`] = (body) => {
     const created = sampleCategory({ ...(body as CategoryDraft), id: "added" });
     server.categories = [...server.categories, created];
@@ -178,11 +189,20 @@ const closed = async () => {
   // 閉じた直後の操作が、ダブルタップとして扱われないようにする。
   await act(() => vi.advanceTimersByTimeAsync(450));
 };
-const chooseCategory = async (user: User, name: string) => {
-  await user.click(button(/^カテゴリ: /));
+const chooseCategory = async (user: User, name: string) =>
+  user.click(await screen.findByRole("radio", { name }));
+/** 「すべて」の一覧を開いて選ぶ。 */
+const chooseFromAll = async (user: User, name: string) => {
+  await user.click(button("すべてのカテゴリ"));
   await user.click(await screen.findByRole("button", { name }));
   await closed();
 };
+const tiles = () =>
+  within(group("カテゴリ"))
+    .getAllByRole("radio")
+    .map((radio) => radio.closest("label")?.textContent);
+const tilesShown = (...names: string[]) =>
+  waitFor(() => expect(tiles()).toEqual(names));
 const skipRetries = () => act(() => vi.advanceTimersByTimeAsync(10_000));
 
 const NEW = "/transactions/new";
@@ -208,10 +228,11 @@ test("支出は、今日、自分が全額を負担するところから始ま�
   expect(field("金額")).toHaveValue("");
   expect(field("金額")).toHaveAttribute("inputmode", "numeric");
   expect(field("日付")).toHaveValue("2027-01-14");
-  expect(button("カテゴリ: 選択する")).toBeInTheDocument();
+  await tilesShown("食費", "外食");
+  expect(checked("カテゴリ")).toBeUndefined();
   expect(checked("負担の分け方")).toBe("一人");
-  // 選ぶのは、追加するものと分け方だけ。払った人も負担する人も選ばない。
-  expect(screen.getAllByRole("group")).toHaveLength(2);
+  // 選ぶのは、追加するものとカテゴリと分け方だけ。払った人も負担する人も選ばない。
+  expect(screen.getAllByRole("group")).toHaveLength(3);
   expect(shares()).toEqual([
     ["たろうの負担", "–"],
     ["はなこの負担", "–"],
@@ -286,8 +307,7 @@ test("支出を保存すると開く前の画面に戻り、直接開いてい�
     month: "2027-03",
     view: "account-book",
   });
-  // 選ぶ画面の分だけ進んでいる。
-  expect(window.history.length).toBeLessThanOrEqual(length + 1);
+  expect(window.history.length).toBe(length);
   expect(sent("POST")).toEqual([
     {
       id: expect.any(String),
@@ -454,7 +474,7 @@ test.each([
 
     expect(field("金額")).toHaveFocus();
     expect(field("金額")).toHaveAccessibleDescription(reason);
-    expect(button(/^カテゴリ: /)).toHaveAccessibleDescription(
+    expect(group("カテゴリ")).toHaveAccessibleDescription(
       "カテゴリを選んでください",
     );
     expect(sent("POST")).toEqual([]);
@@ -531,14 +551,15 @@ test("4つの種類を行き来しても、それぞれの入力が残る", asyn
   expect(field("日付")).toHaveValue("2027-01-21");
   expect(field("メモ")).toHaveValue("駅前");
   expect(checked("受け取った人")).toBe("たろう");
-  expect(button("カテゴリ: 選択する")).toBeInTheDocument();
+  await tilesShown("給与");
+  expect(checked("カテゴリ")).toBeUndefined();
   await chooseCategory(user, "給与");
 
   await pick(user, "追加するもの", "Todo");
   expect(await screen.findByLabelText("タイトル")).toHaveValue("ランチ");
   await pick(user, "追加するもの", "支出");
   await screen.findByRole("group", { name: "負担の分け方" });
-  expect(button("カテゴリ: 外食")).toBeInTheDocument();
+  await waitFor(() => expect(checked("カテゴリ")).toBe("外食"));
   expect(field("金額")).toHaveValue("1,200");
   expect(checked("負担の分け方")).toBe("割り勘");
   await pick(user, "追加するもの", "予定");
@@ -549,7 +570,7 @@ test("4つの種類を行き来しても、それぞれの入力が残る", asyn
 test("カテゴリは種類ごとに出し、「なし」はなく、その場で足せる", async () => {
   const { user, server } = renderAt(NEW);
   await heading("追加");
-  await user.click(button(/^カテゴリ: /));
+  await user.click(button("すべてのカテゴリ"));
   await screen.findByRole("button", { name: "食費" });
   expect(
     screen.getAllByRole("listitem").map(({ textContent }) => textContent),
@@ -562,11 +583,106 @@ test("カテゴリは種類ごとに出し、「なし」はなく、その場�
   );
   await closed();
 
-  expect(button("カテゴリ: 書籍")).toHaveFocus();
+  expect(checked("カテゴリ")).toBe("書籍");
+  expect(button("すべてのカテゴリ")).toHaveFocus();
   expect(server.categories.at(-1)).toMatchObject({
     name: "書籍",
     kind: "expense",
   });
+});
+
+const named = (...names: string[]) =>
+  names.map((name) => sampleCategory({ id: name, kind: "expense", name }));
+
+test("入力欄は、金額、カテゴリ、日付、分け方か受け取った人、メモの順に並ぶ", async () => {
+  const { user } = renderAt(NEW);
+  await heading("追加");
+  const inOrder = (...elements: HTMLElement[]) =>
+    elements.every(
+      (element, index) =>
+        index === 0 ||
+        elements[index - 1]?.compareDocumentPosition(element) ===
+          Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  const order = (last: string) =>
+    inOrder(
+      field("金額"),
+      group("カテゴリ"),
+      field("日付"),
+      group(last),
+      field("メモ"),
+    );
+  expect(order("負担の分け方")).toBe(true);
+
+  await pick(user, "追加するもの", "収入");
+  await screen.findByRole("group", { name: "受け取った人" });
+  expect(order("受け取った人")).toBe(true);
+});
+
+test("並んでいないカテゴリを一覧で選ぶと、7つ目に入り、選び直すと元に戻る", async () => {
+  const { user, server, sent } = renderAt(NEW);
+  server.categories = named("1", "2", "3", "4", "5", "6", "7", "8", "9");
+  await heading("追加");
+  await tilesShown("1", "2", "3", "4", "5", "6", "7");
+  await chooseFromAll(user, "9");
+  expect(tiles()).toEqual(["1", "2", "3", "4", "5", "6", "9"]);
+  expect(checked("カテゴリ")).toBe("9");
+
+  await chooseCategory(user, "2");
+  expect(tiles()).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+  await chooseFromAll(user, "8");
+  await user.type(field("金額"), "300");
+  await user.click(save());
+  await findHome();
+  expect(sent("POST")).toMatchObject([{ categoryId: "8" }]);
+});
+
+test("選んだカテゴリは淡い青になり、文字と枠を背景から見分けられる", async () => {
+  const { user } = renderAt(NEW);
+  await heading("追加");
+  await chooseCategory(user, "外食");
+  const look = (name: string) =>
+    screen.getByRole("radio", { name }).nextElementSibling?.className ?? "";
+  const selected = look("外食");
+  expect(selected).toContain("bg-selected");
+  expect(look("食費")).not.toContain("bg-selected");
+  const background = rgbOf(selected, "bg");
+  expect(contrast(rgbOf(selected, "text"), background)).toBeGreaterThanOrEqual(
+    4.5,
+  );
+  // 枠のような、文字でないものに要る比。
+  expect(contrast(rgbOf("bg-link", "bg"), background)).toBeGreaterThanOrEqual(
+    3,
+  );
+});
+
+test("非表示のカテゴリが付いた支出を編集すると、最後の枠に選んだ状態で出る", async () => {
+  renderAt("/transactions/dinner/edit", {
+    initial: [
+      sampleExpense({
+        id: "dinner",
+        categoryId: "old",
+        category: { name: "昔の分類", color: "green" },
+      }),
+    ],
+  });
+  await heading("支出を編集");
+  await tilesShown("食費", "外食", "昔の分類");
+  expect(checked("カテゴリ")).toBe("昔の分類");
+});
+
+test("並びを読み込めなくても、「すべて」から選べる", async () => {
+  const { user, routes } = renderAt(NEW);
+  routes[`GET ${CATEGORIES}/frequent`] = offline;
+  await heading("追加");
+  await skipRetries();
+  await user.type(field("金額"), "300");
+  await user.click(save());
+  // 選べるものがなければ、一覧を開くボタンに移る。
+  expect(button("すべてのカテゴリ")).toHaveFocus();
+  await chooseFromAll(user, "外食");
+  expect(tiles()).toEqual(["外食"]);
+  expect(checked("カテゴリ")).toBe("外食");
 });
 
 test("1人のグループでは分け方を出さず、自分の負担にする", async () => {
@@ -647,7 +763,7 @@ test("支出を編集すると、versionと一緒に送って元の画面に戻�
   expect(screen.queryByRole("group", { name: "追加するもの" })).toBeNull();
   expect(await screen.findByLabelText("金額")).toHaveValue("5,000");
   expect(field("日付")).toHaveValue(dinner.date);
-  expect(button("カテゴリ: 外食")).toBeInTheDocument();
+  expect(checked("カテゴリ")).toBe("外食");
   expect(checked("負担の分け方")).toBe("カスタム");
   expect(field("たろうの負担")).toHaveValue("3,000");
   expect(field("はなこの負担")).toHaveValue("2,000");
@@ -861,12 +977,12 @@ test("種類を切り替えると、前の種類で出した理由は消える",
   const { user } = renderAt(NEW);
   await heading("追加");
   await user.click(save());
-  expect(button(/^カテゴリ: /)).toHaveAccessibleDescription(
+  expect(group("カテゴリ")).toHaveAccessibleDescription(
     "カテゴリを選んでください",
   );
   await pick(user, "追加するもの", "収入");
   await screen.findByRole("group", { name: "受け取った人" });
-  expect(button(/^カテゴリ: /)).not.toHaveAccessibleDescription();
+  expect(group("カテゴリ")).not.toHaveAccessibleDescription();
 });
 
 // 画面を開き直しても読み直すので、カテゴリの変更で頼んだことを直接確かめる。

@@ -124,6 +124,7 @@ export {
   categoryVisibilitySchema,
   createCategoryRequestSchema,
   deleteCategoryQuerySchema,
+  frequentCategoriesQuerySchema,
   MOVE_TO_NONE,
   updateCategoryRequestSchema,
 } from "./categories";

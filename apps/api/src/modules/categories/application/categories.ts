@@ -6,9 +6,16 @@ import {
   type CategoryUsage,
   categoryProblemMessage,
   MOVE_TO_NONE,
+  type TransactionKind,
 } from "@lifelog/contract";
-import { canMoveRecords } from "@lifelog/domain";
+import {
+  canMoveRecords,
+  frequentCategories,
+  recentUsePeriod,
+  todayInJapan,
+} from "@lifelog/domain";
 import { AppError } from "../../../shared/application/app-error";
+import type { Clock } from "../../../shared/application/clock";
 import type { GroupAccess } from "../../../shared/application/group-access";
 import type { CategoryRepository } from "./category-repository";
 
@@ -18,6 +25,20 @@ export async function listCategories(
   kind: CategoryKind,
 ): Promise<CategoriesResponse> {
   return { categories: await deps.categories.list(access, kind) };
+}
+
+/** 支出か収入の入力画面に並べる、よく使うカテゴリ。 */
+export async function listFrequentCategories(
+  deps: { categories: CategoryRepository; clock: Clock },
+  access: GroupAccess,
+  kind: TransactionKind,
+): Promise<CategoriesResponse> {
+  const period = recentUsePeriod(todayInJapan(deps.clock.now()));
+  const [categories, uses] = await Promise.all([
+    deps.categories.list(access, kind),
+    deps.categories.countUsesByCategory(access, kind, period),
+  ]);
+  return { categories: frequentCategories(categories, uses) };
 }
 
 export async function createCategory(

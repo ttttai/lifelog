@@ -1,4 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { chooseCategory } from "./choose-category";
 import { clearGroups } from "./clear-groups";
 import { makeGroupOfTwo } from "./group-of-two";
 import { homeHeading } from "./home";
@@ -157,7 +158,7 @@ async function addHalfExpense(page: Page, date: string, amount: string) {
   await page.goto(`/transactions/new?kind=expense&day=${date}`);
   await field(page, "金額").fill(amount);
   await choice(page, "負担の分け方", "割り勘").check();
-  await pickCategory(page, "食費");
+  await chooseCategory(page, "食費");
   await button(page, "保存").click();
   await expect(homeHeading(page)).toBeVisible();
 }
@@ -926,12 +927,13 @@ test.describe("issue #8の受け入れ条件", () => {
         await page.goto(path);
         await field(page, "金額").fill("1200");
         if (path.startsWith("/fixed")) await field(page, "名前").fill("通信費");
-        await pickCategory(page, "食費");
+        const pick = path.startsWith("/fixed") ? pickCategory : chooseCategory;
+        await pick(page, "食費");
         await expectRetry("保存", SAVE_FAILED, goneFrom(path));
       }
       await page.goto(`/transactions/new?kind=income`);
       await field(page, "金額").fill("260000");
-      await pickCategory(page, "給与");
+      await chooseCategory(page, "給与");
       await expectRetry("保存", SAVE_FAILED, goneFrom("/transactions/new"));
 
       // Todoのチェックは、すぐに変わってから、保存できなければ元に戻る。

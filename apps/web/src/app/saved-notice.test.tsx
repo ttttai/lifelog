@@ -129,7 +129,7 @@ const closed = async () => {
   await forgetTap();
 };
 const chooseCategory = async (user: User) => {
-  await user.click(button(/^カテゴリ: /));
+  await user.click(button("すべてのカテゴリ"));
   await user.click(await screen.findByRole("button", { name: "分類" }));
   await closed();
 };
