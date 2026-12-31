@@ -28,6 +28,7 @@ import {
   sampleIncome,
   stubSession,
 } from "../test-api";
+import { contrast, rgbOf } from "../test-colors";
 import { findHome } from "../test-home";
 import { App } from "./app";
 
@@ -634,6 +635,25 @@ test("並んでいないカテゴリを一覧で選ぶと、7つ目に入り、�
   await user.click(save());
   await findHome();
   expect(sent("POST")).toMatchObject([{ categoryId: "8" }]);
+});
+
+test("選んだカテゴリは淡い青になり、文字と枠を背景から見分けられる", async () => {
+  const { user } = renderAt(NEW);
+  await heading("追加");
+  await chooseCategory(user, "外食");
+  const look = (name: string) =>
+    screen.getByRole("radio", { name }).nextElementSibling?.className ?? "";
+  const selected = look("外食");
+  expect(selected).toContain("bg-selected");
+  expect(look("食費")).not.toContain("bg-selected");
+  const background = rgbOf(selected, "bg");
+  expect(contrast(rgbOf(selected, "text"), background)).toBeGreaterThanOrEqual(
+    4.5,
+  );
+  // 枠のような、文字でないものに要る比。
+  expect(contrast(rgbOf("bg-link", "bg"), background)).toBeGreaterThanOrEqual(
+    3,
+  );
 });
 
 test("非表示のカテゴリが付いた支出を編集すると、最後の枠に選んだ状態で出る", async () => {

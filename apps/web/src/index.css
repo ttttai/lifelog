@@ -8,6 +8,9 @@
   --color-line: #e5e7eb;
   --color-surface: #f3f4f6;
   --color-link: #2563eb;
+  /* 選んだカテゴリの背景と、その上の文字。枠はlinkを使う。 */
+  --color-selected: #dbeafe;
+  --color-selected-ink: #1e3fa8;
   --color-danger: #dc2626;
   /* 灰色の背景の上に置く文字。 */
   --color-danger-ink: #b91c1c;

@@ -131,11 +131,12 @@ function CategoryTile({
       <span
         className={cn(
           cellClass,
-          "pointer-events-none relative min-w-0 flex-1 gap-1.5 border px-1 py-1 text-[0.8125rem]/tight peer-focus-visible:outline-2 peer-focus-visible:outline-link",
+          "pointer-events-none relative min-w-0 flex-1 gap-1.5 border px-1 py-1 text-[0.8125rem]/tight peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-link",
           // 見分けられるように、長い名前も省略しない。
           [...name].length > SHORT_NAME && "gap-1 text-[0.6875rem]/tight",
+          // 枠を太くすると中身がずれるので、足りない0.5pxは内側に描く。
           selected
-            ? "border-ink bg-ink font-bold text-white"
+            ? "border-link bg-selected font-bold text-selected-ink inset-ring-[0.5px] inset-ring-link"
             : "border-line font-medium",
         )}
       >
