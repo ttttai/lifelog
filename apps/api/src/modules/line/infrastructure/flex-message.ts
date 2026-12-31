@@ -96,6 +96,9 @@ const yen = (amount: number) => `￥${amount.toLocaleString("ja-JP")}`;
 const dayLabel = (date: LocalDate) =>
   `${Number(date.slice(8))}日(${"日月火水木金土"[dayOfWeek(date)]})`;
 
+const monthDayLabel = (date: LocalDate) =>
+  `${Number(date.slice(5, 7))}月${dayLabel(date)}`;
+
 const differenceLabel = (difference: number) =>
   difference === 0
     ? `± ${yen(0)}`
@@ -191,19 +194,19 @@ const section = <Item>(
 const present = (...details: (string | null)[]) =>
   details.filter((detail) => detail !== null);
 
-const period = ({ startDate, endDate }: ReportEvent) =>
-  startDate === endDate
-    ? dayLabel(startDate)
-    : `${dayLabel(startDate)}〜${dayLabel(endDate)}`;
+/** 開始の時刻は、開始の日のすぐ後に置く。月をまたぐときは、両方に月を付ける。 */
+const period = ({ startDate, endDate, startTime }: ReportEvent) => {
+  const label =
+    startDate.slice(0, 7) === endDate.slice(0, 7) ? dayLabel : monthDayLabel;
+  const start = present(label(startDate), startTime).join(" ");
+  return startDate === endDate ? start : `${start}〜${label(endDate)}`;
+};
 
 const weeklyEvent = (event: ReportEvent) =>
   item(
     colorLine(event.color),
     event.title,
-    present(
-      present(period(event), event.startTime).join(" "),
-      event.memberName,
-    ),
+    present(period(event), event.memberName),
   );
 
 const weeklyTodo = ({ title, dueDate, memberName }: ReportTodo) =>
@@ -333,7 +336,7 @@ export function weeklyMessage(
 }
 
 export function dailyMessage(report: DailyReport, appUrl: string): FlexMessage {
-  const date = `${Number(report.date.slice(5, 7))}月${dayLabel(report.date)}`;
+  const date = monthDayLabel(report.date);
   const count = (name: string, { items, omitted }: ReportList<unknown>) =>
     items.length === 0 ? null : `${name}${items.length + omitted}件`;
   const counts = present(

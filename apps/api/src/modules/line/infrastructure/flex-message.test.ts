@@ -114,6 +114,32 @@ test("毎朝のカードは、日付、今日の予定、締切の順に出す",
   ]);
 });
 
+test("日をまたぐ予定は、開始の時刻を開始の日に付け、月をまたげば月も出す", () => {
+  const event = {
+    title: "夜行バス",
+    startDate: "2027-01-12",
+    endDate: "2027-01-13",
+    startTime: "22:00",
+    color: null,
+    memberName: null,
+  } as const;
+  const events = {
+    items: [
+      event,
+      { ...event, title: "出張", startTime: null, endDate: "2027-02-14" },
+    ],
+    omitted: 0,
+  };
+  for (const message of [
+    weeklyMessage({ ...weekly, events }, APP_URL),
+    dailyMessage({ ...daily, events }, APP_URL),
+  ]) {
+    const texts = textsOf(message);
+    expect(texts).toContain("12日(火) 22:00〜13日(水)");
+    expect(texts).toContain("1月12日(火)〜2月14日(日)");
+  }
+});
+
 test("「開く」は、LINEの外のブラウザで開く", () => {
   const [button] = dailyMessage(daily, APP_URL).contents.footer.contents;
   expect(button).toMatchObject({
