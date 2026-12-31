@@ -8,7 +8,10 @@ import { BackButton, ItemLoading } from "../../components/item-placeholders";
 import { Screen } from "../../components/screen";
 import { SubHeader } from "../../components/sub-header";
 import { isNotFound } from "../../lib/api-client";
-import type { CategoryPickerSlot } from "../../lib/category-choice";
+import type {
+  CategoryGridSlot,
+  CategoryPickerSlot,
+} from "../../lib/category-choice";
 import { hasFailed } from "../../lib/query-client";
 import { useEditing } from "../../lib/use-editing";
 import { formatYen } from "../../lib/yen";
@@ -26,6 +29,7 @@ const kindNames = { expense: "支出", income: "収入" };
 type Props = {
   group: Group;
   transactionId: string;
+  categoryGrid: CategoryGridSlot;
   categoryPicker: CategoryPickerSlot;
   /** 削除されていたときに、onCloseで戻るボタンの名前。 */
   backLabel: string;
@@ -37,6 +41,7 @@ type Props = {
 export function EditTransactionScreen({
   group,
   transactionId,
+  categoryGrid,
   categoryPicker,
   backLabel,
   onClose,
@@ -97,6 +102,7 @@ export function EditTransactionScreen({
             group={group}
             kind={opened.kind}
             initialValues={editValues(opened, group)}
+            categoryGrid={categoryGrid}
             categoryPicker={categoryPicker}
             onSave={(draft, onError) =>
               update.mutate(

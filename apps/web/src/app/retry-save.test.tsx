@@ -50,10 +50,12 @@ function renderAt(path: string) {
   const api = stubSession("user1@example.com", sampleGroup);
   const { routes } = api;
   const fixedCosts = new Map<string, ReturnType<typeof sampleFixedCost>>();
-  routes[`GET ${GROUP}/categories`] = (_, url) => {
-    const kind = url.searchParams.get("kind") as "expense";
-    return json({ categories: [sampleCategory({ kind, name: "分類" })] });
-  };
+  for (const path of ["categories", "categories/frequent"]) {
+    routes[`GET ${GROUP}/${path}`] = (_, url) => {
+      const kind = url.searchParams.get("kind") as "expense";
+      return json({ categories: [sampleCategory({ kind, name: "分類" })] });
+    };
+  }
   routes[`GET ${GROUP}/fixed-costs`] = () =>
     json({ fixedCosts: [...fixedCosts.values()] });
   const works = {
@@ -105,6 +107,9 @@ const switchTo = async (user: User, name: string) => {
     expect(screen.getByRole("radio", { name })).toBeChecked(),
   );
 };
+const pickCategory = async (user: User) =>
+  user.click(await screen.findByRole("radio", { name: "分類" }));
+/** 固定費では、一覧を開いて選ぶ。 */
 const chooseCategory = async (user: User) => {
   await user.click(screen.getByRole("button", { name: /^カテゴリ: / }));
   const dialog = await screen.findByRole("dialog");
@@ -144,7 +149,7 @@ const KINDS = [
     main: "金額",
     fill: async (user: User) => {
       await user.type(field("金額"), "80");
-      await chooseCategory(user);
+      await pickCategory(user);
     },
     value: "805",
   },
@@ -264,10 +269,10 @@ test("種類ごとに違うidを使い、戻った種類では、前にその種
   const todo = await tryToSave(2);
   await switchTo(user, "支出");
   await user.type(field("金額"), "80");
-  await chooseCategory(user);
+  await pickCategory(user);
   const expense = await tryToSave(3);
   await switchTo(user, "収入");
-  await chooseCategory(user);
+  await pickCategory(user);
   const income = await tryToSave(4);
   expect(new Set([event, todo, expense, income]).size).toBe(4);
 

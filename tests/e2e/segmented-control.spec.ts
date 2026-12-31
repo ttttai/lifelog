@@ -25,9 +25,11 @@ for (const { path, count } of screens) {
     for (const size of sizes) {
       await page.setViewportSize(size);
       await page.goto(path);
+      // 「すべて」のボタンがあるカテゴリの欄は、切り替えではない。
       const groups = page
         .getByRole("group")
-        .filter({ has: page.getByRole("radio") });
+        .filter({ has: page.getByRole("radio") })
+        .filter({ hasNot: page.getByRole("button") });
       await expect(groups).toHaveCount(count);
       await expectPressableSwitches(groups);
     }

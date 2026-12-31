@@ -6,6 +6,7 @@ import {
 import { useParams, useSearch } from "@tanstack/react-router";
 import { AddTransactionScreen } from "../features/account-book/add-transaction-screen";
 import { EditTransactionScreen } from "../features/account-book/edit-transaction-screen";
+import { CategoryGrid } from "../features/categories/category-grid";
 import { useToday } from "../lib/use-today";
 import { AddKindSwitch, useAddDraft, useAddIds } from "./add-kind-switch";
 import { useCategoryPicker } from "./use-category-picker";
@@ -36,6 +37,7 @@ function AddOfKind({ group, kind }: { group: Group; kind: TransactionKind }) {
       kindSwitch={(current) => (
         <AddKindSwitch kind={kind} ids={ids} {...current} />
       )}
+      categoryGrid={(props) => <CategoryGrid group={group} {...props} />}
       categoryPicker={categoryPicker}
       recordId={ids[kind]}
       onCreated={dropDraft}
@@ -61,6 +63,7 @@ export const EditTransaction = withGroup(function EditTransaction({ group }) {
       key={transactionId}
       group={group}
       transactionId={transactionId}
+      categoryGrid={(props) => <CategoryGrid group={group} {...props} />}
       categoryPicker={categoryPicker}
       backLabel={useLeaveLabel("/")}
       onClose={leave}

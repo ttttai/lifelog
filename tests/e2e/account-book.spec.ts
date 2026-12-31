@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { chooseCategory } from "./choose-category";
 import { createTransactions } from "./create-transactions";
 import { makeGroupOfTwo } from "./group-of-two";
 import { homeHeading } from "./home";
@@ -78,7 +79,7 @@ test("3つの分け方の支出を保存し、編集画面で同じ内容にな�
       (input) => (input as HTMLInputElement).selectionStart,
     ),
   ).toBe(4);
-  await pickCategory(page, "食費");
+  await chooseCategory(page, "食費");
   await expect(share(page, "たろう")).toHaveText("￥5,001");
   // 二人のグループにだけ出る切り替え。
   await expectPressableSwitches(
@@ -106,7 +107,7 @@ test("3つの分け方の支出を保存し、編集画面で同じ内容にな�
   await expect(heading(page, "支出を編集")).toBeVisible();
   await expect(field(page, "金額")).toHaveValue("5,001");
   await expect(field(page, "日付")).toHaveValue(inYear("03-11"));
-  await expect(button(page, "カテゴリ: 食費")).toBeVisible();
+  await expect(choice(page, "カテゴリ", "食費")).toBeChecked();
   await expect(choice(page, "負担の分け方", "一人")).toBeChecked();
   await expect(field(page, "メモ")).toHaveValue("記念日");
 
@@ -144,14 +145,14 @@ test("収入を保存し、編集画面で同じ内容になる", async ({ page 
   await openAsTwo(page, ["たろう", "はなこ"]);
   await page.goto(`${NEW}?kind=income&day=${inYear("04-25")}`);
   await field(page, "金額").fill("260000");
-  await pickCategory(page, "給与");
+  await chooseCategory(page, "給与");
   await choice(page, "受け取った人", "はなこ").check();
   await saveAndReopen(page);
 
   await expect(heading(page, "収入を編集")).toBeVisible();
   await expect(field(page, "金額")).toHaveValue("260,000");
   await expect(field(page, "日付")).toHaveValue(inYear("04-25"));
-  await expect(button(page, "カテゴリ: 給与")).toBeVisible();
+  await expect(choice(page, "カテゴリ", "給与")).toBeChecked();
   await expect(choice(page, "受け取った人", "はなこ")).toBeChecked();
   await expect(page.getByRole("group", { name: "負担の分け方" })).toBeHidden();
 
@@ -317,7 +318,7 @@ test("文字を200%にしても、大きな金額と名前が枠に収まり、�
   }
 });
 
-test("選ぶ前のカテゴリと、正しくない負担額は、背景との明るさの比が4.5以上になる", async ({
+test("「すべてのカテゴリ」と、正しくない負担額は、背景との明るさの比が4.5以上になる", async ({
   page,
 }) => {
   await openAsTwo(page, ["たろう", "はなこ"]);
@@ -353,7 +354,7 @@ test("選ぶ前のカテゴリと、正しくない負担額は、背景との�
     });
 
   expect(
-    await contrast(button(page, "カテゴリ: 選択する")),
+    await contrast(button(page, "すべてのカテゴリ")),
   ).toBeGreaterThanOrEqual(4.5);
   await field(page, "金額").fill("5000");
   await choice(page, "負担の分け方", "カスタム").check();
@@ -401,7 +402,7 @@ test("支出を追加すると詳細とマスと月の合計に出て、メン�
   await expect(choice(page, "追加するもの", "支出")).toBeChecked();
   await expect(field(page, "日付")).toHaveValue(day);
   await field(page, "金額").fill("5000");
-  await pickCategory(page, "食費");
+  await chooseCategory(page, "食費");
   await choice(page, "負担の分け方", "割り勘").check();
   await field(page, "メモ").fill("昼食");
   const saved = page.waitForResponse(
@@ -542,7 +543,7 @@ test("記録のない月に、メニューの追加から支出を足すと、�
   await expect(field(page, "日付")).toHaveValue("2027-01-14");
   await field(page, "日付").fill(inScreenYear("08-01"));
   await field(page, "金額").fill("5000");
-  await pickCategory(page, "食費");
+  await chooseCategory(page, "食費");
   const saved = page.waitForResponse(
     (response) => response.request().method() === "POST",
   );
@@ -871,7 +872,7 @@ test("年、月、日付、カテゴリの欄は、キーボードで選んだ�
   await page.goto(`${NEW}?kind=expense`);
   await expect(field(page, "日付")).toBeVisible();
   await page.keyboard.press("Tab");
-  await expectOutline(category);
+  await expectOutline(button(page, "すべてのカテゴリ"));
   await expectOutline(field(page, "日付"));
 });
 
@@ -889,4 +890,53 @@ test("PCでは、家計簿の表示の切り替えの名前が省略されない
         ),
     ).toEqual(Array(6).fill(true)),
   ).toPass();
+});
+
+test("よく使うカテゴリは4列に並び、長い名前も枠に収まり、並んでいないものは最後の枠に入る", async ({
+  page,
+}) => {
+  await openAsTwo(page, ["たろう", "はなこ"]);
+  const { group } = await (await page.request.get("/api/me")).json();
+  const longName = "子どもの習い事と学校で使うもの全部とおやつ";
+  expect(longName.length).toBeGreaterThanOrEqual(20);
+  const created = await page.request.post(
+    `/api/groups/${group.id}/categories`,
+    {
+      data: { kind: "expense", name: longName.slice(0, 20), color: "pink" },
+    },
+  );
+  expect(created.status()).toBe(201);
+  const own = page.viewportSize();
+  if (!own) throw new Error("画面の大きさがありません");
+  await page.goto(NEW);
+  const tiles = page.getByRole("group", { name: "カテゴリ", exact: true });
+  await expect(tiles.getByRole("radio")).toHaveCount(7);
+
+  await button(page, "すべてのカテゴリ").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: longName.slice(0, 20) })
+    .click();
+  await expect(tiles.getByRole("radio")).toHaveCount(7);
+  await expect(tiles.getByRole("radio").last()).toBeChecked();
+  await expect(button(page, "すべてのカテゴリ")).toBeFocused();
+
+  for (const width of own.width < 768 ? [320, own.width] : [own.width]) {
+    await page.setViewportSize({ width, height: own.height });
+    const result = await tiles.evaluate((group) => {
+      const cells = [...group.querySelectorAll("label > span, button")];
+      return {
+        page: document.documentElement.scrollWidth - innerWidth,
+        columns: new Set(
+          cells.map((cell) => Math.round(cell.getBoundingClientRect().left)),
+        ).size,
+        spilled: cells.filter(
+          (cell) =>
+            cell.scrollWidth > cell.clientWidth ||
+            cell.scrollHeight > cell.clientHeight,
+        ).length,
+      };
+    });
+    expect(result).toEqual({ page: 0, columns: 4, spilled: 0 });
+  }
 });

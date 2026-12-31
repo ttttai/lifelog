@@ -6,14 +6,17 @@ import {
   type TransactionKind,
 } from "@lifelog/contract";
 import { type ReactNode, useRef } from "react";
-import { CategoryField } from "../../components/category-field";
 import { FormRow } from "../../components/form-row";
 import { pickerClass } from "../../components/input-class";
 import { MemberField } from "../../components/member-field";
 import { NoteField } from "../../components/note-field";
 import { type SaveDraft, useDraftForm } from "../../components/use-draft-form";
 import type { TransactionInput } from "../../lib/add-draft";
-import type { CategoryPickerSlot } from "../../lib/category-choice";
+import type {
+  CategoryChoice,
+  CategoryGridSlot,
+  CategoryPickerSlot,
+} from "../../lib/category-choice";
 import { cn } from "../../lib/cn";
 import { selfFirst } from "../../lib/member-owner";
 import { AmountField } from "./amount-field";
@@ -27,6 +30,7 @@ type Props = {
   initialValues: TransactionInput;
   /** 一番上に出すもの。 */
   header?: (values: TransactionInput) => ReactNode;
+  categoryGrid: CategoryGridSlot;
   categoryPicker: CategoryPickerSlot;
   onSave: SaveDraft<TransactionDraft>;
 };
@@ -38,6 +42,7 @@ export function TransactionForm({
   kind,
   initialValues,
   header,
+  categoryGrid,
   categoryPicker,
   onSave,
 }: Props) {
@@ -61,8 +66,13 @@ export function TransactionForm({
       ),
     onSave,
   });
-  const categoryButton = useRef<HTMLButtonElement>(null);
+  const allCategoriesButton = useRef<HTMLButtonElement>(null);
   const category = values.categories[kind] ?? null;
+  const selectCategory = (category: CategoryChoice | null) =>
+    change(
+      (v) => ({ ...v, categories: { ...v.categories, [kind]: category } }),
+      "categoryId",
+    );
 
   return (
     <>
@@ -81,6 +91,16 @@ export function TransactionForm({
             }
           />
         </div>
+        {categoryGrid({
+          kind,
+          id: fieldId("categoryId"),
+          value: category,
+          error: errors.categoryId,
+          readOnly,
+          onSelect: selectCategory,
+          onOpenAll: categoryPicker.open,
+          allRef: allCategoriesButton,
+        })}
         <FormRow
           label="日付"
           htmlFor={fieldId("date")}
@@ -102,15 +122,6 @@ export function TransactionForm({
             {...invalid("date")}
           />
         </FormRow>
-        <CategoryField
-          ref={categoryButton}
-          id={fieldId("categoryId")}
-          value={category}
-          placeholder="選択する"
-          error={errors.categoryId}
-          readOnly={readOnly}
-          onOpen={categoryPicker.open}
-        />
         {kind === "income" && (
           <MemberField
             id={fieldId("memberId")}
@@ -151,17 +162,11 @@ export function TransactionForm({
           selected: category,
           saved: initialValues.categories[kind] ?? null,
           onSelect: (category) => {
-            change(
-              (v) => ({
-                ...v,
-                categories: { ...v.categories, [kind]: category },
-              }),
-              "categoryId",
-            );
+            selectCategory(category);
             categoryPicker.close();
           },
           onClose: categoryPicker.close,
-          onReturnFocus: () => categoryButton.current?.focus(),
+          onReturnFocus: () => allCategoriesButton.current?.focus(),
         })}
     </>
   );
