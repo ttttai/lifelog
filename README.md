@@ -81,7 +81,7 @@ E2Eテストでは、別の場所（`apps/api/.wrangler/e2e`）のデータベ�
 
 D1、R2、Accessは `infra` のTerraformで管理し、Macから適用します。
 
-準備、元に戻す方法、困ったときの対応は [docs/deploy.md](docs/deploy.md) に書いています。
+準備、元に戻す方法、困ったときの対応は [docs/deploy.md](docs/deploy.md) に書いています。LINEへの通知を始める手順は [docs/line.md](docs/line.md) にあります。
 
 ## 確認する
 

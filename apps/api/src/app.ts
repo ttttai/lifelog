@@ -33,17 +33,8 @@ import {
 } from "./modules/groups/presentation/invitation-routes";
 import type { DatabasePing } from "./modules/health/application/check-health";
 import { healthRoutes } from "./modules/health/presentation/routes";
-import type {
-  LineCodes,
-  LineLinkRepository,
-} from "./modules/line/application/line-link-repository";
-import type { LineMessenger } from "./modules/line/application/line-messenger";
-import type { VerifyLineSignature } from "./modules/line/application/verify-line-signature";
-import { lineRoutes } from "./modules/line/presentation/line-routes";
-import { lineWebhookRoutes } from "./modules/line/presentation/webhook-routes";
 import type { TodoRepository } from "./modules/todos/application/todo-repository";
 import { todoRoutes } from "./modules/todos/presentation/todo-routes";
-import { createReportSource } from "./report-source";
 import type { Clock } from "./shared/application/clock";
 import type { MembershipLookup } from "./shared/application/group-access";
 import {
@@ -66,11 +57,6 @@ export function createApp(deps: {
   transactions: TransactionRepository;
   fixedCosts: FixedCostRepository;
   assets: AssetRepository;
-  lineLinks: LineLinkRepository;
-  lineCodes: LineCodes;
-  // LINEの設定がなければundefined。
-  lineMessenger?: LineMessenger;
-  verifyLineSignature: VerifyLineSignature;
   clock: Clock;
   localLoginEnabled: boolean;
   verifyAccess: VerifyAccess;
@@ -87,8 +73,6 @@ export function createApp(deps: {
         await next();
         c.header("Cache-Control", "no-store");
       })
-      // LINEはログインできない。代わりに署名を確かめるので、ログインの確認より先に置く。
-      .route("/api/line/webhook", lineWebhookRoutes(deps))
       // 下のすべてのAPIにかける。知らないパスも、ログインしていなければ断る。
       .use("/api/*", requireLogin(deps))
       // グループ配下の確認はここだけでかける。下に足すルートも必ず通る。
@@ -105,10 +89,6 @@ export function createApp(deps: {
       .route("/api/groups", accountBookRoutes(deps))
       .route("/api/groups", fixedCostRoutes(deps))
       .route("/api/groups", assetRoutes(deps))
-      .route(
-        "/api/groups",
-        lineRoutes({ ...deps, reportSource: createReportSource(deps) }),
-      )
       .route(
         "/api/invitations",
         invitationRoutes({ ...deps, requireUser: signedIn }),

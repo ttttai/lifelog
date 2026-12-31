@@ -5,6 +5,7 @@ const memberships = {
   findMembership: async (userId: string, groupId: string) =>
     userId === "u1" && groupId === "g1" ? { memberId: "m1" } : undefined,
   findGroupId: async () => undefined,
+  findFirstUserId: async () => undefined,
 };
 
 test("所属していれば、確認した利用者とグループが入る", async () => {

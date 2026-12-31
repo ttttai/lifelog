@@ -88,14 +88,6 @@ run "access" {
 
   assert {
     condition = (
-      [for rule in cloudflare_zero_trust_access_application.lifelog.destinations[0].overrides : "${rule.behavior} ${rule.path_pattern}"]
-      == ["public /api/line/webhook"]
-    )
-    error_message = "ログインなしで通すパスが、LINEの受け口だけになっていません。"
-  }
-
-  assert {
-    condition = (
       cloudflare_zero_trust_access_policy.family.decision == "allow"
       && [for rule in cloudflare_zero_trust_access_policy.family.include : rule.email.email] == ["nobody@example.com"]
     )

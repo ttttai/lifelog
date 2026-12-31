@@ -32,5 +32,15 @@ export function createD1MembershipLookup(db: D1Database): MembershipLookup {
           .get();
         return found?.groupId;
       }),
+    findFirstUserId: (groupId) =>
+      withDbErrorLog(FAILED, async () => {
+        const found = await orm
+          .select({ userId: memberships.userId })
+          .from(memberships)
+          .where(eq(memberships.groupId, groupId))
+          .orderBy(asc(memberships.createdAt))
+          .get();
+        return found?.userId;
+      }),
   };
 }
