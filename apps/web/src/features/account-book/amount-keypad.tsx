@@ -1,3 +1,4 @@
+import { ChevronDown, Delete } from "lucide-react";
 import {
   type MouseEvent,
   type ReactNode,
@@ -93,17 +94,14 @@ export function AmountKeypad({ ref, form, target, saving, onClose }: Props) {
           }}
           className={cn(keyClass, actionClass)}
         >
-          <Icon path="M6 9l6 6 6-6" className="stroke-2" />
+          <ChevronDown className="size-6 stroke-ink" />
         </button>
         <Key
           label="1文字消す"
           onPress={() => type("")}
           className={cn(actionClass, "col-start-4 row-span-2 row-start-1")}
         >
-          <Icon
-            path="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zM12 9l6 6M18 9l-6 6"
-            className="stroke-[1.8]"
-          />
+          <Delete strokeWidth={1.8} className="size-6 stroke-ink" />
         </Key>
         <button
           type="submit"
@@ -162,20 +160,5 @@ function Key({
     >
       {children}
     </button>
-  );
-}
-
-function Icon({ path, className }: { path: string; className: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className={cn(
-        "size-6 fill-none stroke-ink [stroke-linecap:round] [stroke-linejoin:round]",
-        className,
-      )}
-    >
-      <path d={path} />
-    </svg>
   );
 }

@@ -114,7 +114,7 @@ function RowContent({ item, today }: { item: SearchItem; today: LocalDate }) {
             checkbox === "done" ? "bg-sub text-white" : "bg-white",
           )}
         >
-          {checkbox === "done" && <CheckMark className="h-[7px] w-2.5" />}
+          {checkbox === "done" && <CheckMark className="size-[16px]" />}
         </span>
       ) : (
         <span

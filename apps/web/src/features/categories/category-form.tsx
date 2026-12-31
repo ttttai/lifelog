@@ -121,7 +121,7 @@ export function CategoryForm({ id, kind, initialValues, onSave }: Props) {
                     : "text-transparent",
                 )}
               >
-                <CheckMark className="h-2.5 w-3.5" />
+                <CheckMark className="size-5" />
               </span>
             </label>
           ))}

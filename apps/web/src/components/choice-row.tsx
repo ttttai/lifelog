@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { ignoreRepeatedTap } from "../lib/use-repeated-tap";
 
@@ -21,13 +22,8 @@ export function ChoiceRow({ selected, onClick, children }: Props) {
     >
       {children}
       {selected && (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 14 10"
-          className="ml-auto h-2.5 w-3.5 shrink-0 self-center overflow-visible fill-none stroke-link stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"
-        >
-          <path d="M0 5L5 10L14 0" />
-        </svg>
+        // 印の余白で、右端と文字の幅が変わらないようにする。
+        <Check className="-mr-0.75 ml-auto size-5 shrink-0 self-center stroke-link" />
       )}
     </button>
   );

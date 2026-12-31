@@ -1,5 +1,6 @@
 import type { Category } from "@lifelog/contract";
 import { Link } from "@tanstack/react-router";
+import { Menu } from "lucide-react";
 import type { CSSProperties, KeyboardEvent, PointerEvent, Ref } from "react";
 import { categoryColors } from "../../lib/category-colors";
 import { cn } from "../../lib/cn";
@@ -69,13 +70,7 @@ export function CategoryRow({
             dragging === "self" ? "cursor-grabbing" : "cursor-grab",
           )}
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 12"
-            className="h-3 w-4 overflow-visible fill-none stroke-faint stroke-2 [stroke-linecap:round]"
-          >
-            <path d="M1 1H15M1 6H15M1 11H15" />
-          </svg>
+          <Menu className="size-5 stroke-faint" />
         </button>
       )}
       <Link

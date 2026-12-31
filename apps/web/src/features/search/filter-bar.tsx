@@ -1,4 +1,5 @@
 import type { Group, LocalDate } from "@lifelog/contract";
+import { ChevronDown } from "lucide-react";
 import { Popover } from "radix-ui";
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
@@ -203,13 +204,7 @@ function Filter({ title, value, count, onClear, children }: FilterProps) {
           )}
         >
           <span className="truncate">{value || title}</span>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 8 5"
-            className="h-[5px] w-2 shrink-0 overflow-visible fill-none stroke-current stroke-[1.5] [stroke-linecap:round] [stroke-linejoin:round]"
-          >
-            <path d="M0 0 4 4 8 0" />
-          </svg>
+          <ChevronDown className="-mx-1 size-4 shrink-0" />
         </button>
       </Popover.Anchor>
       <Popover.Portal>
