@@ -1,10 +1,9 @@
 import type { LineCodeResponse, LineStatusResponse } from "@lifelog/contract";
+import { LINE_CODE_TTL_MS } from "@lifelog/domain";
 import type { Clock } from "../../../shared/application/clock";
 import type { GroupAccess } from "../../../shared/application/group-access";
 import type { LineCodes, LineLinkRepository } from "./line-link-repository";
 import type { LineMessenger } from "./line-messenger";
-
-const CODE_TTL_MS = 10 * 60 * 1000;
 
 /** LINEから届いたもののうち、使うもの。 */
 export type LineEvent =
@@ -26,7 +25,7 @@ export async function issueLineCode(
   appUrl: string,
 ): Promise<LineCodeResponse> {
   const { code, codeHash } = await deps.lineCodes.issue();
-  const expiresAt = new Date(deps.clock.now().getTime() + CODE_TTL_MS);
+  const expiresAt = new Date(deps.clock.now().getTime() + LINE_CODE_TTL_MS);
   await deps.lineLinks.saveCode(access, { codeHash, expiresAt, appUrl });
   return { code, expiresAt: expiresAt.toISOString() };
 }
