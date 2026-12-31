@@ -12,6 +12,7 @@ export const apiErrorCodes = [
   "invitation_used",
   "invitation_expired",
   "invitation_revoked",
+  "line_failed",
   "internal_error",
 ] as const;
 

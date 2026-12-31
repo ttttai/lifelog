@@ -9,6 +9,9 @@
   "preview_urls": false,
   // リクエストのヘッダーにはメールアドレスが入るので、リクエストごとのログは残さない。
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // LINEへの通知。日本時間の日曜21時と、毎朝7時。どちらを送るかは、index.tsが時刻で決める。
+  // Cloudflareの曜日の番号はほかのcronと違うので、名前で書く。
+  "triggers": { "crons": ["0 12 * * SUN", "0 22 * * *"] },
   // 画面もこのWorkerから配信する。/api以外で一致するファイルがなければindex.htmlを返す。
   "assets": {
     "directory": "../web/dist",
