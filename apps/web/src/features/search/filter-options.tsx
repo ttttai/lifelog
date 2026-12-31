@@ -189,7 +189,8 @@ function DateField({
           setTyped(next);
           onChange(isLocalDate(next) ? next : undefined);
         }}
-        className={cn(pickerClass, "rounded-lg bg-surface px-3")}
+        // iOSでは空の欄の幅がなくなるので、日付が入ったときと同じ幅をとる。
+        className={cn(pickerClass, "min-w-32 rounded-lg bg-surface px-3")}
       />
     </label>
   );
