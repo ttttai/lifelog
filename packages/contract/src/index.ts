@@ -10,7 +10,14 @@ export {
   addMonths,
   amountFor,
   assetTotal,
+  type Budget,
+  type BudgetDraft,
+  type BudgetGauge,
+  type BudgetUsage,
   balanceToRecord,
+  budgetAt,
+  budgetTotal,
+  budgetUsage,
   CATEGORY_COLORS,
   type CategoryColor,
   type CategoryDraft,
@@ -111,6 +118,14 @@ export {
   type MeResponse,
   meResponseSchema,
 } from "./auth";
+export {
+  type BudgetsResponse,
+  budgetAmountSchema,
+  budgetBufferSchema,
+  budgetDraftSchema,
+  budgetSchema,
+  budgetsResponseSchema,
+} from "./budgets";
 export {
   type CategoriesResponse,
   type Category,

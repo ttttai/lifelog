@@ -1,7 +1,9 @@
 import { Hono } from "hono";
+import type { BudgetRepository } from "./modules/account-book/application/budget-repository";
 import type { FixedCostRepository } from "./modules/account-book/application/fixed-cost-repository";
 import type { TransactionRepository } from "./modules/account-book/application/transaction-repository";
 import { accountBookRoutes } from "./modules/account-book/presentation/account-book-routes";
+import { budgetRoutes } from "./modules/account-book/presentation/budget-routes";
 import { fixedCostRoutes } from "./modules/account-book/presentation/fixed-cost-routes";
 import type { AssetRepository } from "./modules/assets/application/asset-repository";
 import { assetRoutes } from "./modules/assets/presentation/asset-routes";
@@ -56,6 +58,7 @@ export function createApp(deps: {
   categories: CategoryRepository;
   transactions: TransactionRepository;
   fixedCosts: FixedCostRepository;
+  budgets: BudgetRepository;
   assets: AssetRepository;
   clock: Clock;
   localLoginEnabled: boolean;
@@ -88,6 +91,7 @@ export function createApp(deps: {
       .route("/api/groups", categoryRoutes(deps))
       .route("/api/groups", accountBookRoutes(deps))
       .route("/api/groups", fixedCostRoutes(deps))
+      .route("/api/groups", budgetRoutes(deps))
       .route("/api/groups", assetRoutes(deps))
       .route(
         "/api/invitations",

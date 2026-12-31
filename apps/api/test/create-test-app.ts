@@ -79,6 +79,7 @@ export function createTestApp(overrides: Partial<Deps> = {}) {
       setEndMonth: unused,
       delete: unused,
     },
+    budgets: { list: unused, save: unused },
     assets: {
       list: unused,
       createAccount: unused,

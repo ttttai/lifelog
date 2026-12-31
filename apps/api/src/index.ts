@@ -1,5 +1,6 @@
 import { hourInJapan } from "@lifelog/domain";
 import { createApp } from "./app";
+import { createD1BudgetRepository } from "./modules/account-book/infrastructure/d1-budget-repository";
 import { createD1FixedCostRepository } from "./modules/account-book/infrastructure/d1-fixed-cost-repository";
 import { createD1TransactionRepository } from "./modules/account-book/infrastructure/d1-transaction-repository";
 import { createD1AssetRepository } from "./modules/assets/infrastructure/d1-asset-repository";
@@ -82,6 +83,7 @@ const createDeps = (env: AppEnv) => ({
   fixedCosts: createD1FixedCostRepository(env.DB, {
     ids: randomIdGenerator,
   }),
+  budgets: createD1BudgetRepository(env.DB),
   assets: createD1AssetRepository(env.DB, {
     clock: systemClock,
     ids: randomIdGenerator,
