@@ -240,6 +240,26 @@ test("合言葉を送ったグループとつながり、返事をする", async
   ]);
 });
 
+test("返事を送れなくても、つながりは残し、残りのイベントも受け取る", async () => {
+  const group = await createGroup();
+  await connect(group);
+  const other = await createGroup(USER2, "はなこ");
+  lineStatus = () => 500;
+
+  await webhook([
+    {
+      type: "message",
+      replyToken: "reply-1",
+      source: lineGroup("line-2"),
+      message: { type: "text", text: await issueCode(other, USER2) },
+    },
+    { type: "leave", source: lineGroup("line-1") },
+  ]);
+
+  expect(await statusOf(other, USER2)).toEqual({ status: "connected" });
+  expect(await statusOf(group)).toEqual({ status: "disconnected" });
+});
+
 test("合言葉は10分で切れ、1回しか使えず、出し直すと前のものは使えない", async () => {
   const group = await createGroup();
   const old = await issueCode(group);

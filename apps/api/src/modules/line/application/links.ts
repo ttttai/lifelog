@@ -53,10 +53,15 @@ export async function receiveLineEvent(
     lineGroupId,
     now: deps.clock.now(),
   });
-  await deps.lineMessenger?.reply(
-    event.replyToken,
-    connected
-      ? "LifeLogとつながりました。毎週日曜の21時と、毎朝7時にお知らせします。"
-      : "この合言葉は使えません。LifeLogの設定で、もう一度「つなぐ」を押してください。",
-  );
+  try {
+    await deps.lineMessenger?.reply(
+      event.replyToken,
+      connected
+        ? "LifeLogとつながりました。毎週日曜の21時と、毎朝7時にお知らせします。"
+        : "この合言葉は使えません。LifeLogの設定で、もう一度「つなぐ」を押してください。",
+    );
+  } catch (error) {
+    // つながりは保存できているので、返事に失敗しても残りのイベントを続ける。
+    console.error("LINEに返事を送れませんでした", error);
+  }
 }
