@@ -47,7 +47,7 @@ export function CategoryGrid({
       >
         <legend className="pb-2 text-xs text-sub">カテゴリ</legend>
         {/* 幅320pxでも4列に並べ、文字を大きくしたときは列を減らす。 */}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(max(3.9rem,21%),1fr))] gap-2">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(max(3.5rem,21%),1fr))] gap-2">
           {/* 読み込んだときに下の欄が動かないように、枠だけを先に出す。 */}
           {loading &&
             Array.from({ length: COUNT - shown.length }, (_, index) => (
