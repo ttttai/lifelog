@@ -147,6 +147,7 @@ export {
   type MemberColor,
   memberColor,
 } from "./groups/member-color";
+export { LINE_CODE_TTL_MS } from "./line/line-code";
 export { type DailyReport, dailyReport } from "./reports/daily-report";
 export type {
   EventSource,
