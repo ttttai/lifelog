@@ -20,6 +20,8 @@ export function focusHeadingOnNavigation(router: AnyRouter) {
         categoryOf(fromLocation) !== categoryOf(toLocation) &&
         document.activeElement === document.body;
       if (!pathChanged && !lostFocus) return;
+      // 開いてすぐに入力できる画面では、見出しではなく入力欄に置いてある。
+      if (document.activeElement?.closest("[data-initial-focus]")) return;
       focusHeading();
     },
   );

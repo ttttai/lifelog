@@ -940,3 +940,34 @@ test("よく使うカテゴリは4列に並び、長い名前も枠に収まり�
     expect(result).toEqual({ page: 0, columns: 4, spilled: 0 });
   }
 });
+
+test.describe("指で操作する端末", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("「カスタム」の負担額を押すと、キーパッドに隠れない位置で打てる", async ({
+    page,
+  }) => {
+    await openAsTwo(page, ["たろう", "はなこ"]);
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.goto(NEW);
+    const keypad = page.getByRole("group", { name: "金額のキーパッド" });
+    const key = (name: string) =>
+      keypad.getByRole("button", { name, exact: true });
+    for (const name of ["5", "00", "0"]) await key(name).tap();
+    await choice(page, "負担の分け方", "カスタム").tap();
+    await expect(keypad).toBeHidden();
+    await page.evaluate(() => scrollTo(0, 0));
+
+    await page.getByText("はなこの負担").tap();
+    await expect(keypad).toBeVisible();
+    const [input, keys] = await Promise.all([
+      field(page, "はなこの負担").boundingBox(),
+      keypad.boundingBox(),
+    ]);
+    if (!input || !keys) throw new Error("表示されていません");
+    expect(input.y + input.height).toBeLessThan(keys.y);
+    for (const name of ["2", "00", "0"]) await key(name).tap();
+    await expect(field(page, "はなこの負担")).toHaveValue("2,000");
+    await expect(field(page, "たろうの負担")).toHaveValue("3,000");
+  });
+});

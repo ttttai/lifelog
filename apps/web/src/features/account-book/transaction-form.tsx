@@ -5,7 +5,7 @@ import {
   type TransactionDraft,
   type TransactionKind,
 } from "@lifelog/contract";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { FormRow } from "../../components/form-row";
 import { pickerClass } from "../../components/input-class";
 import { MemberField } from "../../components/member-field";
@@ -20,14 +20,18 @@ import type {
 import { cn } from "../../lib/cn";
 import { selfFirst } from "../../lib/member-owner";
 import { AmountField } from "./amount-field";
+import { AmountKeypad } from "./amount-keypad";
 import { SplitField } from "./split-field";
 import { checkValues } from "./transaction-form-values";
+import { UsesKeypad, useAmountKeypad } from "./use-amount-keypad";
 
 type Props = {
   id: string;
   group: Group;
   kind: TransactionKind;
   initialValues: TransactionInput;
+  /** 開いたときに、金額をすぐ打てるようにするか。 */
+  startsWithAmount: "always" | "touch" | "never";
   /** 一番上に出すもの。 */
   header?: (values: TransactionInput) => ReactNode;
   categoryGrid: CategoryGridSlot;
@@ -41,6 +45,7 @@ export function TransactionForm({
   group,
   kind,
   initialValues,
+  startsWithAmount,
   header,
   categoryGrid,
   categoryPicker,
@@ -66,6 +71,17 @@ export function TransactionForm({
       ),
     onSave,
   });
+  const keypad = useAmountKeypad(startsWithAmount !== "never");
+  const focusesAmount =
+    startsWithAmount === "always" ||
+    (startsWithAmount === "touch" && keypad.enabled);
+  // 描き直しても移り直さないように、最初に描いたときに一度だけ移す。
+  const [focusAmount] = useState(() => (element: HTMLElement | null) => {
+    const input = element?.querySelector("input");
+    if (!input) return;
+    keypad.target.current = input;
+    if (focusesAmount) input.focus({ preventScroll: true });
+  });
   const allCategoriesButton = useRef<HTMLButtonElement>(null);
   const category = values.categories[kind] ?? null;
   const selectCategory = (category: CategoryChoice | null) =>
@@ -75,11 +91,16 @@ export function TransactionForm({
     );
 
   return (
-    <>
+    <UsesKeypad value={keypad.enabled}>
       {header?.(values)}
-      <form {...form.formProps}>
+      {/* 項目が少なくても、キーパッドが画面の下に付くように伸ばす。 */}
+      <form {...form.formProps} {...keypad.formProps} className="grow">
         {form.failure}
-        <div className="mt-1.5">
+        <div
+          ref={focusAmount}
+          data-initial-focus={focusesAmount ? "" : undefined}
+          className="mt-1.5"
+        >
           <AmountField
             kind={kind}
             value={values.amount}
@@ -154,6 +175,15 @@ export function TransactionForm({
           onChange={(note) => change((v) => ({ ...v, note }), "note")}
         />
       </form>
+      {keypad.isOpen && (
+        <AmountKeypad
+          ref={keypad.ref}
+          form={id}
+          target={keypad.target}
+          saving={readOnly}
+          onClose={keypad.close}
+        />
+      )}
       {/* カテゴリを追加するフォームも入るので、このフォームの外に置く。
           ポータルでも、中に置くと、送信がこのフォームまで届く。 */}
       {categoryPicker.isOpen &&
@@ -168,6 +198,6 @@ export function TransactionForm({
           onClose: categoryPicker.close,
           onReturnFocus: () => allCategoriesButton.current?.focus(),
         })}
-    </>
+    </UsesKeypad>
   );
 }
