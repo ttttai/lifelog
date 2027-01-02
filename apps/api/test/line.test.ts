@@ -186,14 +186,16 @@ test("日曜の21時に、決めたグループの毎週のカードを、決め
 
 test("毎朝7時に今日のカードを送り、載せるものがない日は送らない", async () => {
   const group = await createGroup();
-  await saveTodo(group, "振込", "2027-01-12");
+  await saveTodo(group, "振込", "2027-01-15");
 
-  await runCron("2027-01-12T22:00:00.000Z", lineEnvOf(group));
+  // 締切の4日前と、締切の次の日。
+  await runCron("2027-01-10T22:00:00.000Z", lineEnvOf(group));
+  await runCron("2027-01-15T22:00:00.000Z", lineEnvOf(group));
   expect(sent).toEqual([]);
 
   await runCron(TUESDAY_MORNING, lineEnvOf(group));
   expect(sent.map(({ body }) => body.messages)).toEqual([
-    [expect.objectContaining({ altText: "1月12日(火) 締切のTodo1件" })],
+    [expect.objectContaining({ altText: "1月12日(火) 締切が近いTodo1件" })],
   ]);
 });
 

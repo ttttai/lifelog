@@ -17,10 +17,9 @@ const report = (todos: (typeof todo)[]) =>
 
 test("予定も締切のTodoもない日は、何も返さない", () => {
   expect(report([])).toBeUndefined();
-  expect(report([{ ...todo, dueDate: "2027-01-13" }])).toBeUndefined();
 });
 
-test("今日が締切のTodoだけでも返す", () => {
+test("締切が今日のTodoだけでも返す", () => {
   expect(report([todo])).toEqual({
     date: "2027-01-12",
     events: { items: [], omitted: 0 },
@@ -29,6 +28,34 @@ test("今日が締切のTodoだけでも返す", () => {
       omitted: 0,
     },
   });
+});
+
+test("Todoは、締切の3日前から当日まで載せる", () => {
+  const dueOn = (dueDate: string) => report([{ ...todo, dueDate }]);
+  expect(dueOn("2027-01-11")).toBeUndefined();
+  expect(dueOn("2027-01-15")?.todos.items).toHaveLength(1);
+  expect(dueOn("2027-01-16")).toBeUndefined();
+});
+
+test("予定は、今日のものだけを載せる", () => {
+  const event = {
+    title: "歯医者",
+    startDate: "2027-01-13",
+    endDate: "2027-01-13",
+    startTime: null,
+    recurrence: "none" as const,
+    recurrenceUntil: null,
+    memberId: null,
+    category: null,
+  };
+  expect(
+    dailyReport({
+      today: "2027-01-12",
+      members: [],
+      events: [event],
+      todos: [],
+    }),
+  ).toBeUndefined();
 });
 
 test("10件を超えた分は、件数だけを返す", () => {

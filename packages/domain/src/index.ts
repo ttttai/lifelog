@@ -164,7 +164,11 @@ export {
   type MemberColor,
   memberColor,
 } from "./groups/member-color";
-export { type DailyReport, dailyReport } from "./reports/daily-report";
+export {
+  type DailyReport,
+  dailyReport,
+  dailyReportRanges,
+} from "./reports/daily-report";
 export type {
   EventSource,
   ReportEvent,
