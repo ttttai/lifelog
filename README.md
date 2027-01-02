@@ -2,9 +2,9 @@
 
 予定、Todo、家計簿を1つにまとめたWebアプリです。2人までのグループで共有できます。主にスマホでの利用を想定していますが、パソコンからも使えます。
 
-| カレンダー | Todo | 家計簿 |
+| カレンダー | Todo | 資産管理 |
 | --- | --- | --- |
-| <img src="docs/images/calendar.png" alt="1か月の予定とTodoの締切が並ぶカレンダーの画面" width="250"> | <img src="docs/images/todos.png" alt="未完了のTodoが締切の順に並ぶ画面" width="250"> | <img src="docs/images/account-book.png" alt="1か月の支出をカテゴリ別の円グラフと金額で示す家計簿の画面" width="250"> |
+| <img src="docs/images/calendar.png" alt="1か月の予定とTodoの締切が並ぶカレンダーの画面" width="250"> | <img src="docs/images/todos.png" alt="未完了のTodoが締切の順に並ぶ画面" width="250"> | <img src="docs/images/account-book.png" alt="1か月の支出をカテゴリ別の円グラフと金額で示す資産管理の画面" width="250"> |
 
 ## 背景
 
