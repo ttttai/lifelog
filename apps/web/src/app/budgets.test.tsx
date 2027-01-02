@@ -153,10 +153,10 @@ const skipRetries = () => act(() => vi.advanceTimersByTimeAsync(10_000));
 const ROWS = [
   "食費 あと ￥14,000 使った額 ￥26,000 / 予算 ￥40,000",
   "外食 ￥3,000 超過 使った額 ￥18,000 / 予算 ￥15,000",
-  "バッファ その他、住居 あと ￥13,000 使った額 ￥7,000 / 予算 ￥20,000",
+  "予備費 その他、住居 あと ￥13,000 使った額 ￥7,000 / 予算 ￥20,000",
 ];
 
-test("カテゴリごとの残りと超過を出す。超過はバッファから引かず、合計の残りを減らす", async () => {
+test("カテゴリごとの残りと超過を出す。超過は予備費から引かず、合計の残りを減らす", async () => {
   const { user } = renderAt("/account-book");
   await user.click(await screen.findByRole("radio", { name: "予算" }));
   await heading("1月の予算");
@@ -165,7 +165,7 @@ test("カテゴリごとの残りと超過を出す。超過はバッファか�
   const region = screen.getByRole("region", { name: "1月の予算" });
   expect(region).toHaveTextContent("あと ￥24,000");
   expect(region).toHaveTextContent("使った額 ￥51,000 / 予算 ￥75,000");
-  // 合計、食費、外食、バッファの順。超えた分は満杯にする。
+  // 合計、食費、外食、予備費の順。超えた分は満杯にする。
   expect(barWidths()).toEqual(["68%", "65%", "100%", "35%"]);
   expect(
     screen
@@ -185,14 +185,14 @@ test("メンバーを選んでも二人の合計を出し、カテゴリを押�
   expect(url()).toBe("/account-book?tab=entries&category=food");
 });
 
-test("バッファを押すと、カテゴリごとの金額を開く", async () => {
+test("予備費を押すと、カテゴリごとの金額を開く", async () => {
   const { user } = renderAt(TAB);
   await heading("1月の予算");
-  const buffer = button(/^バッファ/);
+  const buffer = button(/^予備費/);
   expect(buffer).toHaveAttribute("aria-expanded", "false");
   await user.click(buffer);
   expect(buffer).toHaveAttribute("aria-expanded", "true");
-  const list = screen.getByRole("list", { name: "バッファから使ったカテゴリ" });
+  const list = screen.getByRole("list", { name: "予備費から使ったカテゴリ" });
   expect(within(list).getAllByRole("listitem").map(text)).toEqual([
     "その他 ￥4,000",
     "住居 ￥3,000",
@@ -220,7 +220,7 @@ test("予算がない月は案内を出し、カテゴリを足して決める�
   await waitFor(() => expect(field("食費の予算")).toHaveFocus());
   await user.keyboard("30000");
   await waitForNextTap();
-  await user.type(field("バッファの予算"), "5000");
+  await user.type(field("予備費の予算"), "5000");
   expect(field("食費の予算")).toHaveValue("30,000");
   expect(screen.getByText("￥35,000")).toBeVisible();
   // 付けたカテゴリは、もう選べない。

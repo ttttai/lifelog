@@ -697,13 +697,13 @@ test("予算を決めると残りが出て、明細から戻れる。幅320pxと
   await page.getByRole("dialog").getByRole("button", { name: "食費" }).click();
   await expect(field(page, "食費の予算")).toBeFocused();
   await page.keyboard.type("20000");
-  await field(page, "バッファの予算").fill("10000");
+  await field(page, "予備費の予算").fill("10000");
   await button(page, "保存").click();
 
   await expect(page).toHaveURL(`/account-book?month=${month}&tab=budget`);
   await expect(main.getByRole("listitem")).toHaveText([
     /食費.*￥6,000 超過/,
-    /バッファ.*日用品.*あと ￥7,000/,
+    /予備費.*日用品.*あと ￥7,000/,
   ]);
   await main.getByRole("link", { name: /食費/ }).click();
   await expect(main.getByText("合計 ￥26,000")).toBeVisible();
@@ -718,7 +718,7 @@ test("予算を決めると残りが出て、明細から戻れる。幅320pxと
     `/budgets/${month}`,
   ]) {
     await page.goto(path);
-    await expect(main.getByText("バッファ").first()).toBeVisible();
+    await expect(main.getByText("予備費").first()).toBeVisible();
     await expect(async () => expect(await overflow()).toBe(0)).toPass();
     await page.addStyleTag({ content: "html { font-size: 200% }" });
     await expect(async () => expect(await overflow()).toBe(0)).toPass();
@@ -746,7 +746,7 @@ test("予算を決めると残りが出て、明細から戻れる。幅320pxと
 
   // 先の月にも効き続けるので、やめる。
   await button(page, "食費の予算を外す").click();
-  await field(page, "バッファの予算").fill("0");
+  await field(page, "予備費の予算").fill("0");
   await button(page, "保存").click();
   await expect(main.getByText("まだ予算がありません")).toBeVisible();
   await remove();

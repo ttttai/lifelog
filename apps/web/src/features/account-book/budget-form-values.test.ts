@@ -34,7 +34,7 @@ test("合計は、読めない金額を0円とする", () => {
   expect(typedTotal(input("abc"))).toBe(0);
 });
 
-test("空のバッファは0円にする", () => {
+test("空の予備費は0円にする", () => {
   expect(parseBudget(input("50,000"))).toEqual({
     draft: { buffer: 0, items: [{ categoryId: "food", amount: 50_000 }] },
   });
@@ -51,7 +51,7 @@ test.each([
   });
 });
 
-test("バッファの金額が正しくなければ、理由を返す", () => {
+test("予備費の金額が正しくなければ、理由を返す", () => {
   expect(parseBudget(input("1", "x"))).toEqual({
     errors: { rows: {}, buffer: "金額は数字で入力してください" },
   });
