@@ -461,7 +461,7 @@ test("カテゴリ別から明細に進み、編集して戻ると、同じ位�
     { kind: "income", date: inScreenYear("06-25"), amount: 260_000 },
   ]);
   await page.goto(`/?month=${inScreenYear("06")}`);
-  await page.getByRole("link", { name: "家計簿", exact: true }).click();
+  await page.getByRole("link", { name: "資産管理", exact: true }).click();
   await expect(page).toHaveURL(`/account-book?month=${inScreenYear("06")}`);
   await choice(page, "表示するメンバー", "たろう").check();
   const main = page.getByRole("main");
@@ -657,7 +657,7 @@ test("カテゴリを押して選び直すのを繰り返し、読み込み直�
   const main = page.getByRole("main");
   const path = `/account-book?month=${month}`;
   await page.goto(`/?month=${month}`);
-  await page.getByRole("link", { name: "家計簿", exact: true }).click();
+  await page.getByRole("link", { name: "資産管理", exact: true }).click();
   for (const reloads of [false, true, true]) {
     // ダブルタップの2回目は、明細にも前の画面にも届かない。
     await main.getByRole("link", { name: /食費/ }).dblclick();

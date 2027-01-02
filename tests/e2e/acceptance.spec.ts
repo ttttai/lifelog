@@ -217,7 +217,7 @@ test.describe("仕様書の受け入れ条件", () => {
     }
   });
 
-  test("「予定」と「家計簿」、メンバー、月を切り替えても、カレンダーの位置とマスの大きさが変わらない", async ({
+  test("「カレンダー」と「家計簿」、メンバー、月を切り替えても、カレンダーの位置とマスの大きさが変わらない", async ({
     browser,
     page,
   }) => {
@@ -240,7 +240,7 @@ test.describe("仕様書の受け入れ条件", () => {
 
     for (const move of ["次の月", "次の月", "前の月", "前の月"]) {
       await button(page, move).click();
-      for (const view of ["家計簿", "予定"]) {
+      for (const view of ["家計簿", "カレンダー"]) {
         await choice(page, "表示する内容", view).check();
         for (const name of ["たろう", "はなこ", "全体"]) {
           await showMember(page, name);

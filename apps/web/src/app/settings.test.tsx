@@ -73,7 +73,7 @@ const saveRenamed =
     return json(renamed);
   };
 
-test("メニューはカレンダー、Todo、追加、家計簿、設定で、今の画面に印が付く", async () => {
+test("メニューは家計簿への切り替え、Todo、追加、資産管理、設定で、今の画面に印が付く", async () => {
   const { user } = renderAt("/");
   await findHome();
 
@@ -82,8 +82,8 @@ test("メニューはカレンダー、Todo、追加、家計簿、設定で、�
       .getAllByRole("link")
       .map((link) => link.textContent),
     // 幅ごとに片方の「追加」だけを見せる。CSSのないここでは両方ある。
-  ).toEqual(["追加", "カレンダー", "Todo", "追加", "家計簿", "設定"]);
-  expect(menuLink("カレンダー")).toHaveAttribute("aria-current", "page");
+  ).toEqual(["追加", "家計簿", "Todo", "追加", "資産管理", "設定"]);
+  expect(menuLink("家計簿")).toHaveAttribute("aria-current", "page");
   expect(menuLink("設定")).not.toHaveAttribute("aria-current");
   expect(
     screen.queryByRole("button", { name: "ログアウト" }),

@@ -73,7 +73,7 @@ test.each(["2026-13", "1999-12", "2100-01", "2026-2", "abc", "2026"])(
     renderAt(`/?month=${month}`);
 
     expect(await findHome()).toHaveTextContent("2026年12月");
-    expect(menuLink("カレンダー")).toHaveAttribute("aria-current", "page");
+    expect(menuLink("家計簿")).toHaveAttribute("aria-current", "page");
   },
 );
 
@@ -89,7 +89,7 @@ test("設定の下の画面まで移って戻っても、表示していた月�
   await user.click(menuLink("カレンダー"));
 
   expect(await findHome()).toHaveTextContent("2026年2月");
-  expect(menuLink("カレンダー")).toHaveAttribute("aria-current", "page");
+  expect(menuLink("家計簿")).toHaveAttribute("aria-current", "page");
 });
 
 test("monthがなければ、画面を移ってもURLには足さない", async () => {
@@ -115,9 +115,9 @@ test("自分が2人目でも、自分、相手の順に並ぶ", async () => {
   await findHome();
 
   expect(radioNames("表示するメンバー")).toEqual(["全体", "はなこ", "たろう"]);
-  expect(radioNames("表示する内容")).toEqual(["予定", "家計簿"]);
+  expect(radioNames("表示する内容")).toEqual(["カレンダー", "家計簿"]);
   expect(radio("全体")).toBeChecked();
-  expect(radio("予定")).toBeChecked();
+  expect(radio("カレンダー")).toBeChecked();
 });
 
 test("相手がいなければ、全体と自分だけになる", async () => {
@@ -135,7 +135,7 @@ test("知らないmemberは全体として扱う", async () => {
   await findHome();
 
   expect(radio("全体")).toBeChecked();
-  expect(radio("予定")).toBeChecked();
+  expect(radio("カレンダー")).toBeChecked();
 });
 
 test("切り替えても表示中の月は変わらない", async () => {
@@ -153,9 +153,9 @@ test("切り替えても表示中の月は変わらない", async () => {
   );
   expect(screen.getByText("収支")).toBeInTheDocument();
 
-  // 全体と予定は、URLから消す。
+  // 全体とカレンダーは、URLから消す。
   await user.click(radio("全体"));
-  await user.click(radio("予定"));
+  await user.click(radio("カレンダー"));
   expect(window.location.search).toBe("?month=2026-02");
   expect(radio("全体")).toBeChecked();
   expect(screen.getByText("未完了のTodo")).toBeInTheDocument();
@@ -184,7 +184,7 @@ test("矢印キーで選べる", async () => {
   expect(radio("たろう")).toHaveFocus();
 });
 
-test("設定に移って戻ると、選んだメンバーのまま「予定」に戻る", async () => {
+test("設定に移って戻ると、選んだメンバーのまま予定の表示に戻る", async () => {
   const { user } = renderAt("/?member=m2&view=account-book");
   await findHome();
 
@@ -195,19 +195,7 @@ test("設定に移って戻ると、選んだメンバーのまま「予定」�
   await findHome();
 
   expect(radio("はなこ")).toBeChecked();
-  expect(radio("予定")).toBeChecked();
-});
-
-test("「カレンダー」をもう一度押すと、月とメンバーのまま「予定」に戻る", async () => {
-  const { user } = renderAt("/?month=2027-02&member=m2&view=account-book");
-  await findHome();
-  await user.click(menuLink("カレンダー"));
-
-  await waitFor(() => expect(radio("予定")).toBeChecked());
-  expect(window.location.search).toBe("?month=2027-02&member=m2");
-  // 「戻る」では、押す前の表示に戻る。
-  act(() => window.history.back());
-  await waitFor(() => expect(radio("家計簿")).toBeChecked());
+  expect(radio("カレンダー")).toBeChecked();
 });
 
 const button = (name: string) => screen.getByRole("button", { name });

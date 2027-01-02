@@ -30,7 +30,7 @@ test("Tabで1つのマスに止まり、矢印キーで月をまたいで日付�
   } else {
     await page
       .getByRole("group", { name: "表示する内容" })
-      .getByRole("radio", { name: "予定" })
+      .getByRole("radio", { name: "カレンダー" })
       .focus();
     await page.keyboard.press("Tab");
     await expect(day(page, "2027-01-14")).toBeFocused();

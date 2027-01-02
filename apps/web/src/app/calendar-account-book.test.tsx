@@ -494,3 +494,57 @@ test("支出を保存すると、詳細とマスと月の合計にすぐ反映�
   await waitFor(() => expect(shown("2027-01-20")).toEqual(["5,000"]));
   expect(summary()).toBe("支出￥5,000収入￥0収支−￥5,000");
 });
+
+const iconsOf = (link: HTMLElement) =>
+  [...link.querySelectorAll("svg")].map((icon) =>
+    [...icon.classList]
+      .find((name) => name.startsWith("lucide-"))
+      ?.replace("lucide-", ""),
+  );
+
+test("カレンダーを開いている間は、メニューの左端を押すたびに、予定と家計簿が切り替わる", async () => {
+  const { user } = renderAt("/?month=2027-01&member=user1");
+  await findHome();
+  const historyLength = window.history.length;
+  // 今の表示ではなく、押すと切り替わる先を出す。
+  const link = screen.getByRole("link", { name: "家計簿" });
+  expect(link).toHaveAttribute("aria-current", "page");
+  expect(link).toHaveAccessibleDescription(
+    "押すと家計簿の表示に切り替わります",
+  );
+  expect(iconsOf(link)).toEqual(["piggy-bank", "arrow-left-right"]);
+
+  await user.click(link);
+
+  await waitFor(() => expect(radio("家計簿")).toBeChecked());
+  expect(window.location.search).toBe(
+    "?view=account-book&month=2027-01&member=user1",
+  );
+  expect(link).toHaveFocus();
+  expect(link).toHaveAccessibleName("カレンダー");
+  expect(link).toHaveAccessibleDescription(
+    "押すとカレンダーの表示に切り替わります",
+  );
+  expect(iconsOf(link)).toEqual(["calendar", "arrow-left-right"]);
+
+  await user.click(link);
+
+  await waitFor(() => expect(radio("カレンダー")).toBeChecked());
+  expect(window.location.search).toBe("?month=2027-01&member=user1");
+  expect(link).toHaveAccessibleName("家計簿");
+  // 戻るボタンで、切り替えをたどらない。
+  expect(window.history.length).toBe(historyLength);
+});
+
+test("ほかの画面では、メニューの左端は「カレンダー」で、押すと予定の表示を開く", async () => {
+  const { user } = renderAt("/settings");
+  await screen.findByRole("heading", { name: "設定" });
+  const link = screen.getByRole("link", { name: "カレンダー" });
+  expect(link).not.toHaveAccessibleDescription();
+  expect(iconsOf(link)).toEqual(["calendar"]);
+
+  await user.click(link);
+
+  await findHome();
+  expect(radio("カレンダー")).toBeChecked();
+});

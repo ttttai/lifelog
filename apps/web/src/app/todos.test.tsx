@@ -221,7 +221,7 @@ test("知らないmemberとstatusは、ないものとして扱う", async () =>
   expect(rows()).toHaveLength(3);
 });
 
-test("見ていたメンバーは、カレンダー、Todo、家計簿のどれに移っても変わらない", async () => {
+test("見ていたメンバーは、カレンダー、Todo、資産管理のどれに移っても変わらない", async () => {
   const { user } = renderAt("/?month=2027-02&member=m1&view=account-book");
   await findHome();
 
@@ -235,13 +235,13 @@ test("見ていたメンバーは、カレンダー、Todo、家計簿のどれ�
     "写真を整理する全員",
   ]);
 
-  await user.click(menuLink("家計簿"));
+  await user.click(menuLink("資産管理"));
   await screen.findByRole("radio", { name: "カテゴリ別" });
   expect(radio("はなこ")).toBeChecked();
   await user.click(menuLink("カレンダー"));
   expect(await findHome()).toHaveTextContent("2027年2月");
   expect(radio("はなこ")).toBeChecked();
-  expect(radio("予定")).toBeChecked();
+  expect(radio("カレンダー")).toBeChecked();
 });
 
 test("「Todo」をもう一度押すと、メンバーのまま「未完了」に戻る", async () => {
