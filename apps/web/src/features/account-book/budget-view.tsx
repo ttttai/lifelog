@@ -232,7 +232,7 @@ function BufferRow({
   const listId = useId();
   const content = (mark?: ReactNode) => (
     <RowContent
-      name="バッファ"
+      name="予備費"
       note={expenses.map(({ category }) => category.name).join("、")}
       gauge={gauge}
       colorClass="bg-faint"
@@ -254,7 +254,7 @@ function BufferRow({
       {isOpen && (
         <ul
           id={listId}
-          aria-label="バッファから使ったカテゴリ"
+          aria-label="予備費から使ったカテゴリ"
           className="mb-2 rounded-[10px] bg-surface px-3"
         >
           {expenses.map(({ category, amount }) => (

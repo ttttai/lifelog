@@ -319,7 +319,7 @@ function BudgetForm({
   );
 }
 
-/** 名前と金額の入力欄。カテゴリを省略すると、外せないバッファの行になる。 */
+/** 名前と金額の入力欄。カテゴリを省略すると、外せない予備費の行になる。 */
 function AmountRow({
   id,
   category,
@@ -337,7 +337,7 @@ function AmountRow({
   onChange: (amount: string) => void;
   onRemove?: () => void;
 }) {
-  const name = category?.name ?? "バッファ";
+  const name = category?.name ?? "予備費";
   return (
     <div>
       <div className="flex min-h-[50px] items-center gap-1">

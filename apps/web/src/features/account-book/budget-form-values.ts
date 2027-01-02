@@ -38,7 +38,7 @@ export const typedTotal = ({ rows, buffer }: BudgetInput) =>
     0,
   );
 
-/** カテゴリごとの理由。bufferはバッファの理由。 */
+/** カテゴリごとの理由。bufferは予備費の理由。 */
 export type BudgetErrors = {
   rows: Record<string, string>;
   buffer?: string;

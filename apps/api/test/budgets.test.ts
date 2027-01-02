@@ -52,7 +52,7 @@ const list = async () => {
   expect(res.status).toBe(200);
   return (await res.json<BudgetsResponse>()).budgets;
 };
-/** 月ごとの、バッファとカテゴリごとの金額。 */
+/** 月ごとの、予備費とカテゴリごとの金額。 */
 const amounts = async () =>
   (await list()).map(({ month, buffer, items }) => [
     month,

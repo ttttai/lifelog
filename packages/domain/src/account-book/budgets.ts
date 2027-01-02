@@ -28,7 +28,7 @@ export type BudgetDraft = {
 export type BudgetGauge = { budget: number; used: number };
 
 export type BudgetUsage = {
-  /** バッファも含む、月の合計。 */
+  /** 予備費も含む、月の合計。 */
   total: BudgetGauge;
   items: (BudgetGauge & { category: BudgetCategory })[];
   buffer: BudgetGauge & {
@@ -69,7 +69,7 @@ export function budgetAt(
   return budget && budgetTotal(budget) > 0 ? budget : undefined;
 }
 
-/** 1か月の支出を、予算と比べる。使いすぎた分は、バッファからは引かない。 */
+/** 1か月の支出を、予算と比べる。使いすぎた分は、予備費からは引かない。 */
 export function budgetUsage(budget: Budget, entries: Entry[]): BudgetUsage {
   const spent = new Map<string, { category: BudgetCategory; amount: number }>();
   for (const { kind, category, amount } of entries) {

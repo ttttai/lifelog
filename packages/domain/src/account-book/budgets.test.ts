@@ -44,7 +44,7 @@ test("合計が0円の月からは、予算がない", () => {
   expect(budgetAt(budgets, "2027-02")).toBeUndefined();
 });
 
-test("同じカテゴリの支出を合わせ、予算のないカテゴリはバッファで受け止める", () => {
+test("同じカテゴリの支出を合わせ、予算のないカテゴリは予備費で受け止める", () => {
   const usage = budgetUsage(budget(), [
     expense(food, 7000),
     expense(medical, 4000),
@@ -70,7 +70,7 @@ test("同じカテゴリの支出を合わせ、予算のないカテゴリは�
   });
 });
 
-test("使いすぎた分は、バッファからは引かず、月の合計に入れる", () => {
+test("使いすぎた分は、予備費からは引かず、月の合計に入れる", () => {
   const { total, items, buffer } = budgetUsage(budget(), [
     expense(dining, 23_000),
   ]);
