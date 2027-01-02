@@ -17,7 +17,7 @@ export function useLeaveLabel(home: "/" | "/account-book") {
   const leadsToAccountBook = canGoBack
     ? openedFromAccountBook === true
     : home === "/account-book";
-  return leadsToAccountBook ? "家計簿へ戻る" : "カレンダーへ戻る";
+  return leadsToAccountBook ? "資産管理へ戻る" : "カレンダーへ戻る";
 }
 
 /**

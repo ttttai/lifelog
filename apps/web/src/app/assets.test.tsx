@@ -170,7 +170,7 @@ test("読み込めなければ、もう一度試せる", async () => {
   await month("2026年12月末 ￥1,000");
 }, 15_000);
 
-const card = () => screen.findByRole("link", { name: /^資産/ });
+const card = () => screen.findByRole("link", { name: /^資産(?!管理)/ });
 
 test("家計簿のカードに、見ている月か、それより前で一番新しい記録の資産額を出す", async () => {
   const { user } = renderAt("/account-book?month=2026-12");

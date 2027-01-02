@@ -106,7 +106,7 @@ function hiddenFixedCost(
 
 /** 誰の固定費かを伝えれば、一覧の名前は繰り返しになるので付けない。 */
 const withFixedCostPlace = (hidden: Hidden): Hidden =>
-  hidden.owned ? hidden : { place: "家計簿の固定費" };
+  hidden.owned ? hidden : { place: "資産管理の固定費" };
 
 /** 固定費が、期間の明細に出る分。 */
 const entriesOf = (fixedCost: FixedCost, range: Range) =>
@@ -203,7 +203,7 @@ function elsewhere(
     case "transaction": {
       const { transaction } = record;
       return message({
-        place: "家計簿",
+        place: "資産管理",
         date: transaction.date,
         owned: hiddenBearer([transaction], KIND_NAMES[transaction.kind], {
           member,
@@ -244,7 +244,7 @@ function hiddenOnCalendar(
         occurrencesBetween(event, range.from, range.to).length > 0;
       return message({
         // 「はなこの予定として」と続くなら、繰り返しになる。
-        place: showsEvents || owner ? undefined : "予定",
+        place: showsEvents || owner ? undefined : "カレンダー",
         date: isInRange ? undefined : event.startDate,
         owned: owner && `${owner}の予定`,
       });

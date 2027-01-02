@@ -909,7 +909,7 @@ test.each(["保存", "削除"])(
 );
 
 test.each([
-  ["家計簿へ戻る", "/account-book?month=2026-12&tab=entries"],
+  ["資産管理へ戻る", "/account-book?month=2026-12&tab=entries"],
   ["カレンダーへ戻る", "/?month=2026-12&day=2026-12-27"],
 ])(
   "開いた記録が削除されていたら、「%s」で開く前の画面に戻る",

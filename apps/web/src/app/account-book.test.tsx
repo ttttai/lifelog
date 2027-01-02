@@ -145,7 +145,7 @@ const BREAKDOWN = [["支出", "住居 95% ￥98,000", "外食 5% ￥5,601"]];
 test("メニューから開くと、その月のカテゴリ別の金額と合計を出す", async () => {
   const { user } = renderAt("/");
   await month("2027年1月");
-  await user.click(screen.getByRole("link", { name: "家計簿" }));
+  await user.click(screen.getByRole("link", { name: "資産管理" }));
 
   await waitFor(() => expect(sections()).toEqual(BREAKDOWN));
   expect(url()).toBe("/account-book");
@@ -153,7 +153,7 @@ test("メニューから開くと、その月のカテゴリ別の金額と合�
   expect(summary()).toBe("支出￥103,601収入￥260,000収支＋￥156,399");
   expect(radio("全体")).toBeChecked();
   expect(radio("カテゴリ別")).toBeChecked();
-  expect(screen.getByRole("link", { name: "家計簿" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "資産管理" })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -478,7 +478,7 @@ const pressDining = async (user: ReturnType<typeof renderAt>["user"]) => {
 
 test("カテゴリを押してカテゴリ別を選び直すのを繰り返しても、「戻る」で前の画面に戻る", async () => {
   const { user } = renderAt("/todos");
-  await user.click(await screen.findByRole("link", { name: "家計簿" }));
+  await user.click(await screen.findByRole("link", { name: "資産管理" }));
   for (let round = 0; round < 3; round++) {
     await pressDining(user);
     // 続けて選んでも、2つ戻らない。
@@ -502,7 +502,7 @@ test("カテゴリを押してカテゴリ別を選び直すのを繰り返し�
 
 test("絞り込んだまま月とメンバーを変えてカテゴリ別を選ぶと、変えた月とメンバーで出る", async () => {
   const { user } = renderAt("/todos");
-  await user.click(await screen.findByRole("link", { name: "家計簿" }));
+  await user.click(await screen.findByRole("link", { name: "資産管理" }));
   await pressDining(user);
   await user.click(button("前の月"));
   await month("2026年12月");
@@ -521,7 +521,7 @@ test("絞り込んだまま月とメンバーを変えてカテゴリ別を選�
 
 test("押したカテゴリの絞り込みを外しても、同じ内容の履歴は並ばない", async () => {
   const { user } = renderAt("/todos");
-  await user.click(await screen.findByRole("link", { name: "家計簿" }));
+  await user.click(await screen.findByRole("link", { name: "資産管理" }));
   await pressDining(user);
   await user.dblClick(button("外食の絞り込みを外す"));
   await waitFor(() => expect(url()).toBe("/account-book?tab=entries"));
@@ -538,12 +538,12 @@ test("押したカテゴリの絞り込みを外しても、同じ内容の履�
   await screen.findByRole("heading", { level: 1, name: "Todo" });
 });
 
-test("「家計簿」をもう一度押すと、月とメンバーのまま「カテゴリ別」に戻る", async () => {
+test("「資産管理」をもう一度押すと、月とメンバーのまま「カテゴリ別」に戻る", async () => {
   const { user } = renderAt(
     "/account-book?month=2026-12&member=m1&tab=entries&category=dining",
   );
   await screen.findByText(/^合計/);
-  await user.click(screen.getByRole("link", { name: "家計簿" }));
+  await user.click(screen.getByRole("link", { name: "資産管理" }));
 
   await waitFor(() =>
     expect(url()).toBe("/account-book?month=2026-12&member=m1"),

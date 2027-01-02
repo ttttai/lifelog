@@ -351,9 +351,9 @@ test("開いている間も、メニューの選択は変わらず、設定に�
 
   const link = screen.getByRole("link", { name: "設定", hidden: true });
   expect(link).toHaveAttribute("href", "/settings?month=2027-01");
-  // 詳細を開いても、メニューはカレンダーを選んだまま。
+  // 詳細を開いても、メニューは左端を選んだまま。
   expect(
-    screen.getByRole("link", { name: "カレンダー", hidden: true }),
+    screen.getByRole("link", { name: "家計簿", hidden: true }),
   ).toHaveAttribute("aria-current", "page");
 });
 

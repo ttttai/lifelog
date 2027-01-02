@@ -782,7 +782,7 @@ test.each(["保存", "終了", "削除"])(
       "この固定費は削除されています",
     );
     expect(screen.queryByRole("button", { name: "保存" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "家計簿へ戻る" }));
+    await user.click(screen.getByRole("button", { name: "資産管理へ戻る" }));
     await heading("2027年1月");
     expect(url()).toBe(TAB);
   },
@@ -825,7 +825,7 @@ test.each([
 );
 
 test.each([
-  ["家計簿へ戻る", "/account-book?month=2026-12&tab=entries"],
+  ["資産管理へ戻る", "/account-book?month=2026-12&tab=entries"],
   ["カレンダーへ戻る", "/?month=2026-12&day=2026-12-27"],
 ])(
   "開いた固定費が削除されていたら、「%s」で開く前の画面に戻る",

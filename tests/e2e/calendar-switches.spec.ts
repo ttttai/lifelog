@@ -50,7 +50,7 @@ test("切り替えても、カレンダーの位置とマスの大きさが変�
     for (const month of ["2026-12", "2027-01"]) {
       await page.goto(`/?month=${month}`);
       await expect(homeHeading(page)).toBeVisible();
-      for (const content of ["予定", "家計簿"]) {
+      for (const content of ["カレンダー", "家計簿"]) {
         await view.getByRole("radio", { name: content }).check();
         for (const name of ["全体", SELF, PARTNER]) {
           await member.getByRole("radio", { name }).check();

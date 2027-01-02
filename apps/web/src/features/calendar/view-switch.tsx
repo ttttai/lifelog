@@ -4,7 +4,7 @@ import { SegmentedControl } from "../../components/ui/segmented-control";
 export type CalendarView = "account-book";
 
 const OPTIONS = [
-  { value: "schedule", label: "予定" },
+  { value: "schedule", label: "カレンダー" },
   { value: "account-book", label: "家計簿" },
 ] as const;
 

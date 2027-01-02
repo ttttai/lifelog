@@ -125,8 +125,10 @@ test("スマホの下のメニューは、選んでいる項目だけを灰色�
     );
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 812 });
-    for (const name of ["Todo", "家計簿", "設定", "カレンダー"]) {
-      await menu.getByRole("link", { name }).click();
+    for (const pressed of ["Todo", "資産管理", "設定", "カレンダー"]) {
+      await menu.getByRole("link", { name: pressed }).click();
+      // カレンダーを開くと、押すと切り替わる先の名前に変わる。
+      const name = pressed === "カレンダー" ? "家計簿" : pressed;
       await expect(menu.locator("[aria-current=page]")).toHaveText(name);
       expect(await marked()).toEqual([
         {
