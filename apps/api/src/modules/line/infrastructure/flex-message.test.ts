@@ -47,7 +47,13 @@ const weekly: WeeklyReport = {
 const daily: DailyReport = {
   date: "2027-01-12",
   events: weekly.events,
-  todos: weekly.todos,
+  todos: {
+    items: [
+      { title: "振込", dueDate: "2027-01-12", memberName: "はなこ" },
+      { title: "書類を出す", dueDate: "2027-01-15", memberName: null },
+    ],
+    omitted: 0,
+  },
 };
 
 /** カードに出る文を、上から順に集める。 */
@@ -102,15 +108,16 @@ test("ほかの金額、予定、Todoがなければ、見出しも出さない"
 
 test("毎朝のカードは、日付、今日の予定、締切の順に出す", () => {
   const message = dailyMessage(daily, APP_URL);
-  expect(message.altText).toBe("1月12日(火) 予定5件・締切のTodo1件");
+  expect(message.altText).toBe("1月12日(火) 予定5件・締切が近いTodo2件");
   expect(textsOf(message)).toEqual([
     "1月12日(火)",
     "今日の予定",
     ...["歯医者", "18:30・たろう"],
     ...["旅行", "16日(土)〜17日(日)"],
     "ほか3件",
-    "今日が締切のTodo",
-    ...["振込", "はなこ"],
+    "締切が近いTodo",
+    ...["振込", "今日まで・はなこ"],
+    ...["書類を出す", "15日(金)まで"],
   ]);
 });
 

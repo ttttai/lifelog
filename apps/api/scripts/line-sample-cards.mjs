@@ -13,6 +13,11 @@ const rent = {
   dueDate: "2027-01-12",
   memberName: "はなこ",
 };
+const packing = {
+  title: "旅行の荷物をまとめる",
+  dueDate: "2027-01-15",
+  memberName: null,
+};
 
 export const sampleWeekly = {
   expense: 32400,
@@ -36,14 +41,7 @@ export const sampleWeekly = {
     omitted: 0,
   },
   todos: {
-    items: [
-      rent,
-      {
-        title: "旅行の荷物をまとめる",
-        dueDate: "2027-01-15",
-        memberName: null,
-      },
-    ],
+    items: [rent, packing],
     omitted: 0,
   },
 };
@@ -51,5 +49,5 @@ export const sampleWeekly = {
 export const sampleDaily = {
   date: "2027-01-12",
   events: { items: [dentist], omitted: 0 },
-  todos: { items: [rent], omitted: 0 },
+  todos: { items: [rent, packing], omitted: 0 },
 };

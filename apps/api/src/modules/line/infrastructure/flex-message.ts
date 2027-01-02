@@ -225,8 +225,17 @@ const dailyEvent = (event: ReportEvent) =>
     ),
   );
 
-const dailyTodo = ({ title, memberName }: ReportTodo) =>
-  item(checkbox, title, present(memberName));
+const dailyTodo =
+  (today: LocalDate) =>
+  ({ title, dueDate, memberName }: ReportTodo) =>
+    item(
+      checkbox,
+      title,
+      present(
+        `${dueDate === today ? "今日" : dayLabel(dueDate)}まで`,
+        memberName,
+      ),
+    );
 
 const bubble = (
   altText: string,
@@ -341,7 +350,7 @@ export function dailyMessage(report: DailyReport, appUrl: string): FlexMessage {
     items.length === 0 ? null : `${name}${items.length + omitted}件`;
   const counts = present(
     count("予定", report.events),
-    count("締切のTodo", report.todos),
+    count("締切が近いTodo", report.todos),
   );
   return bubble(
     `${date} ${counts.join("・")}`,
@@ -352,7 +361,7 @@ export function dailyMessage(report: DailyReport, appUrl: string): FlexMessage {
         contents: [text(date, { size: "xl", weight: "bold" })],
       },
       ...section("今日の予定", report.events, dailyEvent),
-      ...section("今日が締切のTodo", report.todos, dailyTodo),
+      ...section("締切が近いTodo", report.todos, dailyTodo(report.date)),
     ],
     appUrl,
   );

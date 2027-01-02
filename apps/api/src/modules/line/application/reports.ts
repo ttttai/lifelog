@@ -1,6 +1,7 @@
 import {
   type DailyReport,
   dailyReport,
+  dailyReportRanges,
   reportWeeks,
   todayInJapan,
   type WeeklyReport,
@@ -28,17 +29,17 @@ export async function buildWeeklyReport(
   return weeklyReport({ today, members, entries, events, todos });
 }
 
-/** 今日の予定も、今日が締切のTodoもなければundefined。 */
+/** 今日の予定も、締切が近いTodoもなければundefined。 */
 export async function buildDailyReport(
   { reportSource, clock }: Deps,
   access: GroupAccess,
 ): Promise<DailyReport | undefined> {
   const today = todayInJapan(clock.now());
-  const range = { from: today, to: today };
+  const ranges = dailyReportRanges(today);
   const [members, events, todos] = await Promise.all([
     reportSource.listMembers(access),
-    reportSource.listEvents(access, range),
-    reportSource.listDueTodos(access, range),
+    reportSource.listEvents(access, ranges.events),
+    reportSource.listDueTodos(access, ranges.todos),
   ]);
   return dailyReport({ today, members, events, todos });
 }
